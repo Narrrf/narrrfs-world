@@ -6,7 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
 try {
     $data=json_decode((string)file_get_contents('php://input'),true,4,JSON_THROW_ON_ERROR);
-    if (!is_array($data) || count($data)!==1 || !isset($data['action']) || !in_array($data['action'],['points','inventory'],true)) throw new InvalidArgumentException();
+    if (!is_array($data) || count($data)!==1 || !isset($data['action']) || !in_array($data['action'],['points','inventory','store_gift','genetic_gift'],true)) throw new InvalidArgumentException();
 } catch (JsonException|InvalidArgumentException) {
     if (session_status()===PHP_SESSION_ACTIVE) session_write_close();
     http_response_code(400); echo json_encode(['success'=>false,'error'=>'invalid_action']); exit;

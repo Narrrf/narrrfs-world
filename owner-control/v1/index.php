@@ -50,6 +50,14 @@ $geneticCatalogAvailable =
     getenv('NARRRFS_OWNER_GENETIC_CATALOG_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_GENETIC_CATALOG_READ_ENABLED') === '1';
 
+$geneticCatalogManagerAvailable =
+    getenv('NARRRFS_OWNER_GENETIC_CATALOG_MANAGER_UI_ENABLED') === '1'
+    && getenv('NARRRFS_OWNER_GENETIC_CATALOG_MANAGER_READ_ENABLED') === '1';
+
+$storeManagementAvailable =
+    getenv('NARRRFS_OWNER_STORE_MANAGEMENT_UI_ENABLED') === '1'
+    && getenv('NARRRFS_OWNER_STORE_MANAGEMENT_READ_ENABLED') === '1';
+
 $questHuntOverviewAvailable =
     getenv('NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_READ_ENABLED') === '1';
@@ -93,7 +101,7 @@ $capabilities = [
     [
         'name' => 'Player Adjustments',
         'status' => $playerAdjustmentsAvailable ? 'AVAILABLE' : 'PROTECTED',
-        'description' => 'Owner-only player adjustment workspace. DSPOINC and elixir changes remain separately CSRF- and gate-protected.',
+        'description' => 'Owner-only player adjustment workspace. dSPOINC, elixir, Store item and Genetic item gifts remain separately CSRF- and gate-protected.',
         'href' => $playerAdjustmentsAvailable
             ? '/owner-control/v1/player-adjustments.php'
             : null,
@@ -107,8 +115,9 @@ $capabilities = [
     ],
     [
         'name' => 'Store Management',
-        'status' => 'PROTECTED',
-        'description' => 'Catalog and inventory mutations require dedicated review.',
+        'status' => $storeManagementAvailable ? 'AVAILABLE' : 'PROTECTED',
+        'description' => 'Owner-only Store catalog manager: create, edit, toggle active status and upload Store images.',
+        'href' => $storeManagementAvailable ? '/owner-control/v1/store-management.php' : null,
     ],
     [
         'name' => 'Lab Store',
@@ -186,6 +195,14 @@ $capabilities = [
         'description' => 'Owner-only, read-only Genetic catalog metadata. No ownership, pricing, stock, or mutation capability.',
         'href' => $geneticCatalogAvailable
             ? '/owner-control/v1/genetic-catalog.php'
+            : null,
+    ],
+    [
+        'name' => 'Genetic Catalog Studio',
+        'status' => $geneticCatalogManagerAvailable ? 'AVAILABLE' : 'PROTECTED',
+        'description' => 'Owner-only creator and editor for Genetic Items, 2D previews, 3D .glb uploads and Cheese Temple attachment metadata.',
+        'href' => $geneticCatalogManagerAvailable
+            ? '/owner-control/v1/genetic-catalog-manager.php'
             : null,
     ],
     [
