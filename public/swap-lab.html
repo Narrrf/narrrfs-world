@@ -2609,16 +2609,52 @@ function decodeGensukiTransactionPayload(transactionPayload) {
 }
 
 /**
- * Sign and send the Gensuki-prepared claim transaction through Phantom.
+ * Sign and send the Gensuki-prepared claim transaction through the wallet
+ * matching the address bound to this intent.
  *
  * DEVS FOR DECADES:
  * Option B means Narrrfs does not manually build the SPOINC transfer anymore.
- * Gensuki prepares the /claim transaction. Phantom signs it. Narrrfs only settles
+ * Gensuki prepares the /claim transaction. The matched wallet signs it. Narrrfs only settles
  * dSPOINC after backend confirmation succeeds.
  */
-async function sendGensukiClaimTransactionWithPhantom(intentData) {
-  if (!window.solana || !window.solana.isPhantom) {
-    throw new Error('Phantom wallet is required for this bridge flow.');
+// Record an uncertain or completed broadcast before allowing any retry.
+// The backend remains authoritative for wallet/intent/signature verification.
+const SPOINC_DEPOSIT_PENDING_KEY = 'narrrfs_swap_lab_pending_deposit_v1';
+function readPendingSpoincDeposit() {
+  const raw = localStorage.getItem(SPOINC_DEPOSIT_PENDING_KEY);
+  if (!raw) return null;
+  const pending = JSON.parse(raw);
+  if (!pending || !pending.intent_id || !pending.user_id || !pending.wallet) throw new Error('Pending conversion record is invalid. Contact support before retrying.');
+  return pending;
+}
+function writePendingSpoincDeposit(intent, signature = '') {
+  const userId = String(getActiveBridgeUserId() || '').trim();
+  if (!userId || !intent.intent_id || !intent.wallet) throw new Error('Cannot safely save this conversion for recovery.');
+  const existing = readPendingSpoincDeposit();
+  if (existing && (String(existing.intent_id) !== String(intent.intent_id) || existing.user_id !== userId || existing.wallet !== intent.wallet)) {
+    throw new Error('Another conversion is pending. Contact support before continuing.');
+  }
+  const pending = {intent_id: String(intent.intent_id), user_id: userId, wallet: intent.wallet, signature: String(signature || '')};
+  localStorage.setItem(SPOINC_DEPOSIT_PENDING_KEY, JSON.stringify(pending));
+  if (!readPendingSpoincDeposit()) throw new Error('Could not save conversion recovery state.');
+}
+async function sendGensukiClaimTransactionWithWallet(intentData) {
+  const expectedWallet = String(intentData.wallet || '').trim();
+  if (!expectedWallet) throw new Error('The claim intent has no wallet address; do not sign.');
+  const providers = [...new Set([
+    window.phantom?.solana, window.solflare, window.solflare?.solana,
+    window.solana, ...(Array.isArray(window.solana?.providers) ? window.solana.providers : [])
+  ].filter(provider => provider && typeof provider.connect === 'function' &&
+    (provider.isPhantom || provider.isSolflare || provider === window.phantom?.solana ||
+      provider === window.solflare || provider === window.solflare?.solana)))];
+  if (!providers.length) throw new Error('A Phantom or Solflare wallet is required for this bridge flow.');
+  const key = provider => provider.publicKey?.toBase58?.() || '';
+  let provider = providers.find(candidate => key(candidate) === expectedWallet);
+  if (!provider) {
+    if (providers.some(candidate => key(candidate)) || providers.length !== 1) {
+      throw new Error('Connect the wallet matching the claim intent before continuing.');
+    }
+    provider = providers[0];
   }
 
   const transactionPayload = intentData.transaction || intentData.gensuki_transaction || '';
@@ -2626,39 +2662,57 @@ async function sendGensukiClaimTransactionWithPhantom(intentData) {
     throw new Error('Gensuki did not return a signable transaction payload.');
   }
 
-  const connectResponse = await window.solana.connect();
-  const connectedWallet = connectResponse.publicKey ? connectResponse.publicKey.toBase58() : '';
-  const expectedWallet = String(intentData.wallet || '').trim();
+  const connectResponse = await provider.connect();
+  const connectedWallet = connectResponse?.publicKey?.toBase58?.() || key(provider);
 
   if (expectedWallet && connectedWallet !== expectedWallet) {
-    throw new Error(`Connected Phantom wallet does not match intent wallet. Expected ${expectedWallet}`);
+    throw new Error('Connected wallet does not match the claim intent wallet.');
   }
 
   const transaction = decodeGensukiTransactionPayload(transactionPayload);
 
-  if (window.solana.signAndSendTransaction) {
-    const result = await window.solana.signAndSendTransaction(transaction);
-    const signature = result && result.signature ? result.signature : '';
+  if (provider.signAndSendTransaction) {
+    writePendingSpoincDeposit(intentData);
+    intentData._broadcastAttempted = true;
+    let result;
+    try {
+      result = await provider.signAndSendTransaction(transaction);
+    } catch (error) {
+      if (Number(error?.code) === 4001) {
+        localStorage.removeItem(SPOINC_DEPOSIT_PENDING_KEY);
+        intentData._broadcastAttempted = false;
+      }
+      throw error;
+    }
+    const signature = typeof result === 'string' ? result : (result?.signature || '');
 
     if (!signature) {
-      throw new Error('Phantom did not return a transaction signature.');
+      throw new Error('Wallet did not return a transaction signature; the broadcast outcome is unknown.');
     }
 
+    intentData._submittedSignature = signature;
+    writePendingSpoincDeposit(intentData, signature);
     return signature;
   }
 
-  if (!window.solana.signTransaction) {
-    throw new Error('Phantom signTransaction is unavailable.');
+  if (!provider.signTransaction) {
+    throw new Error('The selected wallet cannot sign this transaction.');
   }
 
-  const signedTransaction = await window.solana.signTransaction(transaction);
+  const signedTransaction = await provider.signTransaction(transaction);
 
   if (!window.solanaWeb3.Connection) {
     throw new Error('Solana Web3 connection is unavailable.');
   }
 
   const connection = new window.solanaWeb3.Connection('https://api.mainnet-beta.solana.com', 'confirmed');
-  return await connection.sendRawTransaction(signedTransaction.serialize());
+  writePendingSpoincDeposit(intentData);
+  intentData._broadcastAttempted = true;
+  const signature = await connection.sendRawTransaction(signedTransaction.serialize());
+  if (!signature) throw new Error('No signature returned; the broadcast outcome is unknown.');
+  intentData._submittedSignature = signature;
+  writePendingSpoincDeposit(intentData, signature);
+  return signature;
 }
 
 /**
@@ -2670,13 +2724,17 @@ async function sendGensukiClaimTransactionWithPhantom(intentData) {
  * while we wait for the final confirmed response shape.
  */
 async function resolveGensukiClaimTransactionHash(intentData) {
-  const existingSignature = intentData.signature || intentData.transactionHash || intentData.transaction_hash || '';
+  const existingSignature = intentData._submittedSignature || intentData.signature || intentData.transactionHash || intentData.transaction_hash || '';
 
   if (existingSignature) {
     return existingSignature;
   }
 
-  return await sendGensukiClaimTransactionWithPhantom(intentData);
+  if (intentData._broadcastAttempted) {
+    throw new Error('The previous broadcast outcome is unknown. Check the wallet and contact support before retrying.');
+  }
+
+  return await sendGensukiClaimTransactionWithWallet(intentData);
 }
 
 /**
@@ -2693,6 +2751,23 @@ async function createRealSpoincDepositIntent() {
     return;
   }
 
+  try {
+    if (readPendingSpoincDeposit()) {
+      elements.realDepositResult.textContent = 'A previous conversion is pending. Confirm it or contact support before creating another.';
+      return;
+    }
+  } catch (error) {
+    elements.realDepositResult.textContent = 'Cannot check conversion recovery state. Contact support before continuing.';
+    return;
+  }
+
+  if (state.latestRealDepositIntent?._broadcastAttempted || state.latestRealDepositIntent?._confirmationInFlight) {
+    elements.realDepositResult.textContent = 'A previous conversion may have been broadcast. Confirm it or contact support before creating another.';
+    return;
+  }
+
+  if (state.realDepositCreationInFlight) return;
+
   const wallet = elements.realDepositWallet.value.trim();
   const amount = elements.realDepositAmount.value.trim();
 
@@ -2707,6 +2782,7 @@ async function createRealSpoincDepositIntent() {
   }
 
   elements.realDepositResult.textContent = 'Creating Gensuki SPOINC → dSPOINC claim intent...';
+  state.realDepositCreationInFlight = true;
 
   try {
     const response = await fetch(SPOINC_DEPOSIT_INTENT_ENDPOINT, {
@@ -2731,7 +2807,7 @@ async function createRealSpoincDepositIntent() {
     elements.realDepositSignature.value = '';
 
     const responseMode = data.transaction
-      ? 'transaction payload — Phantom should open next'
+      ? 'transaction payload — your connected wallet should open next'
       : (data.signature || data.transactionHash || data.transaction_hash)
         ? 'signature returned — confirm can run directly'
         : 'unknown — stop and ask Zeno';
@@ -2739,7 +2815,7 @@ async function createRealSpoincDepositIntent() {
     const warningBlock = data.transaction || data.signature || data.transactionHash || data.transaction_hash
       ? `
         <div class="mt-3 rounded-xl border border-yellow-300/20 bg-yellow-400/10 p-3 text-xs text-yellow-50">
-          Click “Send with Phantom + Auto Credit” next. Swap Lab will use the Gensuki /claim response,
+          Click “Sign + Auto Credit” next. Swap Lab will use the Gensuki /claim response,
           then call Narrrfs backend confirmation. dSPOINC credit only happens after backend confirmation.
         </div>
       `
@@ -2763,6 +2839,8 @@ async function createRealSpoincDepositIntent() {
     `;
   } catch (error) {
     elements.realDepositResult.innerHTML = `<span class="text-red-200">❌ ${escapeHtml(error.message || 'Claim intent failed.')}</span>`;
+  } finally {
+    state.realDepositCreationInFlight = false;
   }
 }
 
@@ -2779,8 +2857,17 @@ async function confirmRealSpoincDeposit() {
     return;
   }
 
-  const intentNode = document.getElementById('latestRealDepositIntentId');
-  const intentId = intentNode ? intentNode.textContent.trim() : '';
+  try {
+    const pending = readPendingSpoincDeposit();
+    if (pending && pending.user_id !== String(getActiveBridgeUserId() || '')) throw new Error('Pending conversion belongs to another account.');
+    if (pending && !state.latestRealDepositIntent) {
+      state.latestRealDepositIntent = {intent_id: pending.intent_id, wallet: pending.wallet, _broadcastAttempted: true, _submittedSignature: pending.signature};
+    }
+  } catch (error) {
+    elements.realDepositResult.textContent = 'Cannot safely restore the pending conversion. Contact support.';
+    return;
+  }
+  const intentId = String(state.latestRealDepositIntent?.intent_id || '').trim();
 
   if (!intentId) {
     elements.realDepositResult.textContent = 'Create a real claim intent first.';
@@ -2793,6 +2880,9 @@ async function confirmRealSpoincDeposit() {
     elements.realDepositResult.textContent = 'Create a fresh claim intent before confirming.';
     return;
   }
+
+  if (intentData._confirmationInFlight) return;
+  intentData._confirmationInFlight = true;
 
   elements.realDepositResult.textContent = 'Preparing Gensuki claim transaction...';
 
@@ -2825,6 +2915,16 @@ async function confirmRealSpoincDeposit() {
     }
 
     const data = payload.data || {};
+    if (data.status === 'failed') {
+      localStorage.removeItem(SPOINC_DEPOSIT_PENDING_KEY);
+      state.latestRealDepositIntent = null;
+      elements.realDepositResult.textContent = 'The transaction failed. No dSPOINC was credited.';
+      return;
+    }
+    if (data.status !== 'settled' || data.safety?.dspoinc_credited !== true) {
+      throw new Error('The backend did not confirm a settled credit. Contact support before retrying.');
+    }
+    localStorage.removeItem(SPOINC_DEPOSIT_PENDING_KEY);
 
     elements.realDepositResult.innerHTML = `
       <div class="font-black text-emerald-200">✅ Gensuki claim confirmed — dSPOINC credited</div>
@@ -2844,6 +2944,8 @@ async function confirmRealSpoincDeposit() {
     await loadUserPreview();
   } catch (error) {
     elements.realDepositResult.innerHTML = `<span class="text-red-200">❌ ${escapeHtml(error.message || 'Claim confirmation failed.')}</span>`;
+  } finally {
+    intentData._confirmationInFlight = false;
   }
 }
 
