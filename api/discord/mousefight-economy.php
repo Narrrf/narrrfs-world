@@ -17,6 +17,7 @@
  * - pvp_create
  * - pvp_accept_settle
  * - pvp_cancel
+ * - pvp_expire_waiting
  *
  * Event economy:
  * - A positive event buy-in is removed from available DSPOINC.
@@ -103,6 +104,10 @@ const MOUSEFIGHT_PVP_REFUND_SOURCE_PREFIX =
 
 const MOUSEFIGHT_PVP_REFUND_REASON_PREFIX =
     'MouseFight cancelled PVP stake refund - Fight ID:';
+
+const MOUSEFIGHT_PVP_EXPIRY_AUDIT_ACTOR =
+    'mousefight_auto_expiry';
+const MOUSEFIGHT_PVP_EXPIRY_SECONDS = 86400;
 
 /**
  * NARRRFS_MOUSEFIGHT_BATTLE_ELIXIR_ATOMIC_SETTLEMENT_V1
@@ -4060,32 +4065,16 @@ function mousefight_economy_pvp_accept_settle(
 }
 
 /**
- * Cancel one waiting PVP challenge and refund every active PVP stake.
+ * Refund each still-staked PVP entry while the caller owns the surrounding
+ * SQLite transaction. Both player cancellation and automatic expiry use this
+ * one receipt-producing implementation so their balance and stake semantics
+ * cannot drift.
  */
-function mousefight_economy_pvp_cancel(
+function mousefight_economy_refund_waiting_pvp_stakes(
     SQLite3 $db,
-    array $data
+    string $fightId,
+    string $auditActorUserId
 ): array {
-    $fightId = mousefight_economy_required_string($data, 'fight_id', 100);
-    $actorUserId = mousefight_economy_required_string($data, 'actor_user_id', 64);
-    $actorIsModerator = mousefight_economy_boolean(
-        $data['actor_is_moderator'] ?? false
-    );
-
-    $fight = mousefight_economy_get_pvp_fight($db, $fightId);
-
-    if ((string)$fight['status'] !== MOUSEFIGHT_WAITING_STATUS) {
-        throw new RuntimeException('This MouseFight PVP challenge cannot be cancelled anymore.');
-    }
-
-    $isCreator = (string)$fight['created_by_user_id'] === $actorUserId;
-    $isChallengedPlayer =
-        (string)($fight['challenged_user_id'] ?? '') === $actorUserId;
-
-    if (!$actorIsModerator && !$isCreator && !$isChallengedPlayer) {
-        throw new RuntimeException('You are not authorized to cancel this MouseFight PVP challenge.');
-    }
-
     $stakeRows = mousefight_economy_fetch_all(
         $db,
         "
@@ -4138,7 +4127,7 @@ function mousefight_economy_pvp_cancel(
             ",
             [
                 $refundUserId,
-                $actorUserId,
+                $auditActorUserId,
                 $refundAmount,
                 $refundReason
             ]
@@ -4174,6 +4163,59 @@ function mousefight_economy_pvp_cancel(
         ];
     }
 
+    return $refunds;
+}
+
+/**
+ * Cancel one waiting PVP challenge and refund every active PVP stake.
+ */
+function mousefight_economy_pvp_cancel(
+    SQLite3 $db,
+    array $data
+): array {
+    $fightId = mousefight_economy_required_string($data, 'fight_id', 100);
+    $actorUserId = mousefight_economy_required_string($data, 'actor_user_id', 64);
+    $actorIsModerator = mousefight_economy_boolean(
+        $data['actor_is_moderator'] ?? false
+    );
+    // A cancellation must state the public action so the backend enforces
+    // the same distinct ownership rules even when Discord runtime is absent.
+    $intent = mousefight_economy_required_string($data, 'cancel_intent', 16);
+    if (!in_array($intent, ['cancel', 'decline'], true)) {
+        throw new RuntimeException('Invalid MouseFight cancellation intent.');
+    }
+
+    $fight = mousefight_economy_get_pvp_fight($db, $fightId);
+
+    if ((string)$fight['status'] !== MOUSEFIGHT_WAITING_STATUS) {
+        throw new RuntimeException('This MouseFight PVP challenge cannot be cancelled anymore.');
+    }
+
+    $isCreator = (string)$fight['created_by_user_id'] === $actorUserId;
+    $isChallengedPlayer =
+        (string)($fight['challenged_user_id'] ?? '') === $actorUserId;
+
+    if (($intent === 'decline' && !$isChallengedPlayer) ||
+        ($intent === 'cancel' && !$actorIsModerator && !$isCreator)) {
+        throw new RuntimeException('You are not authorized to cancel this MouseFight PVP challenge.');
+    }
+
+    // Legacy manual challenges may have no metadata. Reject invalid metadata
+    // and explicit automatic League markers before entering the refund path.
+    $metadataRow = mousefight_economy_fetch_one($db, 'SELECT metadata_json FROM tbl_mousefights WHERE fight_id = ? LIMIT 1', [$fightId]);
+    $metadataJson = trim((string)($metadataRow['metadata_json'] ?? ''));
+    $metadata = $metadataJson === '' ? [] : json_decode($metadataJson, true);
+    if (!is_array($metadata) || ($metadata['league_matchmaking'] ?? null) === true ||
+        (array_key_exists('league_matchmaking', $metadata) && !is_bool($metadata['league_matchmaking']))) {
+        throw new RuntimeException('Manual PVP cancellation is unavailable for this challenge.');
+    }
+
+    $refunds = mousefight_economy_refund_waiting_pvp_stakes(
+        $db,
+        $fightId,
+        $actorUserId
+    );
+
     mousefight_economy_write(
         $db,
         "
@@ -4192,6 +4234,140 @@ function mousefight_economy_pvp_cancel(
     return [
         'fight_id' => $fightId,
         'status' => MOUSEFIGHT_CANCELLED_STATUS,
+        'refund_count' => count($refunds),
+        'refund_total' => array_sum(array_column($refunds, 'amount')),
+        'refunds' => $refunds
+    ];
+}
+
+/**
+ * Expire an unattended ordinary PVP challenge after 24 hours.
+ *
+ * This is intentionally a separate authority from pvp_cancel: it never
+ * impersonates a player or moderator. The transaction proves that the row is
+ * still a waiting manual PVP challenge before it refunds anything. Automatic
+ * League matchmaking, Events, active/finished fights, rows with combat, and
+ * rows with settlement evidence are refused rather than guessed about.
+ */
+function mousefight_economy_pvp_expire_waiting(
+    SQLite3 $db,
+    array $data
+): array {
+    $fightId = mousefight_economy_required_string($data, 'fight_id', 100);
+    $fight = mousefight_economy_fetch_one(
+        $db,
+        "
+        SELECT fight_id, status, mode, created_at, metadata_json
+        FROM tbl_mousefights
+        WHERE fight_id = ?
+        LIMIT 1
+        ",
+        [$fightId]
+    );
+
+    if (!$fight) {
+        throw new RuntimeException('MouseFight PVP challenge was not found.');
+    }
+
+    $metadataJson = trim((string)($fight['metadata_json'] ?? ''));
+    $metadata = $metadataJson === '' ? [] : json_decode($metadataJson, true);
+    if (!is_array($metadata) || json_last_error() !== JSON_ERROR_NONE) {
+        throw new RuntimeException('MouseFight PVP expiry requires valid persisted metadata.');
+    }
+
+    if (
+        (string)$fight['status'] === MOUSEFIGHT_CANCELLED_STATUS &&
+        ($metadata['pvp_auto_expired'] ?? null) === true
+    ) {
+        return [
+            'fight_id' => $fightId,
+            'status' => MOUSEFIGHT_CANCELLED_STATUS,
+            'already_expired' => true,
+            'refund_count' => 0,
+            'refund_total' => 0,
+            'refunds' => []
+        ];
+    }
+
+    if ((string)$fight['mode'] !== MOUSEFIGHT_PVP_MODE) {
+        throw new RuntimeException('Automatic expiry applies only to PVP challenges.');
+    }
+
+    if ((string)$fight['status'] !== MOUSEFIGHT_WAITING_STATUS) {
+        throw new RuntimeException('This MouseFight PVP challenge is no longer waiting.');
+    }
+
+    if (($metadata['league_matchmaking'] ?? null) === true ||
+        (array_key_exists('league_matchmaking', $metadata) && !is_bool($metadata['league_matchmaking']))) {
+        throw new RuntimeException('Automatic League matchmaking is excluded from manual PVP expiry.');
+    }
+
+    try {
+        $createdAt = new DateTimeImmutable(
+            (string)$fight['created_at'],
+            new DateTimeZone('UTC')
+        );
+    } catch (Throwable $error) {
+        throw new RuntimeException('MouseFight PVP expiry requires a valid created_at timestamp.');
+    }
+
+    $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    if (($now->getTimestamp() - $createdAt->getTimestamp()) < MOUSEFIGHT_PVP_EXPIRY_SECONDS) {
+        throw new RuntimeException('MouseFight PVP challenge has not reached its 24-hour expiry.');
+    }
+
+    $participantCountRow = mousefight_economy_fetch_one(
+        $db,
+        'SELECT COUNT(*) AS count FROM tbl_mousefight_participants WHERE fight_id = ?',
+        [$fightId]
+    );
+    $roundCountRow = mousefight_economy_fetch_one(
+        $db,
+        'SELECT COUNT(*) AS count FROM tbl_mousefight_rounds WHERE fight_id = ?',
+        [$fightId]
+    );
+    $settlementCountRow = mousefight_economy_fetch_one(
+        $db,
+        'SELECT COUNT(*) AS count FROM tbl_mousefight_dspoinc_pvp_settlements WHERE fight_id = ?',
+        [$fightId]
+    );
+    $participantCount = (int)($participantCountRow['count'] ?? 0);
+    $roundCount = (int)($roundCountRow['count'] ?? 0);
+    $settlementCount = (int)($settlementCountRow['count'] ?? 0);
+
+    if ($participantCount !== 1 || $roundCount !== 0 || $settlementCount !== 0) {
+        throw new RuntimeException('MouseFight PVP expiry refused non-waiting-combat evidence.');
+    }
+
+    $refunds = mousefight_economy_refund_waiting_pvp_stakes(
+        $db,
+        $fightId,
+        MOUSEFIGHT_PVP_EXPIRY_AUDIT_ACTOR
+    );
+
+    $metadata['pvp_auto_expired'] = true;
+    $metadata['pvp_auto_expired_at'] = gmdate('Y-m-d H:i:s');
+
+    mousefight_economy_write(
+        $db,
+        "
+        UPDATE tbl_mousefights
+        SET status = ?, ended_at = datetime('now'), metadata_json = ?
+        WHERE fight_id = ?
+          AND status = ?
+        ",
+        [
+            MOUSEFIGHT_CANCELLED_STATUS,
+            json_encode($metadata, JSON_UNESCAPED_SLASHES),
+            $fightId,
+            MOUSEFIGHT_WAITING_STATUS
+        ]
+    );
+
+    return [
+        'fight_id' => $fightId,
+        'status' => MOUSEFIGHT_CANCELLED_STATUS,
+        'already_expired' => false,
         'refund_count' => count($refunds),
         'refund_total' => array_sum(array_column($refunds, 'amount')),
         'refunds' => $refunds
@@ -4436,7 +4612,8 @@ if (
             'event_complete_recovery',
             'pvp_create',
             'pvp_accept_settle',
-            'pvp_cancel'
+            'pvp_cancel',
+            'pvp_expire_waiting'
         ],
         true
     )
@@ -4559,6 +4736,10 @@ try {
 
         case 'pvp_cancel':
             $result = mousefight_economy_pvp_cancel($db, $data);
+            break;
+
+        case 'pvp_expire_waiting':
+            $result = mousefight_economy_pvp_expire_waiting($db, $data);
             break;
 
         default:
