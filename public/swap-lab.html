@@ -2638,6 +2638,24 @@ function writePendingSpoincDeposit(intent, signature = '') {
   localStorage.setItem(SPOINC_DEPOSIT_PENDING_KEY, JSON.stringify(pending));
   if (!readPendingSpoincDeposit()) throw new Error('Could not save conversion recovery state.');
 }
+/** Encode the signed transaction's first Ed25519 signature as its Solana ID. */
+function signedSpoincTransactionId(transaction) {
+  const signature = transaction.signature || transaction.signatures?.[0];
+  if (!ArrayBuffer.isView(signature) || signature.byteLength !== 64) {
+    throw new Error('Wallet returned no usable transaction signature. Nothing was broadcast by this page.');
+  }
+  const bytes = new Uint8Array(signature.buffer, signature.byteOffset, signature.byteLength);
+  if (!bytes.some(byte => byte !== 0)) {
+    throw new Error('Wallet returned no usable transaction signature. Nothing was broadcast by this page.');
+  }
+  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  let value = 0n;
+  for (const byte of bytes) value = value * 256n + BigInt(byte);
+  let encoded = '';
+  while (value > 0n) { encoded = alphabet[Number(value % 58n)] + encoded; value /= 58n; }
+  for (const byte of bytes) { if (byte !== 0) break; encoded = '1' + encoded; }
+  return encoded;
+}
 async function sendGensukiClaimTransactionWithWallet(intentData) {
   const expectedWallet = String(intentData.wallet || '').trim();
   if (!expectedWallet) throw new Error('The claim intent has no wallet address; do not sign.');
@@ -2671,7 +2689,8 @@ async function sendGensukiClaimTransactionWithWallet(intentData) {
 
   const transaction = decodeGensukiTransactionPayload(transactionPayload);
 
-  if (provider.signAndSendTransaction) {
+  const isSolflare = provider.isSolflare || provider === window.solflare || provider === window.solflare?.solana;
+  if (provider.signAndSendTransaction && !(isSolflare && typeof provider.signTransaction === 'function')) {
     writePendingSpoincDeposit(intentData);
     intentData._broadcastAttempted = true;
     let result;
@@ -2706,10 +2725,15 @@ async function sendGensukiClaimTransactionWithWallet(intentData) {
   }
 
   const connection = new window.solanaWeb3.Connection('https://api.mainnet-beta.solana.com', 'confirmed');
-  writePendingSpoincDeposit(intentData);
+  const serializedTransaction = signedTransaction.serialize();
+  const expectedSignature = signedSpoincTransactionId(signedTransaction);
+  // Persist the identifier before RPC submission. A lost RPC response must not
+  // require another wallet signature or create a second conversion.
+  writePendingSpoincDeposit(intentData, expectedSignature);
+  intentData._submittedSignature = expectedSignature;
   intentData._broadcastAttempted = true;
-  const signature = await connection.sendRawTransaction(signedTransaction.serialize());
-  if (!signature) throw new Error('No signature returned; the broadcast outcome is unknown.');
+  const signature = await connection.sendRawTransaction(serializedTransaction);
+  if (signature !== expectedSignature) throw new Error('RPC returned an unexpected transaction identifier. Retry confirmation only.');
   intentData._submittedSignature = signature;
   writePendingSpoincDeposit(intentData, signature);
   return signature;
@@ -2724,9 +2748,19 @@ async function sendGensukiClaimTransactionWithWallet(intentData) {
  * while we wait for the final confirmed response shape.
  */
 async function resolveGensukiClaimTransactionHash(intentData) {
-  const existingSignature = intentData._submittedSignature || intentData.signature || intentData.transactionHash || intentData.transaction_hash || '';
+  const retainedSignature = intentData._submittedSignature || intentData.signature || intentData.transactionHash || intentData.transaction_hash || '';
+  if (retainedSignature) return retainedSignature;
+  const manualSignature = String(elements.realDepositSignature?.value || '').trim();
+  if (manualSignature && !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(manualSignature)) {
+    throw new Error('Paste the complete Solana transaction signature, not a wallet address or truncated ID.');
+  }
+  const existingSignature = manualSignature;
 
   if (existingSignature) {
+    // Retain an operator-supplied on-chain signature before confirmation so a
+    // temporary backend or network error never asks the user to sign again.
+    intentData._submittedSignature = existingSignature;
+    writePendingSpoincDeposit(intentData, existingSignature);
     return existingSignature;
   }
 

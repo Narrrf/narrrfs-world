@@ -3,10 +3,10 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const source=fs.readFileSync(process.env.SWAP_LAB_TEST_HTML || 'public/swap-lab.html','utf8').replace(/\r\n/g,'\n');
 function fn(name,kind='async function'){const start=source.indexOf(`${kind} ${name}(`),end=source.indexOf('\n}\n',start);assert(start>=0&&end>start,name);return source.slice(start,end+2)}
 const storage=new Map();
-const context={window:{},decodeGensukiTransactionPayload:()=>({fixture:true}),console,
+const context={window:{},elements:{realDepositSignature:{value:''}},Uint8Array,decodeGensukiTransactionPayload:()=>({fixture:true}),console,
   getActiveBridgeUserId:()=> 'fixture', localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
 vm.createContext(context);
-vm.runInContext("const SPOINC_DEPOSIT_PENDING_KEY='fixture-pending';\n"+fn('readPendingSpoincDeposit','function')+'\n'+fn('writePendingSpoincDeposit','function')+'\n'+fn('sendGensukiClaimTransactionWithWallet')+'\n'+fn('resolveGensukiClaimTransactionHash'),context);
+vm.runInContext("const SPOINC_DEPOSIT_PENDING_KEY='fixture-pending';\n"+fn('readPendingSpoincDeposit','function')+'\n'+fn('writePendingSpoincDeposit','function')+'\n'+fn('signedSpoincTransactionId','function')+'\n'+fn('sendGensukiClaimTransactionWithWallet')+'\n'+fn('resolveGensukiClaimTransactionHash'),context);
 const pub=value=>({toBase58:()=>value});
 function wallet(name,address,result){return {[name]:true,publicKey:pub(address),connect:async()=>({publicKey:pub(address)}),signAndSendTransaction:async()=>result}}
 (async()=>{
@@ -36,11 +36,23 @@ function wallet(name,address,result){return {[name]:true,publicKey:pub(address),
   await assert.rejects(()=>context.resolveGensukiClaimTransactionHash(intent),/rejected/);
   assert.equal(intent._broadcastAttempted,false);
   storage.clear(); let rawSends=0;
-  const signingOnly=wallet('isSolflare','wallet-a',null); delete signingOnly.signAndSendTransaction;
-  signingOnly.signTransaction=async()=>({serialize:()=>new Uint8Array([1,2])});
-  context.window={solflare:signingOnly,solanaWeb3:{Connection:class {async sendRawTransaction(){rawSends++;return 'raw-signature'}}}};
-  assert.equal(await context.resolveGensukiClaimTransactionHash({intent_id:7,wallet:'wallet-a',transaction:'payload'}),'raw-signature');
+  let solflareSignAndSendCalls=0;
+  const signingOnly=wallet('isSolflare','wallet-a',null);
+  signingOnly.signAndSendTransaction=async()=>{solflareSignAndSendCalls++;throw new Error('Solflare signAndSend must not be used when signTransaction is available')};
+  const signedBytes=new Uint8Array(64); signedBytes[63]=1; const signedId='1'.repeat(63)+'2';
+  signingOnly.signTransaction=async()=>({signature:signedBytes,serialize:()=>new Uint8Array([1,2])});
+  context.window={solflare:signingOnly,solanaWeb3:{Connection:class {async sendRawTransaction(){rawSends++;assert.equal(JSON.parse(storage.get('fixture-pending')).signature,signedId);return signedId}}}};
+  assert.equal(await context.resolveGensukiClaimTransactionHash({intent_id:7,wallet:'wallet-a',transaction:'payload'}),signedId);
   assert.equal(rawSends,1);
+  assert.equal(solflareSignAndSendCalls,0);
+  storage.clear();
+  const rejectedSigner=wallet('isSolflare','wallet-a',null); delete rejectedSigner.signAndSendTransaction;
+  rejectedSigner.signTransaction=async()=>{throw new Error('user rejected signing')};
+  context.window={solflare:rejectedSigner,solanaWeb3:{Connection:class {}}};
+  intent={intent_id:8,wallet:'wallet-a',transaction:'payload'};
+  await assert.rejects(()=>context.resolveGensukiClaimTransactionHash(intent),/rejected signing/);
+  assert.equal(storage.size,0,'rejected signing must not create a recovery record');
+  assert.equal(intent._broadcastAttempted,undefined);
   let sent=0, confirms=0;
   storage.clear(); context.window={solflare:wallet('isSolflare','wallet-a',{signature:'receipt-signature'})};
   context.window.solflare.signAndSendTransaction=async()=>{sent++;return {signature:'receipt-signature'}};
@@ -61,10 +73,16 @@ function wallet(name,address,result){return {[name]:true,publicKey:pub(address),
   assert.equal(storage.size,0,'successful confirmation clears recovery record');
   storage.set('fixture-pending',JSON.stringify({intent_id:'124',user_id:'fixture',wallet:'wallet-a',signature:''}));
   context.state.latestRealDepositIntent=null;
+  context.elements.realDepositSignature.value='';
   await context.confirmRealSpoincDeposit();
   assert.equal(sent,1,'unknown prior broadcast must never trigger another send');
   assert.match(context.elements.realDepositResult.innerHTML,/outcome is unknown/);
   assert.equal(storage.size,1,'unknown broadcast must stay protected across reload');
+  context.elements.realDepositSignature.value=signedId;
+  assert.equal(await context.resolveGensukiClaimTransactionHash(context.state.latestRealDepositIntent),signedId);
+  assert.equal(JSON.parse(storage.get('fixture-pending')).signature,signedId,'manual recovery signature is retained before confirmation');
+  assert.equal(sent,1,'manual signature recovery must not call wallet');
+  context.elements.realDepositSignature.value='';
   storage.clear();
   context.state.latestRealDepositIntent={intent_id:125,wallet:'wallet-a',signature:'previous-signature'};
   context.fetch=async()=>({json:async()=>({success:true,data:{status:'failed',credited_dspoinc_amount:0}})});
