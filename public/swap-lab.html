@@ -764,6 +764,9 @@
             <button id="confirmRealDepositButton" class="btn green" type="button">
               2️⃣ Sign + Auto Credit dSPOINC
             </button>
+            <button id="failAbandonedRealDepositButton" class="btn ghost hidden sm:col-span-2" type="button">
+              Resolve an unbroadcast pending conversion
+            </button>
           </div>
 
           <div id="realDepositResult" class="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-slate-300">
@@ -1025,6 +1028,7 @@
     const BRIDGE_INTENT_PREVIEW_ENDPOINT = '/api/partner/spoinc/create-bridge-intent-preview.php';
     const SPOINC_DEPOSIT_INTENT_ENDPOINT = '/api/partner/spoinc/create-spoinc-to-dspoinc-deposit-intent.php';
 const SPOINC_DEPOSIT_CONFIRM_ENDPOINT = '/api/partner/spoinc/confirm-spoinc-to-dspoinc-deposit.php';
+const SPOINC_DEPOSIT_ABANDONED_FAIL_ENDPOINT = '/api/partner/spoinc/fail-abandoned-spoinc-to-dspoinc-claim.php';
 const SPOINC_DECIMALS = 9;
 const SPL_TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const SPL_ASSOCIATED_TOKEN_PROGRAM_ID = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
@@ -1265,6 +1269,7 @@ createGensukiBuyIntentButton: document.getElementById('createGensukiBuyIntentBut
 confirmGensukiBuyButton: document.getElementById('confirmGensukiBuyButton'),
 createRealDepositIntentButton: document.getElementById('createRealDepositIntentButton'),
 confirmRealDepositButton: document.getElementById('confirmRealDepositButton'),
+failAbandonedRealDepositButton: document.getElementById('failAbandonedRealDepositButton'),
 realDepositResult: document.getElementById('realDepositResult')
     };
 
@@ -2772,6 +2777,56 @@ async function resolveGensukiClaimTransactionHash(intentData) {
 }
 
 /**
+ * Close an owned claim only after the server independently proves that its
+ * Gensuki transaction was never broadcast and that no local settlement exists.
+ * This is a recovery action, never a balance or reward operation.
+ */
+async function failAbandonedRealSpoincDeposit() {
+  const button = elements.failAbandonedRealDepositButton;
+  try {
+    const pending = readPendingSpoincDeposit();
+    const activeUserId = String(getActiveBridgeUserId() || '').trim();
+    if (!pending || pending.user_id !== activeUserId) {
+      throw new Error('No owned pending conversion is available for safe recovery.');
+    }
+    if (!window.confirm('Resolve this pending conversion only if it was not broadcast? The server will refuse unless Gensuki, Solana, and the local ledger all prove it is safe.')) {
+      return;
+    }
+    button.disabled = true;
+    elements.realDepositResult.textContent = 'Checking Gensuki, Solana, and local bridge records before closing the pending conversion...';
+    const response = await fetch(SPOINC_DEPOSIT_ABANDONED_FAIL_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        user_id: activeUserId,
+        intent_id: pending.intent_id,
+        reason: 'member_requested_unbroadcast_claim_recovery'
+      })
+    });
+    const payload = await response.json();
+    if (!payload.success) throw new Error(payload.error || 'Pending conversion could not be safely resolved.');
+    const data = payload.data || {};
+    const safety = data.safety || {};
+    if (String(data.intent_id || '') !== String(pending.intent_id)
+      || safety.dspoinc_credit_performed !== false
+      || safety.dspoinc_debit_performed !== false
+      || safety.local_bridge_settlement_performed !== false) {
+      throw new Error('Recovery response did not prove a no-settlement closure. Contact support.');
+    }
+    localStorage.removeItem(SPOINC_DEPOSIT_PENDING_KEY);
+    state.latestRealDepositIntent = null;
+    elements.realDepositSignature.value = '';
+    button.classList.add('hidden');
+    elements.realDepositResult.innerHTML = '<span class="text-emerald-200">✅ The unbroadcast conversion was safely closed. You can now create one fresh conversion transaction.</span>';
+  } catch (error) {
+    elements.realDepositResult.innerHTML = `<span class="text-red-200">❌ ${escapeHtml(error.message || 'Pending conversion recovery failed.')}</span>`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/**
  * Create a SPOINC_TO_DSPOINC claim intent through Narrrfs backend.
  *
  * DEVS FOR DECADES:
@@ -2787,6 +2842,7 @@ async function createRealSpoincDepositIntent() {
 
   try {
     if (readPendingSpoincDeposit()) {
+      elements.failAbandonedRealDepositButton?.classList.remove('hidden');
       elements.realDepositResult.textContent = 'A previous conversion is pending. Confirm it or contact support before creating another.';
       return;
     }
@@ -3322,6 +3378,7 @@ elements.refreshProfileButton.addEventListener('click', async () => {
 
     elements.createRealDepositIntentButton.addEventListener('click', createRealSpoincDepositIntent);
 elements.confirmRealDepositButton.addEventListener('click', confirmRealSpoincDeposit);
+elements.failAbandonedRealDepositButton?.addEventListener('click', failAbandonedRealSpoincDeposit);
 
 if (elements.createGensukiBuyIntentButton) {
   elements.createGensukiBuyIntentButton.addEventListener('click', createGensukiBuyIntent);
@@ -3351,6 +3408,14 @@ if (elements.gensukiBuyAmount) {
 async function init() {
   configureBuyButtons();
 forceLocalNarrrfSwapLabIdentity();
+try {
+  const pending = readPendingSpoincDeposit();
+  if (pending && pending.user_id === String(getActiveBridgeUserId() || '')) {
+    elements.failAbandonedRealDepositButton?.classList.remove('hidden');
+  }
+} catch (error) {
+  // The recovery action stays hidden when a malformed browser record is not safe to inspect.
+}
 selectGensukiBuyToken('SOL');
 updateCalculator();
 
