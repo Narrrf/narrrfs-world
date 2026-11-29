@@ -6,7 +6,7 @@ const storage=new Map();
 const context={window:{},elements:{realDepositSignature:{value:''}},Uint8Array,decodeGensukiTransactionPayload:()=>({fixture:true}),console,
   getActiveBridgeUserId:()=> 'fixture', localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
 vm.createContext(context);
-vm.runInContext("const SPOINC_DEPOSIT_PENDING_KEY='fixture-pending';\nconst SPOINC_DEPOSIT_ABANDONED_FAIL_ENDPOINT='/abandoned-fixture';\n"+fn('readPendingSpoincDeposit','function')+'\n'+fn('writePendingSpoincDeposit','function')+'\n'+fn('signedSpoincTransactionId','function')+'\n'+fn('sendGensukiClaimTransactionWithWallet')+'\n'+fn('resolveGensukiClaimTransactionHash')+'\n'+fn('failAbandonedRealSpoincDeposit'),context);
+vm.runInContext("const SPOINC_DEPOSIT_PENDING_KEY='fixture-pending';\nconst SPOINC_DEPOSIT_ABANDONED_FAIL_ENDPOINT='/abandoned-fixture';\n"+fn('readPendingSpoincDeposit','function')+'\n'+fn('writePendingSpoincDeposit','function')+'\n'+fn('signedSpoincTransactionId','function')+'\n'+fn('sendGensukiClaimTransactionWithWallet')+'\n'+fn('resolveGensukiClaimTransactionHash')+'\n'+fn('openFailAbandonedRealSpoincDepositConfirmation','function')+'\n'+fn('cancelFailAbandonedRealSpoincDepositConfirmation','function')+'\n'+fn('failAbandonedRealSpoincDeposit'),context);
 const pub=value=>({toBase58:()=>value});
 function wallet(name,address,result){return {[name]:true,publicKey:pub(address),connect:async()=>({publicKey:pub(address)}),signAndSendTransaction:async()=>result}}
 (async()=>{
@@ -91,11 +91,21 @@ function wallet(name,address,result){return {[name]:true,publicKey:pub(address),
   assert.equal(context.state.latestRealDepositIntent,null);
   storage.set('fixture-pending',JSON.stringify({intent_id:'126',user_id:'fixture',wallet:'wallet-a',signature:''}));
   const recoveryButton={disabled:false,classList:{hidden:false,add(name){if(name==='hidden')this.hidden=true;},remove(name){if(name==='hidden')this.hidden=false;}}};
-  context.elements={realDepositResult:{},realDepositSignature:{value:'stale'},failAbandonedRealDepositButton:recoveryButton};
+  const recoveryPanel={classList:{hidden:false,add(name){if(name==='hidden')this.hidden=true;},remove(name){if(name==='hidden')this.hidden=false;}}};
+  const recoveryConfirmButton={disabled:false};
+  context.elements={realDepositResult:{},realDepositSignature:{value:'stale'},failAbandonedRealDepositButton:recoveryButton,failAbandonedRealDepositConfirmPanel:recoveryPanel,confirmFailAbandonedRealDepositButton:recoveryConfirmButton};
   context.state={latestRealDepositIntent:{intent_id:126,wallet:'wallet-a'}};
-  context.window.confirm=()=>true;
+  context.window.confirm=()=>{throw new Error('native confirmation must not be used for Solflare recovery')};
   let recoveryRequest;
   context.fetch=async(url,options)=>{recoveryRequest={url,body:JSON.parse(options.body)};return {json:async()=>({success:true,data:{intent_id:126,safety:{dspoinc_credit_performed:false,dspoinc_debit_performed:false,local_bridge_settlement_performed:false}}})}};
+  recoveryPanel.classList.hidden=true;
+  context.openFailAbandonedRealSpoincDepositConfirmation();
+  assert.equal(recoveryPanel.classList.hidden,false,'first mobile tap only opens the in-page confirmation');
+  assert.equal(recoveryButton.disabled,true);
+  assert.equal(recoveryRequest,undefined,'opening confirmation must not call the recovery API');
+  context.cancelFailAbandonedRealSpoincDepositConfirmation();
+  assert.equal(recoveryPanel.classList.hidden,true);
+  assert.equal(recoveryButton.disabled,false);
   await context.failAbandonedRealSpoincDeposit();
   assert.equal(recoveryRequest.url,'/abandoned-fixture');
   assert.equal(recoveryRequest.body.intent_id,'126');
@@ -103,11 +113,14 @@ function wallet(name,address,result){return {[name]:true,publicKey:pub(address),
   assert.equal(context.state.latestRealDepositIntent,null);
   assert.equal(context.elements.realDepositSignature.value,'');
   assert.equal(recoveryButton.classList.hidden,true);
+  assert.equal(recoveryPanel.classList.hidden,true);
   storage.set('fixture-pending',JSON.stringify({intent_id:'127',user_id:'fixture',wallet:'wallet-a',signature:''}));
   context.state={latestRealDepositIntent:{intent_id:127,wallet:'wallet-a'}};
   context.fetch=async()=>({json:async()=>({success:false,error:'Solana recheck did not prove this claim was not broadcast.'})});
   await context.failAbandonedRealSpoincDeposit();
   assert.equal(storage.size,1,'unsafe recovery refusal preserves browser state');
   assert.match(context.elements.realDepositResult.innerHTML,/did not prove/);
+  assert.ok(!source.includes('window.confirm('),'Solflare recovery must not rely on a native confirmation dialog');
+  assert.match(source,/failAbandonedRealDepositButton\?\.addEventListener\('click', openFailAbandonedRealSpoincDepositConfirmation\)/);
   console.log('PASS: Solflare/Phantom selection, wallet binding, string signature, replay and unknown broadcast');
 })().catch(error=>{console.error(error);process.exitCode=1});
