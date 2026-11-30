@@ -58,6 +58,10 @@ $storeManagementAvailable =
     getenv('NARRRFS_OWNER_STORE_MANAGEMENT_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_STORE_MANAGEMENT_READ_ENABLED') === '1';
 
+$partnerManagementAvailable =
+    getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_UI_ENABLED') === '1'
+    && getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_READ_ENABLED') === '1';
+
 $questHuntOverviewAvailable =
     getenv('NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_READ_ENABLED') === '1';
@@ -238,8 +242,11 @@ $capabilities = [
     ],
     [
         'name' => 'Partners',
-        'status' => 'REVIEW',
-        'description' => 'Partner information requires source verification.',
+        'status' => $partnerManagementAvailable ? 'AVAILABLE' : 'PROTECTED',
+        'description' => 'Owner-only partner catalog: edit visibility and presentation details, then attach reviewed logo, banner or gallery media.',
+        'href' => $partnerManagementAvailable
+            ? '/owner-control/v1/partner-management.php'
+            : null,
     ],
     [
         'name' => 'Reward Chamber',

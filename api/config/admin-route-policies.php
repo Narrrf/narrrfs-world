@@ -202,6 +202,62 @@ return [
             'origins' => ['http://localhost', 'https://narrrfs.world'],
             'allowRefererFallback' => false,
         ],
+        // Partner metadata and media remain owner-only, explicitly gated and
+        // separate from the legacy /api/admin partner routes.
+        'owner_control.partner_management.ui.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_UI_ENABLED') === '1',
+            'ownerOnly' => true,
+            'mutating' => false,
+            'methods' => ['GET', 'HEAD'],
+            'csrf' => false,
+            'contentTypes' => [],
+            'origins' => [],
+            'allowRefererFallback' => false,
+        ],
+        'owner_control.partner_management.read.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_READ_ENABLED') === '1',
+            'ownerOnly' => true,
+            'mutating' => false,
+            'methods' => ['GET', 'HEAD'],
+            'csrf' => false,
+            'contentTypes' => [],
+            'origins' => [],
+            'allowRefererFallback' => false,
+        ],
+        'owner_control.partner_management.csrf.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_WRITE_ENABLED') === '1'
+                || getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_UPLOAD_ENABLED') === '1',
+            'ownerOnly' => true,
+            'mutating' => false,
+            'csrfIssuer' => true,
+            'methods' => ['POST'],
+            'csrf' => false,
+            'contentTypes' => ['application/json'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'],
+            'allowRefererFallback' => false,
+        ],
+        'owner_control.partner_management.save.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_WRITE_ENABLED') === '1',
+            'ownerOnly' => true,
+            'mutating' => true,
+            'methods' => ['POST'],
+            'csrf' => true,
+            'csrfScope' => 'owner_control.partner_management.save.v1',
+            'contentTypes' => ['application/json'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'],
+            'allowRefererFallback' => false,
+        ],
+        'owner_control.partner_management.media_upload.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_UPLOAD_ENABLED') === '1',
+            'ownerOnly' => true,
+            'mutating' => true,
+            'methods' => ['POST'],
+            'csrf' => true,
+            'csrfScope' => 'owner_control.partner_management.media_upload.v1',
+            'contentTypes' => ['multipart/form-data'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'],
+            'allowRefererFallback' => false,
+        ],
         'owner_control.quest_hunt_overview.read.v1' => [
             'enabled' => getenv(
                 'NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_READ_ENABLED'
