@@ -155,7 +155,7 @@
       name: "MouseFight Leagues Ref & Matchmaker",
       deptKey: "arena",
       roleLabel: "Arena Specialist • 9 Leagues",
-      summary: "Runs Season 17 MouseFight brackets from Crumb to Ultra Champion, daily league loops, fighter cooldowns, and glorious podium finishes.",
+      summary: "Runs Season 18 MouseFight brackets from Crumb to Ultra Champion, daily league loops, fighter cooldowns, and glorious podium finishes.",
       ctaLabel: "⚔️ Enter MouseFight",
       ctaHref: "mousefights.html#leagues",
       x: 88, y: 280, w: 126, h: 50, color: "var(--ce-emerald)"
@@ -311,8 +311,8 @@
       name: "Season Rollover Timekeeper",
       deptKey: "vintage",
       roleLabel: "Vintage Specialist • Fresh Ladders",
-      summary: "Archives Season legends safely into history vaults while launching clean Season 17 competitive leaderboards.",
-      ctaLabel: "🏆 Season 17 Board",
+      summary: "Archives Season legends safely into history vaults while launching clean Season 18 competitive leaderboards.",
+      ctaLabel: "🏆 Season 18 Board",
       ctaHref: "leaderboard.html",
       x: 490, y: 495, w: 126, h: 50, color: "var(--ce-gold)"
     },
@@ -597,7 +597,7 @@
       maxMs: 13500
     },
     {
-      label: "🗓️ Season 17 Ladder Archive",
+      label: "🗓️ Season 18 Ladder Archive",
       group: "vintage",
       working: ["role-1", "role-14"],
       recent: ["role-17"],
