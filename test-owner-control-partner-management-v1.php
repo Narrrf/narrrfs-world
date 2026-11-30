@@ -55,10 +55,12 @@ SQL);
     $changed['idempotency_key'] = 'partner-update-key-0001';
     $changed['id'] = (int)$created['partner']['id'];
     $changed['expected_fingerprint'] = (string)$created['partner']['edit_fingerprint'];
+    $changed['partner_slug'] = 'Test-Partner';
     $changed['is_active'] = false;
     $changed['gallery_items'] = [['type' => 'youtube', 'video_id' => 'dQw4w9WgXcQ']];
     $updated = narrrfs_owner_partner_save($db, $changed, '123456789012345678');
     partner_test_assert($updated['partner']['is_active'] === false, 'update toggles visibility');
+    partner_test_assert($updated['partner']['partner_slug'] === 'Test-Partner', 'update preserves a legacy mixed-case slug');
     partner_test_assert((int)$updated['partner']['owner_revision'] === 2, 'update advances revision');
 
     $stale = $changed;
@@ -84,6 +86,7 @@ SQL);
     $bad = $input;
     $bad['idempotency_key'] = 'partner-bad-key-000001';
     $bad['partner_name'] = 'Duplicate slug must rollback';
+    $bad['partner_slug'] = 'Test-Partner';
     try {
         narrrfs_owner_partner_save($db, $bad, '123456789012345678');
         throw new RuntimeException('duplicate slug accepted');

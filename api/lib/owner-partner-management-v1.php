@@ -73,7 +73,7 @@ function narrrfs_owner_partner_bool(mixed $value, string $name): int
 
 function narrrfs_owner_partner_slug(string $slug): string
 {
-    if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+){0,79}$/D', $slug) !== 1) {
+    if (preg_match('/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,79}$/D', $slug) !== 1) {
         throw new OwnerPartnerManagementException(400, 'invalid_partner_slug');
     }
     return $slug;
