@@ -64,6 +64,20 @@ function narrrfs_owner_partner_optional_text(array $input, string $key, int $max
     return narrrfs_owner_partner_text($input + [$key => ''], $key, 0, $max, $multiline);
 }
 
+/**
+ * Existing partner records predate this owner surface and can contain legacy
+ * metadata which does not meet a new-field validator. A visibility-only edit
+ * must preserve an unchanged stored value; any changed value is validated.
+ */
+function narrrfs_owner_partner_unchanged_legacy_value(array $input, ?array $existing, string $key): ?string
+{
+    if ($existing === null || !array_key_exists($key, $input) || !is_string($input[$key])) {
+        return null;
+    }
+    $stored = (string)($existing[$key] ?? '');
+    return trim($input[$key]) === trim($stored) ? $stored : null;
+}
+
 function narrrfs_owner_partner_bool(mixed $value, string $name): int
 {
     if ($value === true || $value === 1 || $value === '1') return 1;
@@ -73,7 +87,7 @@ function narrrfs_owner_partner_bool(mixed $value, string $name): int
 
 function narrrfs_owner_partner_slug(string $slug): string
 {
-    if (preg_match('/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,79}$/D', $slug) !== 1) {
+    if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+){0,79}$/D', $slug) !== 1) {
         throw new OwnerPartnerManagementException(400, 'invalid_partner_slug');
     }
     return $slug;
@@ -212,20 +226,30 @@ function narrrfs_owner_partner_save(
     if ($isUpdate && (!is_string($expected) || preg_match('/^[a-f0-9]{64}$/D', $expected) !== 1)) {
         throw new OwnerPartnerManagementException(400, 'invalid_expected_fingerprint');
     }
+    $validationBefore = $isUpdate ? narrrfs_owner_partner_fetch($db, $id) : null;
+    if ($isUpdate && !$validationBefore) {
+        throw new OwnerPartnerManagementException(404, 'partner_not_found');
+    }
+    $preserved = static fn (string $field): ?string => narrrfs_owner_partner_unchanged_legacy_value($input, $validationBefore, $field);
+    $storedGallery = $validationBefore ? (json_decode((string)($validationBefore['gallery_images'] ?? '[]'), true) ?: []) : [];
+    $preserveGallery = $validationBefore !== null
+        && array_key_exists('gallery_items', $input)
+        && is_array($input['gallery_items'])
+        && $input['gallery_items'] === $storedGallery;
     $data = [
-        'partner_name' => narrrfs_owner_partner_text($input, 'partner_name', 1, 160),
-        'partner_slug' => narrrfs_owner_partner_slug(narrrfs_owner_partner_text($input, 'partner_slug', 1, 160)),
-        'short_description' => narrrfs_owner_partner_text($input, 'short_description', 1, 600, true),
-        'long_description' => narrrfs_owner_partner_optional_text($input, 'long_description', 5000, true),
-        'partner_type' => narrrfs_owner_partner_text($input, 'partner_type', 1, 80),
-        'discord_url' => narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'discord_url', 500), 'discord_url'),
-        'twitter_url' => narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'twitter_url', 500), 'twitter_url'),
-        'website_url' => narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'website_url', 500), 'website_url'),
-        'youtube_url' => narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'youtube_url', 500), 'youtube_url'),
-        'additional_info' => narrrfs_owner_partner_optional_text($input, 'additional_info', 2000, true),
-        'logo_filename' => ($input['logo_filename'] ?? '') === '' ? '' : narrrfs_owner_partner_image_filename($input['logo_filename']),
-        'banner_filename' => ($input['banner_filename'] ?? '') === '' ? '' : narrrfs_owner_partner_image_filename($input['banner_filename']),
-        'gallery_images' => narrrfs_owner_partner_gallery($input['gallery_items'] ?? []),
+        'partner_name' => $preserved('partner_name') ?? narrrfs_owner_partner_text($input, 'partner_name', 1, 160),
+        'partner_slug' => $preserved('partner_slug') ?? narrrfs_owner_partner_slug(narrrfs_owner_partner_text($input, 'partner_slug', 1, 160)),
+        'short_description' => $preserved('short_description') ?? narrrfs_owner_partner_text($input, 'short_description', 1, 600, true),
+        'long_description' => $preserved('long_description') ?? narrrfs_owner_partner_optional_text($input, 'long_description', 5000, true),
+        'partner_type' => $preserved('partner_type') ?? narrrfs_owner_partner_text($input, 'partner_type', 1, 80),
+        'discord_url' => $preserved('discord_url') ?? narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'discord_url', 500), 'discord_url'),
+        'twitter_url' => $preserved('twitter_url') ?? narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'twitter_url', 500), 'twitter_url'),
+        'website_url' => $preserved('website_url') ?? narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'website_url', 500), 'website_url'),
+        'youtube_url' => $preserved('youtube_url') ?? narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'youtube_url', 500), 'youtube_url'),
+        'additional_info' => $preserved('additional_info') ?? narrrfs_owner_partner_optional_text($input, 'additional_info', 2000, true),
+        'logo_filename' => $preserved('logo_filename') ?? (($input['logo_filename'] ?? '') === '' ? '' : narrrfs_owner_partner_image_filename($input['logo_filename'])),
+        'banner_filename' => $preserved('banner_filename') ?? (($input['banner_filename'] ?? '') === '' ? '' : narrrfs_owner_partner_image_filename($input['banner_filename'])),
+        'gallery_images' => $preserveGallery ? $storedGallery : narrrfs_owner_partner_gallery($input['gallery_items'] ?? []),
         'is_featured' => narrrfs_owner_partner_bool($input['is_featured'] ?? false, 'is_featured'),
         'is_active' => narrrfs_owner_partner_bool($input['is_active'] ?? false, 'is_active'),
         'display_order' => $input['display_order'] ?? 0,

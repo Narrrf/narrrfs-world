@@ -55,12 +55,11 @@ SQL);
     $changed['idempotency_key'] = 'partner-update-key-0001';
     $changed['id'] = (int)$created['partner']['id'];
     $changed['expected_fingerprint'] = (string)$created['partner']['edit_fingerprint'];
-    $changed['partner_slug'] = 'Test-Partner';
     $changed['is_active'] = false;
     $changed['gallery_items'] = [['type' => 'youtube', 'video_id' => 'dQw4w9WgXcQ']];
     $updated = narrrfs_owner_partner_save($db, $changed, '123456789012345678');
     partner_test_assert($updated['partner']['is_active'] === false, 'update toggles visibility');
-    partner_test_assert($updated['partner']['partner_slug'] === 'Test-Partner', 'update preserves a legacy mixed-case slug');
+    partner_test_assert($updated['partner']['partner_slug'] === 'test-partner', 'validated slug remains unchanged');
     partner_test_assert((int)$updated['partner']['owner_revision'] === 2, 'update advances revision');
 
     $stale = $changed;
@@ -86,7 +85,6 @@ SQL);
     $bad = $input;
     $bad['idempotency_key'] = 'partner-bad-key-000001';
     $bad['partner_name'] = 'Duplicate slug must rollback';
-    $bad['partner_slug'] = 'Test-Partner';
     try {
         narrrfs_owner_partner_save($db, $bad, '123456789012345678');
         throw new RuntimeException('duplicate slug accepted');
@@ -95,6 +93,54 @@ SQL);
     }
     partner_test_assert((int)$db->querySingle('SELECT COUNT(*) FROM tbl_partners') === 1, 'failed insert rolls back');
     partner_test_assert((int)$db->querySingle('SELECT COUNT(*) FROM tbl_owner_partner_receipts') === 2, 'failed insert creates no receipt');
+
+    $legacyInfo = str_repeat('x', 2001);
+    $legacyInsert = $db->prepare('INSERT INTO tbl_partners (partner_name, partner_slug, logo_filename, short_description, long_description, partner_type, discord_url, twitter_url, website_url, youtube_url, additional_info, gallery_images, is_featured, is_active, display_order) VALUES (:name, :slug, :logo, :short, :long, :type, :discord, :twitter, :website, :youtube, :info, :gallery, :featured, :active, :order)');
+    $legacyInsert->bindValue(':name', 'Legacy Partner');
+    $legacyInsert->bindValue(':slug', 'Legacy Partner');
+    $legacyInsert->bindValue(':logo', 'legacy logo.png');
+    $legacyInsert->bindValue(':short', 'Legacy metadata must remain editable for visibility.');
+    $legacyInsert->bindValue(':long', '');
+    $legacyInsert->bindValue(':type', 'Community');
+    $legacyInsert->bindValue(':discord', '');
+    $legacyInsert->bindValue(':twitter', '');
+    $legacyInsert->bindValue(':website', '');
+    $legacyInsert->bindValue(':youtube', '');
+    $legacyInsert->bindValue(':info', $legacyInfo);
+    $legacyInsert->bindValue(':gallery', '[]');
+    $legacyInsert->bindValue(':featured', 0, SQLITE3_INTEGER);
+    $legacyInsert->bindValue(':active', 1, SQLITE3_INTEGER);
+    $legacyInsert->bindValue(':order', 6, SQLITE3_INTEGER);
+    $legacyInsert->execute();
+    $legacyInsert->close();
+    $legacy = narrrfs_owner_partner_fetch($db, (int)$db->lastInsertRowID());
+    partner_test_assert($legacy !== null, 'legacy fixture exists');
+    $legacyUpdate = [
+        'id' => (int)$legacy['id'], 'expected_fingerprint' => narrrfs_owner_partner_public($legacy)['edit_fingerprint'],
+        'idempotency_key' => 'partner-legacy-toggle-01', 'partner_name' => $legacy['partner_name'],
+        'partner_slug' => $legacy['partner_slug'], 'short_description' => $legacy['short_description'],
+        'long_description' => $legacy['long_description'], 'partner_type' => $legacy['partner_type'],
+        'discord_url' => $legacy['discord_url'], 'twitter_url' => $legacy['twitter_url'],
+        'website_url' => $legacy['website_url'], 'youtube_url' => $legacy['youtube_url'],
+        'additional_info' => $legacy['additional_info'], 'logo_filename' => $legacy['logo_filename'],
+        'banner_filename' => $legacy['banner_filename'], 'gallery_items' => json_decode((string)$legacy['gallery_images'], true) ?: [],
+        'is_featured' => $legacy['is_featured'], 'is_active' => false, 'display_order' => $legacy['display_order'],
+    ];
+    $legacySaved = narrrfs_owner_partner_save($db, $legacyUpdate, '123456789012345678');
+    partner_test_assert($legacySaved['partner']['is_active'] === false, 'legacy visibility toggle succeeds');
+    partner_test_assert($legacySaved['partner']['partner_slug'] === 'Legacy Partner', 'legacy slug is preserved without rewrite');
+    partner_test_assert($legacySaved['partner']['logo_filename'] === 'legacy logo.png', 'legacy image filename is preserved without rewrite');
+    partner_test_assert($legacySaved['partner']['additional_info'] === $legacyInfo, 'legacy additional information is preserved without rewrite');
+    $legacyChangedMedia = $legacyUpdate;
+    $legacyChangedMedia['idempotency_key'] = 'partner-legacy-media-02';
+    $legacyChangedMedia['expected_fingerprint'] = $legacySaved['partner']['edit_fingerprint'];
+    $legacyChangedMedia['logo_filename'] = 'legacy-logo.mp4';
+    try {
+        narrrfs_owner_partner_save($db, $legacyChangedMedia, '123456789012345678');
+        throw new RuntimeException('invalid changed legacy media accepted');
+    } catch (OwnerPartnerManagementException $e) {
+        partner_test_assert($e->publicCode === 'invalid_image_filename', 'changed legacy media remains validated');
+    }
 
     $inactive = narrrfs_owner_partner_list($db, ['status' => 'inactive', 'search' => 'test']);
     partner_test_assert(count($inactive['partners']) === 1, 'filtered list finds inactive partner');
