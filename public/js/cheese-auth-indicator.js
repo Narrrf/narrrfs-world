@@ -604,11 +604,20 @@ window.NarrrfsSound = window.NarrrfsSound || {
       document.documentElement.classList.contains('narrrfs-game-locked') ||
       (document.body && document.body.classList.contains('narrrfs-game-locked'))
     );
+    // A signed-in player already has a session. On compact arcade pages, the
+    // profile pill is redundant and can cover a lower-right touch control before
+    // a run acquires the mobile lock. Keep the logged-out login affordance visible.
+    const suppressLoggedInArcadePill = Boolean(
+      authState.loggedIn &&
+      document.body &&
+      document.body.dataset.narrrfsArcadePage === 'true'
+    );
     const wrapper = document.getElementById('cheese-auth-indicator');
     const audioControls = document.getElementById('narrrfs-audio-controls');
     if (wrapper) {
-      wrapper.style.display = locked ? 'none' : '';
-      wrapper.style.pointerEvents = locked ? 'none' : '';
+      const hideWrapper = locked || suppressLoggedInArcadePill;
+      wrapper.style.display = hideWrapper ? 'none' : '';
+      wrapper.style.pointerEvents = hideWrapper ? 'none' : '';
     }
     if (audioControls) {
       audioControls.style.display = locked ? 'none' : 'flex';

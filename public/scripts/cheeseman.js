@@ -4056,7 +4056,9 @@ window.restartCheesemanGame = restartCheesemanGame;
       const deltaY = touch.clientY - touchStartY;
       const absX = Math.abs(deltaX);
       const absY = Math.abs(deltaY);
-      const swipeThreshold = 22;
+      // A short threshold keeps stage swipes responsive on compact mobile
+      // viewports without turning normal taps into direction changes.
+      const swipeThreshold = 16;
 
       event.preventDefault();
       if (Math.max(absX, absY) < swipeThreshold) return;

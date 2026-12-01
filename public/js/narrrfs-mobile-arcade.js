@@ -12,6 +12,7 @@
   let lockedScrollY = 0;
   let listenersAttached = false;
   let lockGeneration = 0;
+  let viewportReframeScheduled = false;
 
   function isCoarsePrimaryPointer() {
     if (typeof window.matchMedia !== 'function') return false;
@@ -53,6 +54,7 @@
     if (listenersAttached) return;
     window.addEventListener('touchmove', handleWindowTouchMove, { capture: true, passive: false });
     window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    window.visualViewport?.addEventListener?.('resize', scheduleViewportReframe, { passive: true });
     listenersAttached = true;
   }
 
@@ -60,7 +62,36 @@
     if (!listenersAttached) return;
     window.removeEventListener('touchmove', handleWindowTouchMove, { capture: true });
     window.removeEventListener('scroll', handleWindowScroll);
+    window.visualViewport?.removeEventListener?.('resize', scheduleViewportReframe);
     listenersAttached = false;
+  }
+
+  /**
+   * Reframe an active touch run when iOS changes its visual viewport without a
+   * matching window resize (for example, browser chrome expanding or rotating).
+   * Scroll remains unfrozen only while the controls are being positioned.
+   */
+  function scheduleViewportReframe() {
+    if (!isLocked || viewportReframeScheduled) return;
+    viewportReframeScheduled = true;
+    const reframe = () => {
+      viewportReframeScheduled = false;
+      if (!isLocked || !activeRunOptions || !shouldEngageMobileLock()) return;
+
+      document.documentElement.classList.remove('narrrfs-game-scroll-freeze');
+      if (document.body) document.body.classList.remove('narrrfs-game-scroll-freeze');
+      frameStageForMobile(activeRunOptions.stageEl, activeRunOptions.controlsEl);
+      lockedScrollX = window.scrollX || window.pageXOffset || 0;
+      lockedScrollY = window.scrollY || window.pageYOffset || 0;
+      document.documentElement.classList.add('narrrfs-game-scroll-freeze');
+      if (document.body) document.body.classList.add('narrrfs-game-scroll-freeze');
+    };
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(reframe);
+    } else {
+      window.setTimeout(reframe, 0);
+    }
   }
 
   function frameStageForMobile(stageEl, controlsEl = null) {
