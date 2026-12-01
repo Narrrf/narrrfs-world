@@ -11,13 +11,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
     exit;
 }
 $db = null;
-$cachePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'narrrfs-public-economy-pulse-v1.json';
+$cachePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'narrrfs-public-economy-pulse-v4.json';
 try {
     $cached = is_file($cachePath) ? file_get_contents($cachePath) : false;
     $cache = is_string($cached) ? json_decode($cached, true) : null;
-    if (is_array($cache) && is_int($cache['at'] ?? null) && time() - $cache['at'] < 15
-        && is_array($cache['data'] ?? null) && is_int($cache['data']['total_supply'] ?? null)
-        && is_int($cache['data']['average_balance'] ?? null)) {
+    $requiredAggregateKeys = [
+        'total_supply', 'average_balance', 'community_players', 'score_records',
+        'completed_mousefights', 'frozen_dspoinc', 'staked_percent_bps',
+        'reward_members_7d', 'reward_events_7d',
+        'lootbox_opens_7d', 'lootbox_winners_7d', 'airdrop_recipients_7d',
+        'airdrop_members_7d', 'airdrop_batches_7d',
+    ];
+    $validCache = is_array($cache['data'] ?? null);
+    foreach ($requiredAggregateKeys as $key) {
+        $validCache = $validCache && is_int($cache['data'][$key] ?? null);
+    }
+    if (is_array($cache) && is_int($cache['at'] ?? null) && time() - $cache['at'] < 15 && $validCache) {
         echo json_encode(['success' => true, 'data' => $cache['data']], JSON_THROW_ON_ERROR);
         exit;
     }

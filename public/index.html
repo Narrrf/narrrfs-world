@@ -2441,10 +2441,10 @@ function triggerCheeseHuntEscapeAfterCatch(clickedEggId) {
 
 <!-- ☀️ SEASON 18 • MOUSEFIGHT HUB -->
 <section id="season14-hero" class="relative overflow-hidden bg-gradient-to-br from-slate-950 via-cyan-950 to-emerald-950 py-20 px-4 text-white">
-  <!-- Visual-only atmosphere.
+  <!-- Presentation with a fixed public aggregate.
        DEVS FOR DECADES:
-       This homepage hero is copy/navigation only. It does not control seasons,
-       score saving, dSPOINC balances, staking, Lab progression, wallet identity,
+       This homepage hero cannot control seasons, score saving, dSPOINC balances,
+       staking, Lab progression, wallet identity,
        Genesis Mouse Freezer gates, SPOINC routes, or backend permissions. -->
   <div class="absolute inset-0 pointer-events-none">
     <div class="absolute -top-24 left-10 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl"></div>
@@ -2478,6 +2478,58 @@ function triggerCheeseHuntEscapeAfterCatch(clickedEggId) {
         <span class="rounded-full border border-yellow-300/25 bg-yellow-300/10 px-4 py-2">Genesis progress protected</span>
       </div>
     </div>
+
+    <!--
+      DEVS FOR DECADES: This is presentation only. ecosystem-pulse.js reads a
+      fixed public aggregate; it cannot reveal accounts or trigger an economy action.
+    -->
+    <section id="ecosystem-pulse" class="mx-auto mt-10 max-w-6xl rounded-3xl border border-cyan-200/25 bg-slate-950/55 p-5 shadow-2xl shadow-cyan-950/25 backdrop-blur md:p-7" aria-labelledby="ecosystem-pulse-heading">
+      <div class="flex flex-col gap-3 text-left md:flex-row md:items-end md:justify-between">
+        <div>
+          <p class="text-xs font-black uppercase tracking-[0.2em] text-cyan-200">Live community snapshot</p>
+          <h2 id="ecosystem-pulse-heading" class="mt-2 text-2xl font-black text-white md:text-3xl">Ecosystem Pulse</h2>
+        </div>
+        <p id="ecosystem-pulse-status" class="max-w-xl text-sm leading-relaxed text-slate-300" role="status">Loading public ecosystem metrics…</p>
+      </div>
+
+      <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <article class="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4">
+          <p class="text-xs font-black uppercase tracking-wide text-cyan-100">Community Players</p>
+          <p id="pulse-community-players" class="mt-2 text-2xl font-black text-white">—</p>
+        </article>
+        <article class="rounded-2xl border border-blue-300/20 bg-blue-300/10 p-4">
+          <p class="text-xs font-black uppercase tracking-wide text-blue-100">Score Records · All Time</p>
+          <p id="pulse-score-records" class="mt-2 text-2xl font-black text-white">—</p>
+        </article>
+        <article class="rounded-2xl border border-orange-300/20 bg-orange-300/10 p-4">
+          <p class="text-xs font-black uppercase tracking-wide text-orange-100">Completed MouseFights</p>
+          <p id="pulse-mousefights" class="mt-2 text-2xl font-black text-white">—</p>
+        </article>
+        <article class="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 p-4">
+          <p class="text-xs font-black tracking-wide text-emerald-100">dSPOINC Ledger Supply</p>
+          <p id="pulse-ledger-supply" class="mt-2 text-2xl font-black text-white">—</p>
+        </article>
+        <article class="rounded-2xl border border-yellow-300/20 bg-yellow-300/10 p-4">
+          <p class="text-xs font-black uppercase tracking-wide text-yellow-100">Rewards to Winners · 7 Days</p>
+          <p class="mt-2 text-2xl font-black text-white"><span id="pulse-winner-rewards-7d">—</span> rewards</p>
+          <p class="mt-1 text-xs text-slate-300">to <span id="pulse-winner-members-7d">—</span> members</p>
+        </article>
+        <article class="rounded-2xl border border-purple-300/20 bg-purple-300/10 p-4">
+          <p class="text-xs font-black uppercase tracking-wide text-purple-100">Shared Game Economy</p>
+          <p class="mt-2 text-sm font-bold text-white">Built across games, Lab, roles and community play.</p>
+        </article>
+      </div>
+
+      <details class="mt-4 rounded-2xl border border-white/10 bg-slate-900/55 p-4 text-left">
+        <summary class="cursor-pointer font-black text-cyan-100">Economy activity overview</summary>
+        <div class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black tracking-wide text-slate-400">dSPOINC staked</span><span id="pulse-staked-dspoinc" class="mt-1 block text-lg font-black text-white">—</span></p>
+          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black uppercase tracking-wide text-slate-400">Staked share of supply</span><span id="pulse-staked-share" class="mt-1 block text-lg font-black text-white">—</span></p>
+          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black uppercase tracking-wide text-slate-400">Lootbox winners · 7 days</span><span id="pulse-lootbox-opens-7d" class="mt-1 block text-lg font-black text-white">—</span><span class="block text-xs text-slate-400">to <span id="pulse-lootbox-members-7d">—</span> members</span></p>
+          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black uppercase tracking-wide text-slate-400">Airdrop recipients · 7 days</span><span id="pulse-airdrop-recipients-7d" class="mt-1 block text-lg font-black text-white">—</span><span class="block text-xs text-slate-400">to <span id="pulse-airdrop-members-7d">—</span> members · <span id="pulse-airdrop-batches-7d">—</span> batches</span></p>
+        </div>
+      </details>
+    </section>
 
     <div class="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <a href="leaderboard.html"
@@ -5528,5 +5580,6 @@ setTimeout(() => {
 <!-- 🍩 Footer removed - integrated into main footer section above -->
  <script src="js/cheese-auth-indicator.js"></script>
  <script src="js/cheese-engine-showcase.js?v=20261127-calm-v2"></script>
+ <script src="js/ecosystem-pulse.js?v=20261201-v4"></script>
 </body>
 </html>
