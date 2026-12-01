@@ -9,22 +9,20 @@
 
 require_once __DIR__ . '/bridge-helpers.php';
 require_once __DIR__ . '/bridge-tester-helpers.php';
+require_once __DIR__ . '/abandoned-claim-recovery-helpers.php';
 
 spoinc_bridge_boot_json_api(['POST', 'OPTIONS']);
 
 const SPOINC_ABANDONED_CLAIM_ROUTE = 'SPOINC_TO_DSPOINC';
 const SPOINC_ABANDONED_CLAIM_GET_PATH = '/api/custom-token-presale/getTransaction';
 const SPOINC_ABANDONED_CLAIM_CONFIRM_PATH = '/api/custom-token-presale/confirm';
-const SPOINC_ABANDONED_CLAIM_PENDING_STATUSES = [
-    'pending', 'claim_pending', 'claim_payload_ready', 'created',
-    'awaiting_signature', 'awaiting_user_signature', 'processing'
-];
 
-function spoinc_abandoned_claim_safety(bool $called = false): array
+function spoinc_abandoned_claim_safety(bool $called = false, bool $reconciled = false): array
 {
     return [
         'gensuki_confirm_called' => $called,
         'gensuki_status_sent' => $called ? 'failed' : null,
+        'gensuki_existing_failed_reconciled' => $reconciled,
         'dspoinc_credit_performed' => false,
         'dspoinc_debit_performed' => false,
         'local_bridge_settlement_performed' => false,
@@ -152,6 +150,8 @@ function spoinc_abandoned_claim_block(string $error, int $status = 409): void
     spoinc_bridge_json_response(['success' => false, 'error' => $error, 'safety' => spoinc_abandoned_claim_safety()], $status);
 }
 
+$gensukiConfirmAttempted = false;
+
 try {
     $request = spoinc_bridge_get_request_data();
     $intentId = (int)($request['intent_id'] ?? 0);
@@ -165,6 +165,8 @@ try {
     }
 
     $pdo = spoinc_bridge_open_database();
+    // Reads and the final guarded write share this bounded lock policy.
+    spoinc_abandoned_claim_set_busy_timeout($pdo);
     $intentStmt = $pdo->prepare("SELECT * FROM tbl_spoinc_bridge_intents WHERE intent_id = ? AND discord_id = ? AND route_key = ? AND status = 'claim_payload_ready' AND narrrfs_status = 'awaiting_user_signature' LIMIT 1");
     $intentStmt->execute([$intentId, $userId, SPOINC_ABANDONED_CLAIM_ROUTE]);
     $intent = $intentStmt->fetch(PDO::FETCH_ASSOC);
@@ -199,48 +201,64 @@ try {
     }
     $hash = spoinc_abandoned_claim_find($transaction, ['transactionHash', 'transaction_hash', 'signature', 'hash']);
     $gensukiStatus = strtolower(spoinc_abandoned_claim_find($transaction, ['status', 'transactionStatus', 'transaction_status']));
-    if (!spoinc_abandoned_claim_valid_signature($hash) || $gensukiStatus === '' || !in_array($gensukiStatus, SPOINC_ABANDONED_CLAIM_PENDING_STATUSES, true)) {
-        spoinc_abandoned_claim_block('Gensuki claim is not a pending transaction with a valid Solana hash.');
+    $recoveryMode = spoinc_abandoned_claim_recovery_mode($gensukiStatus);
+    if (!spoinc_abandoned_claim_valid_signature($hash) || $recoveryMode === '') {
+        spoinc_abandoned_claim_block('Gensuki claim is not a recoverable pending or failed transaction with a valid Solana hash.');
     }
     $solana = spoinc_abandoned_claim_solana_not_found($hash);
     if (empty($solana['allowed']) || ($solana['state'] ?? '') !== 'not_found') {
         spoinc_abandoned_claim_block('Solana recheck did not prove this claim was not broadcast.');
     }
 
-    $confirm = spoinc_abandoned_claim_http_json(
-        spoinc_abandoned_claim_endpoint($config, SPOINC_ABANDONED_CLAIM_CONFIRM_PATH),
-        'POST',
-        ['projectId' => (string)$config['project_id'], 'transactionHash' => $hash, 'status' => 'failed'],
-        $apiKey
-    );
-    if (empty($confirm['success']) || empty($confirm['json']['success'])) {
-        spoinc_bridge_json_response(['success' => false, 'error' => 'Gensuki failed-confirm request failed; local claim remains pending.', 'safety' => spoinc_abandoned_claim_safety(true)], 502);
+    $confirm = ['http_code' => null];
+    if ($recoveryMode === 'confirm_failed') {
+        // A timeout can happen after Gensuki applies the failed confirmation.
+        $gensukiConfirmAttempted = true;
+        $confirm = spoinc_abandoned_claim_http_json(
+            spoinc_abandoned_claim_endpoint($config, SPOINC_ABANDONED_CLAIM_CONFIRM_PATH),
+            'POST',
+            ['projectId' => (string)$config['project_id'], 'transactionHash' => $hash, 'status' => 'failed'],
+            $apiKey
+        );
+        if (empty($confirm['success']) || empty($confirm['json']['success'])) {
+            spoinc_bridge_json_response(['success' => false, 'error' => 'Gensuki failed-confirm outcome is uncertain; local claim remains pending for reconciliation.', 'safety' => spoinc_abandoned_claim_safety(true)], 502);
+        }
     }
 
     $safeResponse = json_encode(['abandoned_claim_cleanup' => [
         'reason' => $reason, 'gensuki_lookup_http_code' => $lookup['http_code'],
-        'gensuki_confirm_http_code' => $confirm['http_code'], 'solana_status' => $solana,
+        'recovery_mode' => $recoveryMode, 'gensuki_confirm_http_code' => $confirm['http_code'], 'solana_status' => $solana,
         'ledger_movement' => false
     ]]);
-    $pdo->beginTransaction();
-    $update = $pdo->prepare("UPDATE tbl_spoinc_bridge_intents SET status = 'failed', gensuki_status = 'abandoned_claim_failed_before_broadcast', narrrfs_status = 'abandoned_claim_failed_no_ledger_movement', failed_at = CURRENT_TIMESTAMP, error_message = :error, raw_response_json = :response, updated_at = CURRENT_TIMESTAMP WHERE intent_id = :intent_id AND discord_id = :discord_id AND route_key = :route_key AND status = 'claim_payload_ready' AND narrrfs_status = 'awaiting_user_signature'");
-    $update->execute([':error' => 'Wallet transaction was not broadcast. Gensuki pending claim was safely marked failed.', ':response' => $safeResponse, ':intent_id' => $intentId, ':discord_id' => $userId, ':route_key' => SPOINC_ABANDONED_CLAIM_ROUTE]);
-    if ($update->rowCount() !== 1) {
-        $pdo->rollBack();
+    $closed = spoinc_abandoned_claim_close_local(
+        $pdo, $intentId, $userId, SPOINC_ABANDONED_CLAIM_ROUTE,
+        'Wallet transaction was not broadcast. Gensuki claim was safely marked failed.',
+        (string)$safeResponse
+    );
+    if (!$closed) {
         spoinc_abandoned_claim_block('Claim changed during recheck; local update was not applied.');
     }
-    $pdo->commit();
     spoinc_bridge_json_response(['success' => true, 'data' => [
         'action' => 'fail_abandoned_spoinc_to_dspoinc_claim', 'intent_id' => $intentId,
         'route_key' => SPOINC_ABANDONED_CLAIM_ROUTE, 'transaction_hash' => $hash,
         'gensuki_status_before' => $gensukiStatus, 'confirmed_status' => 'failed',
-        'message' => 'Pending Gensuki claim was safely closed as failed.',
-        'safety' => spoinc_abandoned_claim_safety(true)
+        'message' => $recoveryMode === 'reconcile_failed'
+            ? 'Previously failed Gensuki claim was safely reconciled locally.'
+            : 'Pending Gensuki claim was safely closed as failed.',
+        'safety' => spoinc_abandoned_claim_safety($gensukiConfirmAttempted, $recoveryMode === 'reconcile_failed')
     ]]);
 } catch (Throwable $error) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
     error_log('SPOINC abandoned claim cleanup error: ' . $error->getMessage());
-    spoinc_bridge_json_response(['success' => false, 'error' => 'Failed to clean abandoned SPOINC claim.', 'details' => spoinc_bridge_is_localhost() ? $error->getMessage() : null, 'safety' => spoinc_abandoned_claim_safety()], 500);
+    $uncertainExternalResult = $gensukiConfirmAttempted;
+    spoinc_bridge_json_response([
+        'success' => false,
+        'error' => $uncertainExternalResult
+            ? 'Gensuki failed-confirm may already be recorded; local claim remains pending for reconciliation.'
+            : 'Failed to clean abandoned SPOINC claim before Gensuki confirmation.',
+        'details' => spoinc_bridge_is_localhost() ? $error->getMessage() : null,
+        'safety' => spoinc_abandoned_claim_safety($uncertainExternalResult)
+    ], 500);
 }

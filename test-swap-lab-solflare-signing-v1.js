@@ -120,6 +120,12 @@ function wallet(name,address,result){return {[name]:true,publicKey:pub(address),
   await context.failAbandonedRealSpoincDeposit();
   assert.equal(storage.size,1,'unsafe recovery refusal preserves browser state');
   assert.match(context.elements.realDepositResult.innerHTML,/did not prove/);
+  storage.set('fixture-pending',JSON.stringify({intent_id:'128',user_id:'fixture',wallet:'wallet-a',signature:''}));
+  context.state={latestRealDepositIntent:{intent_id:128,wallet:'wallet-a'}};
+  context.fetch=async()=>({json:async()=>({success:false,error:'Gensuki failed-confirm may already be recorded; local claim remains pending for reconciliation.'})});
+  await context.failAbandonedRealSpoincDeposit();
+  assert.equal(storage.size,1,'uncertain external confirmation preserves browser recovery state');
+  assert.match(context.elements.realDepositResult.innerHTML,/may already be recorded/);
   assert.ok(!source.includes('window.confirm('),'Solflare recovery must not rely on a native confirmation dialog');
   assert.match(source,/failAbandonedRealDepositButton\?\.addEventListener\('click', openFailAbandonedRealSpoincDepositConfirmation\)/);
   console.log('PASS: Solflare/Phantom selection, wallet binding, string signature, replay and unknown broadcast');
