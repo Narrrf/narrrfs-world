@@ -36,6 +36,7 @@ try {
     pulse_assert($data === [
         'total_supply' => 11,
         'average_balance' => 15,
+        'funded_users' => 1,
         'community_players' => 4,
         'score_records' => 7,
         'completed_mousefights' => 2,

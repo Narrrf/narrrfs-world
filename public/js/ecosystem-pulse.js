@@ -9,7 +9,7 @@
 
   const endpoint = '/api/user/economy-pulse.php';
   const requiredKeys = [
-    'total_supply', 'community_players', 'score_records',
+    'total_supply', 'funded_users', 'score_records',
     'completed_mousefights', 'frozen_dspoinc', 'staked_percent_bps',
     'reward_members_7d', 'reward_events_7d',
     'lootbox_opens_7d', 'lootbox_winners_7d', 'airdrop_recipients_7d',
@@ -46,7 +46,7 @@
         throw new Error('public aggregate unavailable');
       }
       const data = payload.data;
-      setMetric('pulse-community-players', data.community_players);
+      setMetric('pulse-community-participants', data.funded_users);
       setMetric('pulse-score-records', data.score_records);
       setMetric('pulse-mousefights', data.completed_mousefights);
       setMetric('pulse-ledger-supply', data.total_supply);
@@ -54,12 +54,9 @@
       setMetric('pulse-winner-members-7d', data.reward_members_7d);
       setMetric('pulse-staked-dspoinc', data.frozen_dspoinc);
       setPercent('pulse-staked-share', data.staked_percent_bps);
-      setMetric('pulse-lootbox-opens-7d', data.lootbox_opens_7d);
-      setMetric('pulse-lootbox-members-7d', data.lootbox_winners_7d);
+      setMetric('pulse-lootbox-winners-7d', data.lootbox_winners_7d);
       setMetric('pulse-airdrop-recipients-7d', data.airdrop_recipients_7d);
-      setMetric('pulse-airdrop-members-7d', data.airdrop_members_7d);
-      setMetric('pulse-airdrop-batches-7d', data.airdrop_batches_7d);
-      setStatus('Public, all-time ecosystem totals plus completed community activity from the last 7 days.');
+      setStatus('Our community’s all-time progress and this week’s rewards at a glance.');
     } catch (_error) {
       setStatus('Public ecosystem metrics are currently unavailable. Gameplay and account systems are unaffected.');
     }

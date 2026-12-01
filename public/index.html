@@ -2492,43 +2492,44 @@ function triggerCheeseHuntEscapeAfterCatch(clickedEggId) {
         <p id="ecosystem-pulse-status" class="max-w-xl text-sm leading-relaxed text-slate-300" role="status">Loading public ecosystem metrics…</p>
       </div>
 
-      <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <article class="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4">
-          <p class="text-xs font-black uppercase tracking-wide text-cyan-100">Community Players</p>
-          <p id="pulse-community-players" class="mt-2 text-2xl font-black text-white">—</p>
-        </article>
-        <article class="rounded-2xl border border-blue-300/20 bg-blue-300/10 p-4">
-          <p class="text-xs font-black uppercase tracking-wide text-blue-100">Score Records · All Time</p>
-          <p id="pulse-score-records" class="mt-2 text-2xl font-black text-white">—</p>
-        </article>
-        <article class="rounded-2xl border border-orange-300/20 bg-orange-300/10 p-4">
-          <p class="text-xs font-black uppercase tracking-wide text-orange-100">Completed MouseFights</p>
-          <p id="pulse-mousefights" class="mt-2 text-2xl font-black text-white">—</p>
-        </article>
-        <article class="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 p-4">
-          <p class="text-xs font-black tracking-wide text-emerald-100">dSPOINC Ledger Supply</p>
-          <p id="pulse-ledger-supply" class="mt-2 text-2xl font-black text-white">—</p>
-        </article>
-        <article class="rounded-2xl border border-yellow-300/20 bg-yellow-300/10 p-4">
-          <p class="text-xs font-black uppercase tracking-wide text-yellow-100">Rewards to Winners · 7 Days</p>
-          <p class="mt-2 text-2xl font-black text-white"><span id="pulse-winner-rewards-7d">—</span> rewards</p>
-          <p class="mt-1 text-xs text-slate-300">to <span id="pulse-winner-members-7d">—</span> members</p>
-        </article>
-        <article class="rounded-2xl border border-purple-300/20 bg-purple-300/10 p-4">
-          <p class="text-xs font-black uppercase tracking-wide text-purple-100">Shared Game Economy</p>
-          <p class="mt-2 text-sm font-bold text-white">Built across games, Lab, roles and community play.</p>
-        </article>
-      </div>
+      <div class="mt-6 space-y-5">
+        <section aria-labelledby="pulse-lifetime-heading" class="rounded-2xl border border-cyan-300/20 bg-cyan-300/5 p-4">
+          <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+            <h3 id="pulse-lifetime-heading" class="text-sm font-black uppercase tracking-[0.16em] text-cyan-100">Ecosystem Pulse</h3>
+            <p class="text-sm text-slate-300">Community size and lifetime achievements</p>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <article class="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-cyan-100">Community Participants</p><p id="pulse-community-participants" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-blue-300/20 bg-blue-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-blue-100">All-Time Score Records</p><p id="pulse-score-records" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-orange-300/20 bg-orange-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-orange-100">Completed MouseFights</p><p id="pulse-mousefights" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 p-4"><p class="text-xs font-black tracking-wide text-emerald-100">Total dSPOINC Supply</p><p id="pulse-ledger-supply" class="mt-2 text-2xl font-black text-white">—</p></article>
+          </div>
+        </section>
 
-      <details class="mt-4 rounded-2xl border border-white/10 bg-slate-900/55 p-4 text-left">
-        <summary class="cursor-pointer font-black text-cyan-100">Economy activity overview</summary>
-        <div class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black tracking-wide text-slate-400">dSPOINC staked</span><span id="pulse-staked-dspoinc" class="mt-1 block text-lg font-black text-white">—</span></p>
-          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black uppercase tracking-wide text-slate-400">Staked share of supply</span><span id="pulse-staked-share" class="mt-1 block text-lg font-black text-white">—</span></p>
-          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black uppercase tracking-wide text-slate-400">Lootbox winners · 7 days</span><span id="pulse-lootbox-opens-7d" class="mt-1 block text-lg font-black text-white">—</span><span class="block text-xs text-slate-400">to <span id="pulse-lootbox-members-7d">—</span> members</span></p>
-          <p class="rounded-xl bg-slate-950/60 p-3 text-slate-300"><span class="block text-xs font-black uppercase tracking-wide text-slate-400">Airdrop recipients · 7 days</span><span id="pulse-airdrop-recipients-7d" class="mt-1 block text-lg font-black text-white">—</span><span class="block text-xs text-slate-400">to <span id="pulse-airdrop-members-7d">—</span> members · <span id="pulse-airdrop-batches-7d">—</span> batches</span></p>
-        </div>
-      </details>
+        <section aria-labelledby="pulse-rewards-heading" class="rounded-2xl border border-yellow-300/20 bg-yellow-300/5 p-4">
+          <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+            <h3 id="pulse-rewards-heading" class="text-sm font-black uppercase tracking-[0.16em] text-yellow-100">Community Rewards &amp; Engagement</h3>
+            <p class="text-sm text-slate-300">Rolling seven-day activity</p>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <article class="rounded-2xl border border-yellow-300/20 bg-yellow-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-yellow-100">Rewards Distributed</p><p id="pulse-winner-rewards-7d" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-amber-100">Unique Reward Recipients</p><p id="pulse-winner-members-7d" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-orange-300/20 bg-orange-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-orange-100">Lootbox Winners</p><p id="pulse-lootbox-winners-7d" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-fuchsia-300/20 bg-fuchsia-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-fuchsia-100">Airdrop Recipients</p><p id="pulse-airdrop-recipients-7d" class="mt-2 text-2xl font-black text-white">—</p></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="pulse-economy-heading" class="rounded-2xl border border-emerald-300/20 bg-emerald-300/5 p-4">
+          <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+            <h3 id="pulse-economy-heading" class="text-sm font-black uppercase tracking-[0.16em] text-emerald-100">dSPOINC Economy</h3>
+            <p class="text-sm text-slate-300">Current ecosystem staking and supply</p>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <article class="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 p-4"><p class="text-xs font-black tracking-wide text-emerald-100">Total dSPOINC Staked</p><p id="pulse-staked-dspoinc" class="mt-2 text-2xl font-black text-white">—</p></article>
+            <article class="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4"><p class="text-xs font-black uppercase tracking-wide text-cyan-100">Percentage of Total Supply Staked</p><p id="pulse-staked-share" class="mt-2 text-2xl font-black text-white">—</p></article>
+          </div>
+        </section>
+      </div>
     </section>
 
     <div class="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -5580,6 +5581,6 @@ setTimeout(() => {
 <!-- 🍩 Footer removed - integrated into main footer section above -->
  <script src="js/cheese-auth-indicator.js"></script>
  <script src="js/cheese-engine-showcase.js?v=20261127-calm-v2"></script>
- <script src="js/ecosystem-pulse.js?v=20261201-v4"></script>
+ <script src="js/ecosystem-pulse.js?v=20261202-v5"></script>
 </body>
 </html>

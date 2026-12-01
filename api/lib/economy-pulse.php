@@ -14,7 +14,8 @@ function narrrfs_public_economy_pulse(SQLite3 $db): array
     if ($total === false || $total === null) {
         throw new RuntimeException('Aggregate unavailable');
     }
-    // A holder is defined by its ledger user_id. Do not join tbl_users here:
+    // A funded participant is defined by its ledger user_id with a positive
+    // net dSPOINC balance. Do not join tbl_users here:
     // the old outer join multiplied this public aggregate before grouping and
     // made a read-only homepage request unnecessarily expensive.
     $rows = $db->query("SELECT COALESCE(SUM(score), 0) AS balance
@@ -143,6 +144,9 @@ function narrrfs_public_economy_pulse(SQLite3 $db): array
     return [
         'total_supply' => $totalSupply,
         'average_balance' => $count > 0 ? (int)round($sum / $count) : 0,
+        // This mirrors the owner economy overview's funded-user definition
+        // without exposing a person, Discord account, or balance.
+        'funded_users' => $count,
         'community_players' => (int)$communityPlayers,
         'score_records' => (int)$scoreRecords,
         'completed_mousefights' => (int)$completedMousefights,

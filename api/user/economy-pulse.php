@@ -11,12 +11,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
     exit;
 }
 $db = null;
-$cachePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'narrrfs-public-economy-pulse-v4.json';
+$cachePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'narrrfs-public-economy-pulse-v5.json';
 try {
     $cached = is_file($cachePath) ? file_get_contents($cachePath) : false;
     $cache = is_string($cached) ? json_decode($cached, true) : null;
     $requiredAggregateKeys = [
-        'total_supply', 'average_balance', 'community_players', 'score_records',
+        'total_supply', 'average_balance', 'funded_users', 'community_players', 'score_records',
         'completed_mousefights', 'frozen_dspoinc', 'staked_percent_bps',
         'reward_members_7d', 'reward_events_7d',
         'lootbox_opens_7d', 'lootbox_winners_7d', 'airdrop_recipients_7d',
