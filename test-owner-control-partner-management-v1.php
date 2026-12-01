@@ -179,6 +179,10 @@ SQL);
         partner_test_assert($e->publicCode === 'invalid_image_filename', 'logo/banner video is rejected');
     }
 
+    $page = (string)file_get_contents(__DIR__ . '/owner-control/v1/partner-management.php');
+    partner_test_assert(str_contains($page, "if(preserveLegacyAdditionalInfo)el.removeAttribute('maxlength')"), 'legacy additional information removes the browser length cap before assignment');
+    partner_test_assert(str_contains($page, 'id===\'additionalInfo\'&&preserveLegacyAdditionalInfo?text(editing?.additional_info):$(id).value.trim()'), 'untouched legacy additional information is submitted from the authoritative loaded record');
+
     echo "PASS owner partner management disposable tests\n";
 } finally {
     $db->close();
