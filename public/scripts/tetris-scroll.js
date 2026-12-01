@@ -2536,8 +2536,18 @@ if (collide(current.shape, current.row, current.col)) {
   
   // 🐛 BUG #322 FIX: Hide boss HUD on game over
   hideTetrisBossHUD();
-  
-  onTetrisGameOver(score);
+
+  // Release the shared touch lock before optional game-over follow-up work.
+  // A sound, storage, or score-save setup failure must never trap an iOS player
+  // behind a frozen page or prevent the local recovery buttons from appearing.
+  unlockTetrisScroll();
+  cleanupTouchControls();
+
+  try {
+    onTetrisGameOver(score);
+  } catch (error) {
+    console.error('Tetris game-over follow-up failed after controls were released:', error);
+  }
 
   // ✅ FIX: Get ALL modals with this ID and find the LOCAL one (in Tetris canvas area, like Snake!)
   const allModals = document.querySelectorAll("#game-over-modal");
@@ -2603,11 +2613,7 @@ if (collide(current.shape, current.row, current.col)) {
       }
     }, 100);
     
-    // 📱 RESTORE SCREEN SWIPE (allow scrolling again)
-    unlockTetrisScroll();
-    console.log('📱 Screen swipe restored - Tetris ended');
-    
-    cleanupTouchControls();
+    console.log('📱 Screen swipe was restored before game-over follow-up');
   } else {
     console.log('❌ Game over modal or score text not found!');
     console.log('Modal:', modal);
@@ -2615,10 +2621,7 @@ if (collide(current.shape, current.row, current.col)) {
     // ✅ CRITICAL FALLBACK: Always show alert if modal not found
     alert(`🧠 GAME OVER\n\nYou earned $${score} dSPOINC!\n\nRefresh the page to play again.`);
     
-    // 📱 RESTORE SCREEN SWIPE
-    unlockTetrisScroll();
-    
-    cleanupTouchControls();
+    console.log('📱 Screen swipe was restored before game-over fallback');
   }
 
   if (pauseBtn) {

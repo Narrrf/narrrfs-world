@@ -123,7 +123,8 @@
     }
     
     /* 🐛 BUG #322 FIX: Boss HUD responsive styles (matching Snake) */
-    /* 🐛 BUG #401 FIX: Boss HUD positioned absolutely - doesn't affect canvas layout */
+    /* Desktop HUD stays above the canvas; compact touch layouts override it
+       into document flow so it never obscures playable rows. */
     #tetris-boss-hud-container {
       animation: fadeInDown 0.3s ease-out;
       position: absolute;
@@ -288,11 +289,15 @@
       }
 
       body.narrrfs-game-locked #tetris-boss-hud-container {
-        top: 8px !important;
+        position: relative !important;
+        top: auto !important;
         bottom: auto !important;
-        margin-bottom: 0 !important;
-        width: calc(100% - 12px) !important;
-        z-index: 15 !important;
+        left: auto !important;
+        transform: none !important;
+        box-sizing: border-box !important;
+        margin: 0 0 0.35rem !important;
+        width: 100% !important;
+        z-index: auto !important;
         pointer-events: none !important;
       }
 
@@ -306,6 +311,14 @@
         width: auto !important;
         max-width: min(88vw, 248px) !important;
         aspect-ratio: 1 / 2 !important;
+      }
+
+      /* Reserve boss progress in flow and shrink only the mobile canvas while
+         it is visible. This preserves every playable row instead of painting
+         the HUD over the top of the board. */
+      body.narrrfs-game-locked #tetris-boss-hud-container:not(.hidden) + #tetris-canvas {
+        height: clamp(240px, calc(100dvh - 342px), 432px) !important;
+        max-height: clamp(240px, calc(100dvh - 342px), 432px) !important;
       }
 
       body.narrrfs-game-locked #tetris-mobile-controls {
@@ -406,7 +419,7 @@
     
     <div class="flex justify-center items-center mb-4">
       <div class="relative inline-block">
-        <!-- 🐛 BUG #401 FIX: Boss HUD container positioned absolutely above canvas (doesn't shift canvas position) -->
+        <!-- Desktop HUD is absolute; compact touch CSS moves it into flow to protect board rows. -->
         <div id="tetris-boss-hud-container" class="hidden w-full space-y-2">
           <!-- Boss HP Bar -->
           <div id="tetris-boss-hp-bar" class="bg-black/85 rounded-lg border-2 border-yellow-400 p-3 shadow-lg">
@@ -853,7 +866,7 @@
 </section>
 
 <!-- 🎮 Game Script -->
-<script src="scripts/tetris-scroll.js?v=10.1&arcade_v6=20261127"></script>
+<script src="scripts/tetris-scroll.js?v=10.1&arcade_v7=20261201"></script>
 
 <!-- 🔐 Authentication & Initialization -->
 <script>
