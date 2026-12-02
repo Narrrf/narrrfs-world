@@ -232,6 +232,45 @@ return [
             'origins' => ['http://localhost', 'https://narrrfs.world'],
             'allowRefererFallback' => false,
         ],
+        // Reward Chamber is configuration/review only. Player opening and delivery remain in user APIs.
+        'owner_control.reward_chamber.ui.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_REWARD_CHAMBER_UI_ENABLED') === '1',
+            'ownerOnly' => true, 'mutating' => false, 'methods' => ['GET', 'HEAD'],
+            'csrf' => false, 'contentTypes' => [], 'origins' => [], 'allowRefererFallback' => false,
+        ],
+        'owner_control.reward_chamber.read.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_REWARD_CHAMBER_READ_ENABLED') === '1',
+            'ownerOnly' => true, 'mutating' => false, 'methods' => ['GET'],
+            'csrf' => false, 'contentTypes' => [], 'origins' => [], 'allowRefererFallback' => false,
+        ],
+        'owner_control.reward_chamber.csrf.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_REWARD_CHAMBER_WRITE_ENABLED') === '1'
+                && getenv('NARRRFS_OWNER_REWARD_CHAMBER_CSRF_ENABLED') === '1',
+            'ownerOnly' => true, 'mutating' => false, 'csrfIssuer' => true, 'methods' => ['POST'],
+            'csrf' => false, 'contentTypes' => ['application/json'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'], 'allowRefererFallback' => false,
+        ],
+        'owner_control.reward_chamber.box_save.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_REWARD_CHAMBER_WRITE_ENABLED') === '1'
+                && getenv('NARRRFS_OWNER_REWARD_CHAMBER_CSRF_ENABLED') === '1',
+            'ownerOnly' => true, 'mutating' => true, 'methods' => ['POST'], 'csrf' => true,
+            'csrfScope' => 'owner_control.reward_chamber.box_save.v1', 'contentTypes' => ['application/json'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'], 'allowRefererFallback' => false,
+        ],
+        'owner_control.reward_chamber.pool_save.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_REWARD_CHAMBER_WRITE_ENABLED') === '1'
+                && getenv('NARRRFS_OWNER_REWARD_CHAMBER_CSRF_ENABLED') === '1',
+            'ownerOnly' => true, 'mutating' => true, 'methods' => ['POST'], 'csrf' => true,
+            'csrfScope' => 'owner_control.reward_chamber.pool_save.v1', 'contentTypes' => ['application/json'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'], 'allowRefererFallback' => false,
+        ],
+        'owner_control.reward_chamber.claim_review.v1' => [
+            'enabled' => getenv('NARRRFS_OWNER_REWARD_CHAMBER_WRITE_ENABLED') === '1'
+                && getenv('NARRRFS_OWNER_REWARD_CHAMBER_CSRF_ENABLED') === '1',
+            'ownerOnly' => true, 'mutating' => true, 'methods' => ['POST'], 'csrf' => true,
+            'csrfScope' => 'owner_control.reward_chamber.claim_review.v1', 'contentTypes' => ['application/json'],
+            'origins' => ['http://localhost', 'https://narrrfs.world'], 'allowRefererFallback' => false,
+        ],
         // Partner metadata and media remain owner-only, explicitly gated and
         // separate from the legacy /api/admin partner routes.
         'owner_control.partner_management.ui.v1' => [

@@ -66,6 +66,10 @@ $partnerManagementAvailable =
     getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_PARTNER_MANAGEMENT_READ_ENABLED') === '1';
 
+$rewardChamberAvailable =
+    getenv('NARRRFS_OWNER_REWARD_CHAMBER_UI_ENABLED') === '1'
+    && getenv('NARRRFS_OWNER_REWARD_CHAMBER_READ_ENABLED') === '1';
+
 $questHuntOverviewAvailable =
     getenv('NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_QUEST_HUNT_OVERVIEW_READ_ENABLED') === '1';
@@ -255,8 +259,9 @@ $capabilities = [
     ],
     [
         'name' => 'Reward Chamber',
-        'status' => 'PROTECTED',
-        'description' => 'Reward and inventory operations are protected.',
+        'status' => $rewardChamberAvailable ? 'AVAILABLE' : 'PROTECTED',
+        'description' => 'Owner-only three-chamber configuration and premium-claim review. Player reward execution remains backend-authoritative.',
+        'href' => $rewardChamberAvailable ? '/owner-control/v1/reward-chamber.php' : null,
     ],
     [
         'name' => 'SPOINC Bridge',
