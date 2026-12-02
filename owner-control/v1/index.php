@@ -38,6 +38,10 @@ $dashboardAvailable =
     getenv('NARRRFS_OWNER_DASHBOARD_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_DASHBOARD_SUMMARY_ENABLED') === '1';
 
+$databaseOverviewAvailable =
+    getenv('NARRRFS_OWNER_DATABASE_OVERVIEW_UI_ENABLED') === '1'
+    && getenv('NARRRFS_OWNER_DATABASE_OVERVIEW_READ_ENABLED') === '1';
+
 $userManagementAvailable =
     getenv('NARRRFS_OWNER_USERS_UI_ENABLED') === '1'
     && getenv('NARRRFS_OWNER_USER_SEARCH_ENABLED') === '1';
@@ -232,8 +236,9 @@ $capabilities = [
     ],
     [
         'name' => 'Database Overview',
-        'status' => 'PROTECTED',
-        'description' => 'Database structure and utilities require infrastructure review.',
+        'status' => $databaseOverviewAvailable ? 'AVAILABLE' : 'PROTECTED',
+        'description' => 'Owner-only, read-only SQLite structure metadata and a separately gated verified snapshot download. No upload, restore, direct SQL or table-data browsing.',
+        'href' => $databaseOverviewAvailable ? '/owner-control/v1/database-overview.php' : null,
     ],
     [
         'name' => 'Security',

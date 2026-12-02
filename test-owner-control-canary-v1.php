@@ -136,10 +136,18 @@ canary_test_assert(
 $ownerControlDeny = '~' . $containmentMatch[1] . '~';
 canary_test_assert(preg_match($ownerControlDeny, '/api/owner-control/v1/canary.php') === 0, 'exact canary path remains allowed by Apache containment');
 foreach ([
+    '/api/owner-control/v1/database-overview.php',
+    '/api/owner-control/v1/database-download.php',
+] as $allowedPath) {
+    canary_test_assert(preg_match($ownerControlDeny, $allowedPath) === 0, 'exact database owner-control path remains allowed by Apache containment: ' . $allowedPath);
+}
+foreach ([
     '/api/owner-control',
     '/api/owner-control/',
     '/api/owner-control/v1/other.php',
     '/api/owner-control/v1/canary.php/extra',
+    '/api/owner-control/v1/database-overview.php/extra',
+    '/api/owner-control/v1/database-download.php/extra',
     '/api/owner-control/v1/Canary.php',
     '/API/OWNER-CONTROL/v1/canary.php',
 ] as $deniedPath) {
