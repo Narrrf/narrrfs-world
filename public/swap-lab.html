@@ -2655,42 +2655,48 @@ function writePendingSpoincDeposit(intent, signature = '') {
   localStorage.setItem(SPOINC_DEPOSIT_PENDING_KEY, JSON.stringify(pending));
   if (!readPendingSpoincDeposit()) throw new Error('Could not save conversion recovery state.');
 }
-/** Encode the signed transaction's first Ed25519 signature as its Solana ID. */
-function signedSpoincTransactionId(transaction) {
-  const signature = transaction.signature || transaction.signatures?.[0];
-  if (!ArrayBuffer.isView(signature) || signature.byteLength !== 64) {
-    throw new Error('Wallet returned no usable transaction signature. Nothing was broadcast by this page.');
-  }
-  const bytes = new Uint8Array(signature.buffer, signature.byteOffset, signature.byteLength);
-  if (!bytes.some(byte => byte !== 0)) {
-    throw new Error('Wallet returned no usable transaction signature. Nothing was broadcast by this page.');
-  }
-  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-  let value = 0n;
-  for (const byte of bytes) value = value * 256n + BigInt(byte);
-  let encoded = '';
-  while (value > 0n) { encoded = alphabet[Number(value % 58n)] + encoded; value /= 58n; }
-  for (const byte of bytes) { if (byte !== 0) break; encoded = '1' + encoded; }
-  return encoded;
-}
-async function sendGensukiClaimTransactionWithWallet(intentData) {
-  const expectedWallet = String(intentData.wallet || '').trim();
-  if (!expectedWallet) throw new Error('The claim intent has no wallet address; do not sign.');
+/**
+ * Find the injected wallet that already owns the address bound to the intent.
+ *
+ * The wallet, not a browser call to a public RPC endpoint, is responsible for
+ * signing and sending. This works with Phantom and Solflare mobile providers
+ * and keeps a rejected/unknown send recoverable without creating a second claim.
+ */
+function getBoundGensukiWalletProvider(expectedWallet) {
   const providers = [...new Set([
     window.phantom?.solana, window.solflare, window.solflare?.solana,
     window.solana, ...(Array.isArray(window.solana?.providers) ? window.solana.providers : [])
   ].filter(provider => provider && typeof provider.connect === 'function' &&
     (provider.isPhantom || provider.isSolflare || provider === window.phantom?.solana ||
       provider === window.solflare || provider === window.solflare?.solana)))];
+
   if (!providers.length) throw new Error('A Phantom or Solflare wallet is required for this bridge flow.');
-  const key = provider => provider.publicKey?.toBase58?.() || '';
-  let provider = providers.find(candidate => key(candidate) === expectedWallet);
-  if (!provider) {
-    if (providers.some(candidate => key(candidate)) || providers.length !== 1) {
-      throw new Error('Connect the wallet matching the claim intent before continuing.');
-    }
-    provider = providers[0];
-  }
+  const walletAddress = provider => provider.publicKey?.toBase58?.() || '';
+  const boundProvider = providers.find(provider => walletAddress(provider) === expectedWallet);
+  if (boundProvider) return boundProvider;
+
+  if (providers.length === 1 && !walletAddress(providers[0])) return providers[0];
+  throw new Error('Connect the wallet matching the claim intent before continuing.');
+}
+
+function walletProviderLabel(provider) {
+  return provider?.isSolflare || provider === window.solflare || provider === window.solflare?.solana
+    ? 'Solflare'
+    : 'Phantom';
+}
+
+function isExplicitWalletRejection(error) {
+  return Number(error?.code) === 4001 || /user rejected|declined|cancelled/i.test(String(error?.message || ''));
+}
+
+function walletBroadcastUnknownError(provider) {
+  return new Error(`${walletProviderLabel(provider)} could not confirm this broadcast. Do not sign again; use the pending-conversion recovery only if the wallet shows no transaction.`);
+}
+
+async function sendGensukiClaimTransactionWithWallet(intentData) {
+  const expectedWallet = String(intentData.wallet || '').trim();
+  if (!expectedWallet) throw new Error('The claim intent has no wallet address; do not sign.');
+  const provider = getBoundGensukiWalletProvider(expectedWallet);
 
   const transactionPayload = intentData.transaction || intentData.gensuki_transaction || '';
   if (!transactionPayload) {
@@ -2698,7 +2704,7 @@ async function sendGensukiClaimTransactionWithWallet(intentData) {
   }
 
   const connectResponse = await provider.connect();
-  const connectedWallet = connectResponse?.publicKey?.toBase58?.() || key(provider);
+  const connectedWallet = connectResponse?.publicKey?.toBase58?.() || provider.publicKey?.toBase58?.() || '';
 
   if (expectedWallet && connectedWallet !== expectedWallet) {
     throw new Error('Connected wallet does not match the claim intent wallet.');
@@ -2706,51 +2712,28 @@ async function sendGensukiClaimTransactionWithWallet(intentData) {
 
   const transaction = decodeGensukiTransactionPayload(transactionPayload);
 
-  const isSolflare = provider.isSolflare || provider === window.solflare || provider === window.solflare?.solana;
-  if (provider.signAndSendTransaction && !(isSolflare && typeof provider.signTransaction === 'function')) {
-    writePendingSpoincDeposit(intentData);
-    intentData._broadcastAttempted = true;
-    let result;
-    try {
-      result = await provider.signAndSendTransaction(transaction);
-    } catch (error) {
-      if (Number(error?.code) === 4001) {
-        localStorage.removeItem(SPOINC_DEPOSIT_PENDING_KEY);
-        intentData._broadcastAttempted = false;
-      }
-      throw error;
-    }
-    const signature = typeof result === 'string' ? result : (result?.signature || '');
-
-    if (!signature) {
-      throw new Error('Wallet did not return a transaction signature; the broadcast outcome is unknown.');
-    }
-
-    intentData._submittedSignature = signature;
-    writePendingSpoincDeposit(intentData, signature);
-    return signature;
+  if (typeof provider.signAndSendTransaction !== 'function') {
+    throw new Error(`${walletProviderLabel(provider)} cannot submit this transaction. Update or reopen the wallet, then create a fresh conversion.`);
   }
 
-  if (!provider.signTransaction) {
-    throw new Error('The selected wallet cannot sign this transaction.');
-  }
-
-  const signedTransaction = await provider.signTransaction(transaction);
-
-  if (!window.solanaWeb3.Connection) {
-    throw new Error('Solana Web3 connection is unavailable.');
-  }
-
-  const connection = new window.solanaWeb3.Connection('https://api.mainnet-beta.solana.com', 'confirmed');
-  const serializedTransaction = signedTransaction.serialize();
-  const expectedSignature = signedSpoincTransactionId(signedTransaction);
-  // Persist the identifier before RPC submission. A lost RPC response must not
-  // require another wallet signature or create a second conversion.
-  writePendingSpoincDeposit(intentData, expectedSignature);
-  intentData._submittedSignature = expectedSignature;
+  // Persist before handing control to the wallet. A lost provider response must
+  // never trigger a second signature or a second dSPOINC settlement attempt.
+  writePendingSpoincDeposit(intentData);
   intentData._broadcastAttempted = true;
-  const signature = await connection.sendRawTransaction(serializedTransaction);
-  if (signature !== expectedSignature) throw new Error('RPC returned an unexpected transaction identifier. Retry confirmation only.');
+  let result;
+  try {
+    result = await provider.signAndSendTransaction(transaction);
+  } catch (error) {
+    if (isExplicitWalletRejection(error)) {
+      localStorage.removeItem(SPOINC_DEPOSIT_PENDING_KEY);
+      intentData._broadcastAttempted = false;
+      throw new Error(`${walletProviderLabel(provider)} rejected the transaction before broadcast.`);
+    }
+    throw walletBroadcastUnknownError(provider);
+  }
+  const signature = typeof result === 'string' ? result : (result?.signature || '');
+  if (!signature) throw walletBroadcastUnknownError(provider);
+
   intentData._submittedSignature = signature;
   writePendingSpoincDeposit(intentData, signature);
   return signature;
@@ -3207,55 +3190,44 @@ async function failAbandonedGensukiBuyIntent(intentData, reason, clientErrorMess
 }
 
 /**
- * Sign/send a prepared Gensuki buy transaction with Phantom.
+ * Sign/send a prepared Gensuki buy transaction with the wallet bound to the intent.
  *
  * DEVS FOR DECADES:
- * Gensuki builds the transaction. Phantom signs. Narrrfs confirms after the
+ * Gensuki builds the transaction. Phantom or Solflare signs and sends. Narrrfs confirms after the
  * wallet returns a signature. No dSPOINC ledger action is allowed here.
  */
-async function sendGensukiBuyTransactionWithPhantom(intentData) {
-  if (!window.solana || !window.solana.isPhantom) {
-    throw new Error('Phantom wallet is required for this buy flow.');
-  }
-
+async function sendGensukiBuyTransactionWithWallet(intentData) {
   const transactionPayload = intentData.transaction || intentData.gensuki_transaction || '';
   if (!transactionPayload) {
     throw new Error('Gensuki did not return a signable buy transaction payload.');
   }
 
-  const connectResponse = await window.solana.connect();
-  const connectedWallet = connectResponse.publicKey ? connectResponse.publicKey.toBase58() : '';
   const expectedWallet = String(intentData.wallet || intentData.buyer_wallet || '').trim();
+  if (!expectedWallet) throw new Error('The buy intent has no wallet address; do not sign.');
+  const provider = getBoundGensukiWalletProvider(expectedWallet);
+  const connectResponse = await provider.connect();
+  const connectedWallet = connectResponse?.publicKey?.toBase58?.() || provider.publicKey?.toBase58?.() || '';
 
   if (expectedWallet && connectedWallet !== expectedWallet) {
-    throw new Error(`Connected Phantom wallet does not match buy intent wallet. Expected ${expectedWallet}`);
+    throw new Error('Connected wallet does not match the buy intent wallet.');
   }
 
   const transaction = decodeGensukiTransactionPayload(transactionPayload);
 
-  if (window.solana.signAndSendTransaction) {
-    const result = await window.solana.signAndSendTransaction(transaction);
-    const signature = result && result.signature ? result.signature : '';
-
-    if (!signature) {
-      throw new Error('Phantom did not return a buy transaction signature.');
-    }
-
+  if (typeof provider.signAndSendTransaction !== 'function') {
+    throw new Error(`${walletProviderLabel(provider)} cannot submit this transaction. Update or reopen the wallet, then create a fresh buy transaction.`);
+  }
+  try {
+    const result = await provider.signAndSendTransaction(transaction);
+    const signature = typeof result === 'string' ? result : (result?.signature || '');
+    if (!signature) throw walletBroadcastUnknownError(provider);
     return signature;
+  } catch (error) {
+    if (isExplicitWalletRejection(error)) {
+      throw new Error(`${walletProviderLabel(provider)} rejected the transaction before broadcast.`);
+    }
+    throw walletBroadcastUnknownError(provider);
   }
-
-  if (!window.solana.signTransaction) {
-    throw new Error('Phantom signTransaction is unavailable.');
-  }
-
-  const signedTransaction = await window.solana.signTransaction(transaction);
-
-  if (!window.solanaWeb3.Connection) {
-    throw new Error('Solana Web3 connection is unavailable.');
-  }
-
-  const connection = new window.solanaWeb3.Connection('https://api.mainnet-beta.solana.com', 'confirmed');
-  return await connection.sendRawTransaction(signedTransaction.serialize());
 }
 
 /**
@@ -3287,7 +3259,7 @@ if (!canUseBridgeExecution(selectedRouteKey)) {
 
   try {
     const manualSignature = elements.gensukiBuySignature.value.trim();
-const transactionHash = manualSignature || await sendGensukiBuyTransactionWithPhantom(intentData);
+const transactionHash = manualSignature || await sendGensukiBuyTransactionWithWallet(intentData);
 
     elements.gensukiBuySignature.value = transactionHash;
     elements.gensukiBuyResult.textContent = 'Buy transaction sent. Confirming with Gensuki through Narrrfs backend...';
