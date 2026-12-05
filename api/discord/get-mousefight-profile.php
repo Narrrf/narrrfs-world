@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../lib/genesis-image-url.php';
+require_once __DIR__ . '/../lib/mouse-missions-availability.php';
 
 /**
  * NEW MouseFight API — Get one full Genesis mouse fighter profile for one Discord user.
@@ -459,7 +460,7 @@ try {
           AND COALESCE(g.user_id, '') <> ''
     ");
     $geneticStmt->execute([$discordId]);
-    $geneticItemsByUser = mousefight_group_by_user($geneticStmt->fetchAll(PDO::FETCH_ASSOC));
+    $geneticItemsByUser = mousefight_group_by_user(mouse_missions_filter_support($db, $geneticStmt->fetchAll(PDO::FETCH_ASSOC)));
 
     $profile = mousefight_build_mouse_profile(
         $mouse,

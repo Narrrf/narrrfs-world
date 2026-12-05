@@ -28,6 +28,13 @@ echo "📦 Applying database migrations..."
 sqlite3 /var/www/html/db/narrrf_world.sqlite < /var/www/html/db/migrations/create_score_tables.sql
 sqlite3 /var/www/html/db/narrrf_world.sqlite < /var/www/html/db/migrations/create_store_tables.sql
 
+# === PERSISTENT MOUSE MISSION ARTWORK ===
+# This initializes artwork storage only; it never activates the local-only alpha.
+if ! bash /var/www/html/scripts/setup-mouse-missions-media.sh; then
+    echo "ERROR: Mission artwork persistence failed; refusing ephemeral uploads." >&2
+    exit 1
+fi
+
 # === DAILY GENESIS LEAGUE SNAPSHOT AUTOMATION ===
 # mousefight_league_daily_production_v1
 #

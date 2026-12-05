@@ -235,6 +235,13 @@ chown -h www-data:www-data "$STORE_IMAGE_WEB_DIR" 2>/dev/null || true
 
 echo "✅ Store item image persistence ready"
 
+# Mission artwork uses the flattened Docker web root, backed by the data disk.
+# Kept in a shared idempotent helper because Render can use either startup path.
+if ! bash /var/www/html/scripts/setup-mouse-missions-media.sh; then
+    echo "ERROR: Mission artwork persistence failed; refusing ephemeral uploads." >&2
+    exit 1
+fi
+
 # STEP 4: Verify Setup
 echo ""
 echo "🔍 Verification:"

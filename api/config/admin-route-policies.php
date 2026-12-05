@@ -10,6 +10,23 @@ return [
     'version' => 1,
     'default' => 'deny',
     'routes' => [
+        // Preview-only Mission Foundry. Windows loopback sandbox guard runs
+        // before these standard owner policies; deployment remains unavailable.
+        'owner_control.mouse_missions.ui.v1' => [
+            'enabled'=>getenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED')==='1', 'ownerOnly'=>true,'mutating'=>false,'methods'=>['GET','HEAD'],'csrf'=>false,'contentTypes'=>[],'origins'=>[],'allowRefererFallback'=>false,
+        ],
+        'owner_control.mouse_missions.read.v1' => [
+            'enabled'=>getenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED')==='1', 'ownerOnly'=>true,'mutating'=>false,'methods'=>['GET'],'csrf'=>false,'contentTypes'=>[],'origins'=>[],'allowRefererFallback'=>false,
+        ],
+        'owner_control.mouse_missions.csrf.v1' => [
+            'enabled'=>getenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED')==='1', 'ownerOnly'=>true,'mutating'=>false,'csrfIssuer'=>true,'methods'=>['POST'],'csrf'=>false,'contentTypes'=>['application/json'],'origins'=>['http://localhost'],'allowRefererFallback'=>false,
+        ],
+        'owner_control.mouse_missions.write.v1' => [
+            'enabled'=>getenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED')==='1', 'ownerOnly'=>true,'mutating'=>true,'methods'=>['POST'],'csrf'=>true,'csrfScope'=>'owner_control.mouse_missions.write.v1','contentTypes'=>['application/json'],'origins'=>['http://localhost'],'allowRefererFallback'=>false,
+        ],
+        'owner_control.mouse_missions.upload.v1' => [
+            'enabled'=>getenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED')==='1', 'ownerOnly'=>true,'mutating'=>true,'methods'=>['POST'],'csrf'=>true,'csrfScope'=>'owner_control.mouse_missions.upload.v1','contentTypes'=>['multipart/form-data'],'origins'=>['http://localhost'],'allowRefererFallback'=>false,
+        ],
         'owner_control.canary.v1' => [
             'enabled' => getenv('NARRRFS_OWNER_CANARY_ENABLED') === '1',
             'ownerOnly' => true,

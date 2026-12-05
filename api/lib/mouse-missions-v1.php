@@ -1,0 +1,321 @@
+<?php
+declare(strict_types=1);
+
+/** Local expedition prototype. Business transitions use one immediate transaction.
+ * Permanent mouse progression is read into an immutable departure snapshot.
+ * This module never executes user-authored code or asks an LLM to decide payouts.
+ */
+final class MouseMissionError extends RuntimeException {
+    public function __construct(public string $publicCode, public int $httpStatus=409) { parent::__construct($publicCode); }
+}
+
+/** Execute a bound statement and return its rows; identifiers are internal constants. */
+function mm_rows(PDO $db, string $sql, array $args=[]): array {
+    $q=$db->prepare($sql); $q->execute($args); return $q->columnCount() ? $q->fetchAll(PDO::FETCH_ASSOC) : [];
+}
+/** Require one row without leaking another player's record. */
+function mm_one(PDO $db, string $sql, array $args=[]): array {
+    return mm_rows($db,$sql,$args)[0] ?? [];
+}
+/** Encode immutable JSON consistently for snapshots, receipts and audit entries. */
+function mm_json(mixed $value): string { return json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE); }
+/** Open an existing explicitly selected sandbox; never create a database implicitly. */
+function mm_open(string $path): PDO {
+    if (!is_file($path)) throw new MouseMissionError('mission_database_unavailable',503);
+    $db=new PDO('sqlite:'.$path,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $db->exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=10000'); return $db;
+}
+/** Bound every tunable so malformed configurations cannot authorize extreme writes. */
+function mm_int(mixed $value, string $name, int $min=0, int $max=1000000): int {
+    if ((!is_int($value) && !is_string($value)) || !preg_match('/^\d+$/D',(string)$value) || (int)$value<$min || (int)$value>$max)
+        throw new MouseMissionError('invalid_'.$name,422);
+    return (int)$value;
+}
+/** Plain text is rendered with textContent/escaping by both interfaces. */
+function mm_text(mixed $value, string $name, int $max=2000): string {
+    if (!is_string($value) || strlen($value)>$max || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/',$value)) throw new MouseMissionError('invalid_'.$name,422);
+    return trim($value);
+}
+/** Create a disabled draft from a verified collection Background trait name. */
+function mm_default_level(string $background): array {
+    $config=['title'=>$background.' Expedition','intro'=>'Beyond the cheese gate lies '.$background.'. Assemble your crew and discover what waits in the shadows.',
+        'image_path'=>'','active'=>false,'tier'=>1,'days'=>[1,2,3,4,5],'entry_cost'=>1000,'recall_cost'=>5000,
+        'min_mice'=>1,'max_mice'=>5,'min_trait_level'=>1,'max_active_per_player'=>3,'equipment_limit'=>5,
+        'background_bonus_pct'=>15,'trait_weight'=>2,'ability_weight'=>3,'equipment_weight'=>10,
+        'reward_min'=>1000,'reward_max'=>3000,'defeat_reward_pct'=>20,'budget_dspoinc'=>1000000,'max_departures'=>100,
+        'loot'=>[], 'encounters'=>[
+            ['name'=>'Cheese-Web Spider','hp'=>180,'attack'=>24,'defense'=>8,'tactic'=>'ambush','intro'=>'Silver cheese-webs block the trail. Something hungry is watching.', 'victory'=>'The crew cuts through the webs and shares a wheel of victory cheese.','defeat'=>'Caught in sticky cheese-webs, the crew retreats to regroup.'],
+            ['name'=>'Rindguard Sentinel','hp'=>240,'attack'=>30,'defense'=>12,'tactic'=>'guard','intro'=>'A rind-armoured guardian bars the path.','victory'=>'The sentinel yields. A hidden cheese trail opens.','defeat'=>'The guardian holds its ground. The crew falls back.'],
+            ['name'=>'Ancient Cheese Dragon','hp'=>320,'attack'=>38,'defense'=>15,'tactic'=>'enrage','intro'=>'The dragon rises above a hoard of golden cheese.','victory'=>'The dragon falls! The crew carries home a tale for the Mouseverse.','defeat'=>'The dragon guards its hoard. Your brave mice return wiser.']]];
+    $themes=[
+        'Dark Forest'=>['The Whispering Rindwood','Moonlight spills over roots wrapped in glowing cheese-webs. Somewhere below the canopy, a dragon is guarding the last golden wheel.',
+            ['Cheese-Web Spider','Hollow-Oak Rindguard','Moonfang Cheese Dragon']],
+        'Ancient City'=>['The Vaults of Crumbledor','Beneath the fallen columns, an ancient cheese vault has opened. Your crew must pass the guardians before the city swallows its secret again.',
+            ['Crumb-Tomb Scarab','Marble Rind Colossus','The Forgotten Cheeseking']],
+        'Alien Planet'=>['Curds Beyond the Stars','A distress beacon echoes across violet dunes. Follow the floating curds into a crater where something enormous is feeding on starlight.',
+            ['Spore-Silk Stalker','Moon-Rind Sentinel','Nebula Cheese Wyrm']],
+    ];
+    if(isset($themes[$background])){
+        [$title,$intro,$names]=$themes[$background];$config['title']=$title;$config['intro']=$intro;
+        foreach($config['encounters'] as $i=>&$enemy){$enemy['name']=$names[$i];$enemy['intro']=$names[$i].' challenges the crew in '.$background.'. '.$intro;$enemy['victory']='Your crew outwits '.$names[$i].' and pushes deeper into '.$background.'.';$enemy['defeat']=$names[$i].' holds the passage. Battered but together, your mice retreat with what they could salvage.';}unset($enemy);
+    }
+    return $config;
+}
+/** Validate a whole published revision, including catalog references and stories. */
+function mm_validate_level(PDO $db,array $in): array {
+    $c=[];
+    foreach(['title'=>120,'intro'=>4000,'image_path'=>300] as $k=>$max) $c[$k]=mm_text($in[$k]??'',$k,$max);
+    if ($c['title']==='') throw new MouseMissionError('title_required',422);
+    if ($c['image_path']!=='' && !preg_match('~^img/mouse-missions/[a-zA-Z0-9._/-]+\.(?:png|jpg|jpeg|webp)$~D',$c['image_path'])) throw new MouseMissionError('invalid_image_path',422);
+    if (str_contains($c['image_path'],'..')) throw new MouseMissionError('invalid_image_path',422);
+    if (!is_bool($in['active']??null)) throw new MouseMissionError('invalid_active',422);
+    $c['active']=$in['active'];
+    $bounds=['tier'=>[1,10],'entry_cost'=>[0,100000000],'recall_cost'=>[0,100000000], 'min_mice'=>[1,5], 'max_mice'=>[1,5],
+        'min_trait_level'=>[1,10000],'max_active_per_player'=>[1,10],'equipment_limit'=>[0,10], 'background_bonus_pct'=>[0,100],
+        'trait_weight'=>[0,20],'ability_weight'=>[0,20],'equipment_weight'=>[0,100], 'reward_min'=>[0,100000000],
+        'reward_max'=>[0,100000000],'defeat_reward_pct'=>[0,100],'budget_dspoinc'=>[0,1000000000],'max_departures'=>[1,100000]];
+    foreach($bounds as $k=>[$min,$max]) $c[$k]=mm_int($in[$k]??null,$k,$min,$max);
+    if($c['min_mice']>$c['max_mice'] || $c['reward_min']>$c['reward_max']) throw new MouseMissionError('invalid_range',422);
+    if(!is_array($in['days']??null) || count($in['days'])<1 || count($in['days'])>5) throw new MouseMissionError('invalid_durations',422);
+    $c['days']=array_values(array_unique(array_map(fn($v)=>mm_int($v,'days',1,5),$in['days']))); sort($c['days']);
+    if(!is_array($in['loot']??null) || count($in['loot'])>20) throw new MouseMissionError('invalid_loot',422);
+    $c['loot']=[];
+    foreach($in['loot'] as $r){
+        if(!is_array($r) || !in_array($r['kind']??'', ['store','genetic'],true)) throw new MouseMissionError('invalid_loot_kind',422);
+        $kind=$r['kind']; $id=mm_int($r['id']??null,'loot_reference',1); $quantity=mm_int($r['quantity']??null,'loot_quantity',1,10);
+        $chance=mm_int($r['chance_pct']??null,'loot_chance',0,100);
+        $catalog=$kind==='store'?mm_one($db,'SELECT item_name AS title FROM tbl_store_items WHERE item_id=? AND is_active=1',[$id]):mm_one($db,'SELECT display_title AS title FROM tbl_genetic_trait_catalog WHERE catalog_id=? AND is_active=1 AND is_visible=1',[$id]);
+        if(!$catalog) throw new MouseMissionError('loot_catalog_unavailable',422);
+        $c['loot'][]=['kind'=>$kind,'id'=>$id,'quantity'=>$quantity,'chance_pct'=>$chance,'title'=>$catalog['title']];
+    }
+    if(!is_array($in['encounters']??null) || count($in['encounters'])<1 || count($in['encounters'])>8) throw new MouseMissionError('invalid_encounters',422);
+    $c['encounters']=[];
+    foreach($in['encounters'] as $e){
+        $row=[]; foreach(['name'=>100,'intro'=>2000,'victory'=>2000,'defeat'=>2000] as $k=>$max) $row[$k]=mm_text($e[$k]??'',$k,$max);
+        foreach(['hp'=>[1,100000],'attack'=>[1,10000],'defense'=>[0,10000]] as $k=>[$min,$max]) $row[$k]=mm_int($e[$k]??null,$k,$min,$max);
+        if(!in_array($e['tactic']??'', ['ambush','guard','enrage'],true)) throw new MouseMissionError('invalid_enemy_tactic',422);
+        $row['tactic']=$e['tactic']; $c['encounters'][]=$row;
+    }
+    return $c;
+}
+/** Append history inside the caller's transaction. No rewards are implied by an audit. */
+function mm_audit(PDO $db,string $actor,string $action,string $target,array $detail=[]): void {
+    mm_rows($db,'INSERT INTO tbl_mouse_mission_audit(actor,action,target,detail_json) VALUES(?,?,?,?)',[$actor,$action,$target,mm_json($detail)]);
+}
+/** Sum the shared ledger and subtract all active staking commitments. */
+function mm_balance(PDO $db,string $user): array {
+    $total=(int)mm_one($db,'SELECT COALESCE(SUM(score),0) AS n FROM tbl_user_scores WHERE user_id=?',[$user])['n'];
+    $frozen=(int)mm_one($db,"SELECT COALESCE(SUM(amount),0) AS n FROM tbl_dspoinc_stakes WHERE user_id=? AND status='active'",[$user])['n'];
+    return ['total'=>$total,'available'=>max(0,$total-$frozen)];
+}
+/** Pair every entry/recall debit and reward credit with the normal adjustment ledger. */
+function mm_ledger(PDO $db,string $user,int $amount,string $reason): void {
+    if($amount===0)return;
+    if($amount<0 && mm_balance($db,$user)['available']<-$amount) throw new MouseMissionError('insufficient_available_dspoinc');
+    mm_rows($db,"INSERT INTO tbl_user_scores(user_id,game,score,source,timestamp) VALUES(?,'mouse_missions',?,'mouse_missions',CURRENT_TIMESTAMP)",[$user,$amount]);
+    mm_rows($db,'INSERT INTO tbl_score_adjustments(user_id,admin_id,amount,action,reason) VALUES(?,?,?,?,?)',[$user,$user,$amount,$amount>0?'add':'remove',$reason]);
+}
+/** Execute one replay-safe atomic operation. A failed operation stores no receipt. */
+function mm_write(PDO $db,string $actor,array $input,callable $work): array {
+    $key=$input['idempotency_key']??'';
+    if(!is_string($key)||!preg_match('/^[a-zA-Z0-9_-]{16,128}$/D',$key)) throw new MouseMissionError('invalid_idempotency_key',422);
+    unset($input['csrf_token']); $hash=hash('sha256',mm_json($input));
+    $db->exec('BEGIN IMMEDIATE');
+    try{
+        $old=mm_one($db,'SELECT request_hash,response_json FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key=?',[$actor,$key]);
+        if($old){if(!hash_equals($old['request_hash'],$hash))throw new MouseMissionError('idempotency_key_reused'); $result=json_decode($old['response_json'],true,512,JSON_THROW_ON_ERROR);$result['replayed']=true;}
+        else{$result=$work();mm_rows($db,'INSERT INTO tbl_mouse_mission_receipts(actor,request_key,request_hash,response_json) VALUES(?,?,?,?)',[$actor,$key,$hash,mm_json($result)]);}
+        $db->exec('COMMIT'); return $result;
+    }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
+}
+/** Snapshot exactly the current verified named mouse, not browser-supplied power. */
+function mm_mouse(PDO $db,string $user,string $token): array {
+    $o=mm_one($db,"SELECT o.ownership_id,o.token_id,o.wallet,o.image_url,n.custom_name FROM tbl_nft_ownership o JOIN tbl_nft_custom_names n ON n.user_id=o.user_id AND n.token_id=o.token_id AND LOWER(n.collection)='genesis' WHERE o.user_id=? AND o.token_id=? AND LOWER(o.collection)='genesis' AND o.is_verified=1 AND TRIM(n.custom_name)<>'' ORDER BY o.ownership_id DESC LIMIT 1",[$user,$token]);
+    if(!$o) throw new MouseMissionError('named_verified_mouse_required');
+    $o['background']=mm_one($db,"SELECT trait_value FROM tbl_nft_traits WHERE ownership_id=? AND lower(trait_type)='background' ORDER BY trait_id LIMIT 1",[$o['ownership_id']])['trait_value']??'';
+    $o['traits']=mm_rows($db,"SELECT t.trait_type,t.trait_value,COALESCE(u.current_level,1) AS current_level FROM tbl_nft_traits t LEFT JOIN tbl_nft_trait_upgrades u ON u.token_id=t.token_id AND LOWER(u.collection)='genesis' AND u.trait_type=t.trait_type AND u.trait_value=t.trait_value WHERE t.ownership_id=?",[$o['ownership_id']]);
+    $o['abilities']=mm_rows($db,"SELECT category,ability_key,current_level FROM tbl_nft_ability_upgrades WHERE token_id=? AND LOWER(collection)='genesis'",[$token]);
+    $o['highest_trait']=max([1,...array_map(fn($t)=>(int)$t['current_level'],$o['traits'])]);
+    $o['trait_power']=min(10000,array_sum(array_column($o['traits'],'current_level')));
+    $o['ability_power']=min(10000,array_sum(array_column($o['abilities'],'current_level')));
+    $o['busy']= (bool)mm_one($db,"SELECT 1 FROM tbl_mousefight_participants p JOIN tbl_mousefights f ON f.fight_id=p.fight_id WHERE p.token_id=? AND LOWER(p.collection)='genesis' AND f.status IN ('waiting','active') LIMIT 1",[$token])
+        || (bool)mm_one($db,"SELECT 1 FROM tbl_mouse_mission_mouse_locks WHERE token_id=? AND collection='genesis'",[$token]);
+    $recovery=mm_one($db,"SELECT 1 FROM tbl_mousefight_mouse_cooldowns WHERE token_id=? AND collection='genesis' AND status='active' AND datetime(expires_at)>datetime('now') LIMIT 1",[$token]);
+    $o['busy']=$o['busy']||(bool)$recovery;
+    return $o;
+}
+/** Return owned support candidates with reserved quantities removed. */
+function mm_equipment(PDO $db,string $user): array {
+    $out=[];$combatItems=[];
+    foreach(mm_rows($db,"SELECT p.snapshot_json FROM tbl_mousefight_participants p JOIN tbl_mousefights f ON f.fight_id=p.fight_id WHERE p.user_id=? AND f.status IN ('waiting','active')",[$user]) as $p){
+        $snapshot=json_decode($p['snapshot_json']??'',true);
+        foreach(($snapshot['mouseProfile']['geneticSupport']['items']??[]) as $item)$combatItems[(int)($item['geneticItemId']??$item['genetic_item_id']??0)]=true;
+    }
+    foreach(mm_rows($db,'SELECT i.inventory_id,i.item_id,i.quantity,c.item_name FROM tbl_user_inventory i JOIN tbl_store_items c ON c.item_id=i.item_id WHERE i.user_id=? AND c.is_active=1 AND i.quantity>0 ORDER BY c.item_name LIMIT 300',[$user]) as $r){
+        $locked=(int)mm_one($db,"SELECT COALESCE(SUM(quantity),0) AS n FROM tbl_mouse_mission_item_locks WHERE kind='store' AND resource_id=?",[$r['inventory_id']])['n'];
+        $out[]=['kind'=>'store','id'=>(int)$r['inventory_id'],'title'=>$r['item_name'],'level'=>1,'available'=>max(0,(int)$r['quantity']-$locked)];
+    }
+    foreach(mm_rows($db,"SELECT genetic_item_id,trait_value,current_level FROM tbl_user_genetic_items WHERE user_id=? AND is_listed_for_sale=0 AND upgrade_status='idle' ORDER BY genetic_item_id LIMIT 300",[$user]) as $r){
+        $locked=mm_one($db,"SELECT 1 FROM tbl_mouse_mission_item_locks WHERE kind='genetic' AND resource_id=?",[$r['genetic_item_id']]);
+        $out[]=['kind'=>'genetic','id'=>(int)$r['genetic_item_id'],'title'=>$r['trait_value'],'level'=>(int)$r['current_level'],'available'=>($locked||isset($combatItems[(int)$r['genetic_item_id']]))?0:1];
+    } return $out;
+}
+/** Deterministic private rolls: retries cannot change a mission's combat or loot. */
+function mm_roll(string $seed,string $label,int $min,int $max): int {
+    return $min+(int)(hexdec(substr(hash_hmac('sha256',$label,$seed),0,8))%($max-$min+1));
+}
+/** Resolve a shared crew through configured tactical enemies. Reports follow facts. */
+function mm_battle(array $crew,array $gear,array $c,string $background,string $seed): array {
+    $trait=array_sum(array_column($crew,'trait_power'));$ability=array_sum(array_column($crew,'ability_power'));
+    $matched=array_values(array_map(fn($m)=>$m['custom_name'],array_filter($crew,fn($m)=>$m['background']===$background)));
+    $power=100*count($crew)+$trait*$c['trait_weight']+$ability*$c['ability_weight']+array_sum(array_column($gear,'level'))*$c['equipment_weight'];
+    $power=(int)floor($power*(1+($matched?$c['background_bonus_pct']/100:0)));
+    $maxHp=160*count($crew)+(int)floor($trait/2);$hp=$maxHp;$chapters=[];$wins=0;
+    foreach($c['encounters'] as $i=>$enemy){
+        if($hp<=0)break;
+        $enemyHp=$enemy['hp']*$c['tier'];$enemyMax=$enemyHp;$rounds=[];
+        for($round=1;$round<=20 && $hp>0 && $enemyHp>0;$round++){
+            $stance=$hp<$maxHp*.3?'rally':($enemy['tactic']==='guard'?'flank':'strike');
+            $damage=max(1,(int)floor(($power/6)*mm_roll($seed,"crew-$i-$round",80,120)/100)-$enemy['defense']);
+            if($stance==='flank')$damage+=(int)floor($ability/8);
+            $enemyHp=max(0,$enemyHp-$damage);$taken=0;
+            if($enemyHp>0){$attack=$enemy['attack']*$c['tier'];if($enemy['tactic']==='ambush'&&$round===1)$attack=(int)ceil($attack*1.5);if($enemy['tactic']==='enrage'&&$enemyHp<$enemyMax*.4)$attack=(int)ceil($attack*1.6);$taken=max(1,(int)floor($attack*mm_roll($seed,"enemy-$i-$round",80,120)/100)-min(100,(int)floor($ability/15)));if($stance==='rally')$taken=(int)ceil($taken*.7);$hp=max(0,$hp-$taken);}
+            $rounds[]=['round'=>$round,'lead_mouse'=>$crew[($i+$round-1)%count($crew)]['custom_name'],'stance'=>$stance,'crew_damage'=>$damage,'enemy_damage'=>$taken,'crew_hp'=>$hp,'enemy_hp'=>$enemyHp];
+        }
+        $won=$enemyHp===0;if($won)$wins++;else $hp=0;
+        $lead=$crew[$i%count($crew)]['custom_name'];$support=$gear?' Their shared support includes '.implode(', ',array_column($gear,'title')).'.':'';
+        $crewStory=$lead.' takes point against '.$enemy['name'].'.'.$support.' After '.count($rounds).' exchanges, '.($won?'the crew breaks through together.':'the crew can advance no further.');
+        $chapters[]=['enemy'=>$enemy['name'],'intro'=>$enemy['intro'],'crew_story'=>$crewStory,'won'=>$won,'story'=>$won?$enemy['victory']:$enemy['defeat'],'rounds'=>$rounds];
+    }
+    $won=$wins===count($c['encounters']);$amount=mm_roll($seed,'dspoinc',$c['reward_min'],$c['reward_max']);
+    if(!$won)$amount=intdiv($amount*$c['defeat_reward_pct'],100);
+    $loot=[];foreach($c['loot'] as $i=>$r){$chance=$won?$r['chance_pct']:intdiv($r['chance_pct']*$c['defeat_reward_pct'],100);if(mm_roll($seed,"loot-$i",1,100)<=$chance)$loot[]=$r;}
+    return ['won'=>$won,'power'=>$power,'background_helpers'=>$matched,'chapters'=>$chapters,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
+}
+/** Persist a departure, charges and reservations together; reject duplicate resources. */
+function mm_depart(PDO $db,string $user,array $in,int $now): array {
+    return mm_write($db,$user,$in,function()use($db,$user,$in,$now){
+        $level=mm_one($db,'SELECT * FROM tbl_mouse_mission_levels WHERE level_id=?',[$in['level_id']??0]);if(!$level)throw new MouseMissionError('level_not_found',404);
+        $c=json_decode($level['config_json'],true,512,JSON_THROW_ON_ERROR);if(!$c['active'])throw new MouseMissionError('level_inactive');
+        if((int)($in['version']??0)!==(int)$level['version'])throw new MouseMissionError('level_changed_refresh');
+        $days=mm_int($in['days']??null,'days',1,5);if(!in_array($days,$c['days'],true))throw new MouseMissionError('duration_not_available');
+        $tokens=$in['tokens']??[];if(!is_array($tokens)||count($tokens)<$c['min_mice']||count($tokens)>$c['max_mice']||count(array_unique($tokens))!==count($tokens))throw new MouseMissionError('invalid_squad');
+        $active=(int)mm_one($db,"SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE user_id=? AND state IN ('travelling','won','defeated')",[$user])['n'];if($active>=$c['max_active_per_player'])throw new MouseMissionError('active_mission_limit');
+        $total=(int)mm_one($db,'SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE level_id=?',[$level['level_id']])['n'];if($total>=$c['max_departures'])throw new MouseMissionError('departure_limit');
+        $crew=[];foreach($tokens as $token){if(!is_string($token)||strlen($token)>128)throw new MouseMissionError('invalid_token');$mouse=mm_mouse($db,$user,$token);if($mouse['busy'])throw new MouseMissionError('mouse_unavailable');if($mouse['highest_trait']<$c['min_trait_level'])throw new MouseMissionError('trait_level_too_low');$crew[]=$mouse;}
+        $inputGear=$in['equipment']??[];if(!is_array($inputGear)||count($inputGear)>$c['equipment_limit'])throw new MouseMissionError('equipment_limit');
+        $owned=mm_equipment($db,$user);$gear=[];$seen=[];foreach($inputGear as $item){$kind=$item['kind']??'';$id=mm_int($item['id']??null,'equipment_id',1,PHP_INT_MAX);$key=$kind.':'.$id;if(isset($seen[$key]))throw new MouseMissionError('duplicate_equipment');$seen[$key]=true;$found=null;foreach($owned as $o){if($o['kind']===$kind&&$o['id']===$id&&$o['available']>0)$found=$o;}if(!$found)throw new MouseMissionError('equipment_unavailable');$gear[]=$found;}
+        $seed=bin2hex(random_bytes(32));$result=mm_battle($crew,$gear,$c,$level['background'],$seed);$run=bin2hex(random_bytes(16));
+        $allocated=(int)mm_one($db,"SELECT COALESCE(SUM(CAST(json_extract(reward_json,'$.dspoinc') AS INTEGER)),0) AS n FROM tbl_mouse_mission_runs WHERE level_id=? AND state NOT IN ('recalled','failed_transfer')",[$level['level_id']])['n'];
+        if($allocated+$result['reward']['dspoinc']>$c['budget_dspoinc'])throw new MouseMissionError('level_reward_budget_exhausted');
+        mm_ledger($db,$user,-$c['entry_cost'],'Mouse Mission departure #'.$run);
+        $snapshot=['config'=>$c,'version'=>(int)$level['version'],'background'=>$level['background'],'crew'=>$crew,'equipment'=>$gear,'engine'=>'mission_tactics_v1'];
+        mm_rows($db,"INSERT INTO tbl_mouse_mission_runs(run_id,user_id,level_id,state,started_at,ready_at,snapshot_json,result_json,reward_json) VALUES(?,?,?,'travelling',?,?,?,?,?)",[$run,$user,$level['level_id'],$now,$now+$days*86400,mm_json($snapshot),mm_json($result),mm_json($result['reward'])]);
+        foreach($crew as $m)mm_rows($db,"INSERT INTO tbl_mouse_mission_mouse_locks VALUES(?,'genesis',?,?,?,?)",[$m['token_id'],$user,$m['wallet'],$m['ownership_id'],$run]);
+        foreach($gear as $g)mm_rows($db,'INSERT INTO tbl_mouse_mission_item_locks VALUES(?,?,?,1,?)',[$g['kind'],$g['id'],$user,$run]);
+        mm_audit($db,$user,'depart',$run,['level_id'=>$level['level_id'],'crew_size'=>count($crew),'entry_cost'=>$c['entry_cost']]);
+        return ['run_id'=>$run,'state'=>'travelling','ready_at'=>$now+$days*86400];
+    });
+}
+/** Remove only this run's resource reservations after a guarded transition. */
+function mm_release(PDO $db,string $run): void {
+    mm_rows($db,'DELETE FROM tbl_mouse_mission_mouse_locks WHERE run_id=?',[$run]);mm_rows($db,'DELETE FROM tbl_mouse_mission_item_locks WHERE run_id=?',[$run]);
+}
+/** Enforce recorded ownership at action time, in addition to transfer triggers. */
+function mm_ownership_ok(PDO $db,array $run): bool {
+    $snapshot=json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    foreach($snapshot['crew'] as $m){$o=mm_one($db,"SELECT 1 FROM tbl_nft_ownership WHERE ownership_id=? AND user_id=? AND wallet=? AND token_id=? AND lower(collection)='genesis' AND is_verified=1",[$m['ownership_id'],$run['user_id'],$m['wallet'],$m['token_id']]);if(!$o)return false;}
+    return true;
+}
+/** Recall or settle once. An unavailable catalog rolls back the entire claim. */
+function mm_finish(PDO $db,string $user,array $in,int $now): array {
+    return mm_write($db,$user,$in,function()use($db,$user,$in,$now){
+        $action=$in['action']??'';if(!in_array($action,['recall','claim'],true))throw new MouseMissionError('invalid_action',422);
+        $r=mm_one($db,'SELECT * FROM tbl_mouse_mission_runs WHERE run_id=? AND user_id=?',[$in['run_id']??'',$user]);if(!$r)throw new MouseMissionError('mission_not_found',404);
+        if(!in_array($r['state'],['travelling','won','defeated'],true))throw new MouseMissionError('mission_already_closed');
+        if(!mm_ownership_ok($db,$r)){mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='failed_transfer',reward_json='[]' WHERE run_id=?",[$r['run_id']]);mm_release($db,$r['run_id']);mm_audit($db,$user,'failed_transfer',$r['run_id']);return ['state'=>'failed_transfer','run_id'=>$r['run_id']];}
+        $snapshot=json_decode($r['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+        if($action==='recall'){
+            if($now>=(int)$r['ready_at'])throw new MouseMissionError('mission_ready_use_claim');
+            mm_ledger($db,$user,-$snapshot['config']['recall_cost'],'Mouse Mission recall #'.$r['run_id']);
+            mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='recalled',reward_json='[]' WHERE run_id=?",[$r['run_id']]);$reward=[];$state='recalled';
+        }else{
+            if($now<(int)$r['ready_at'])throw new MouseMissionError('mission_not_ready');
+            $reward=json_decode($r['reward_json'],true,512,JSON_THROW_ON_ERROR);
+            foreach($reward['loot'] as $loot){
+                if($loot['kind']==='store'){
+                    if(!mm_one($db,'SELECT 1 FROM tbl_store_items WHERE item_id=? AND is_active=1',[$loot['id']]))throw new MouseMissionError('reward_catalog_unavailable');
+                    mm_rows($db,'INSERT INTO tbl_user_inventory(user_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(user_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity',[$user,$loot['id'],$loot['quantity']]);
+                }else{
+                    $g=mm_one($db,'SELECT * FROM tbl_genetic_trait_catalog WHERE catalog_id=? AND is_active=1 AND is_visible=1',[$loot['id']]);if(!$g)throw new MouseMissionError('reward_catalog_unavailable');
+                    for($i=0;$i<$loot['quantity'];$i++)mm_rows($db,"INSERT INTO tbl_user_genetic_items(user_id,catalog_id,trait_type,trait_value,acquired_method,last_owner_user_id) VALUES(?,?,?,?,'mouse_missions',?)",[$user,$g['catalog_id'],$g['trait_type'],$g['trait_value'],$user]);
+                }
+            }
+            mm_ledger($db,$user,(int)$reward['dspoinc'],'Mouse Mission reward #'.$r['run_id']);
+            mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='claimed',claimed_at=? WHERE run_id=?",[$now,$r['run_id']]);$state='claimed';
+        }
+        mm_release($db,$r['run_id']);mm_audit($db,$user,$action,$r['run_id'],['reward'=>$reward]);return ['state'=>$state,'run_id'=>$r['run_id'],'reward'=>$reward];
+    });
+}
+/** Save a full validated configuration revision with optimistic concurrency. */
+function mm_save_level(PDO $db,string $actor,array $in): array {
+    return mm_write($db,$actor,$in,function()use($db,$actor,$in){
+        $row=mm_one($db,'SELECT * FROM tbl_mouse_mission_levels WHERE level_id=?',[$in['level_id']??0]);if(!$row)throw new MouseMissionError('level_not_found',404);
+        if((int)($in['version']??0)!==(int)$row['version'])throw new MouseMissionError('version_conflict');
+        $c=mm_validate_level($db,$in['config']??[]);
+        mm_rows($db,'UPDATE tbl_mouse_mission_levels SET config_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE level_id=?',[mm_json($c),$row['level_id']]);
+        mm_audit($db,$actor,'level_save',(string)$row['level_id'],['before'=>json_decode($row['config_json'],true),'after'=>$c]);return ['level_id'=>(int)$row['level_id'],'version'=>(int)$row['version']+1];
+    });
+}
+/** Return the session holder's base; private future outcomes and wallets stay private. */
+function mm_base(PDO $db,string $user,int $now): array {
+    $levels=[];foreach(mm_rows($db,'SELECT * FROM tbl_mouse_mission_levels ORDER BY background') as $l)$levels[]=['level_id'=>(int)$l['level_id'],'background'=>$l['background'],'version'=>(int)$l['version'],'config'=>json_decode($l['config_json'],true)];
+    $mice=[];foreach(mm_rows($db,"SELECT DISTINCT token_id FROM tbl_nft_custom_names WHERE user_id=? AND LOWER(collection)='genesis' ORDER BY custom_name LIMIT 500",[$user]) as $m){try{$s=mm_mouse($db,$user,$m['token_id']);unset($s['wallet'],$s['ownership_id']);$mice[]=$s;}catch(MouseMissionError){}}
+    $runs=[];foreach(mm_rows($db,'SELECT * FROM tbl_mouse_mission_runs WHERE user_id=? ORDER BY started_at DESC LIMIT 100',[$user]) as $r){
+        $s=json_decode($r['snapshot_json'],true);$due=$now>=(int)$r['ready_at'];$result=json_decode($r['result_json'],true);
+        $chapters=$result['chapters'];$elapsed=max(0,min(1,($now-(int)$r['started_at'])/max(1,(int)$r['ready_at']-(int)$r['started_at'])));
+        $visible=$due?count($chapters):(int)floor(count($s['config']['encounters'])*$elapsed);
+        $runs[]=['run_id'=>$r['run_id'],'title'=>$s['config']['title'],'background'=>$s['background'],'state'=>$r['state'],'ready'=>$due,
+            'started_at'=>(int)$r['started_at'],'ready_at'=>(int)$r['ready_at'],'recall_cost'=>$s['config']['recall_cost'],
+            'crew'=>array_map(fn($m)=>['name'=>$m['custom_name'],'image_url'=>$m['image_url']],$s['crew']),
+            'report'=>array_slice($chapters,0,$visible),'won'=>$due?$result['won']:null,
+            'reward'=>($due&&!in_array($r['state'],['recalled','failed_transfer'],true))?json_decode($r['reward_json'],true):null,
+            'background_helpers'=>$result['background_helpers']];
+    }
+    $stats=mm_stats($db,$now,$user);
+    return ['server_time'=>$now,'levels'=>$levels,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
+}
+
+/** Count only completed battle outcomes, never private rolls for travelling crews.
+ * Paid rewards are separate from completed battles and unclaimed return loot.
+ */
+function mm_stats(PDO $db,int $now,?string $user=null): array {
+    $scope=$user===null?'':' WHERE user_id=?';$args=$user===null?[]:[$user];
+    $stats=mm_one($db,"SELECT COUNT(*) AS expeditions,COUNT(DISTINCT user_id) AS participants,
+        COALESCE(SUM(state='travelling' AND ready_at>$now),0) AS active,
+        COALESCE(SUM(state IN ('travelling','won','defeated','claimed') AND ready_at<=$now),0) AS returned,
+        COALESCE(SUM(state IN ('travelling','won','defeated','claimed') AND ready_at<=$now AND json_extract(result_json,'$.won')=1),0) AS victories,
+        COALESCE(SUM(state IN ('travelling','won','defeated','claimed') AND ready_at<=$now AND json_extract(result_json,'$.won')=0),0) AS defeats,
+        COALESCE(SUM(state='recalled'),0) AS recalled,COALESCE(SUM(state='failed_transfer'),0) AS ownership_failed,
+        COALESCE(SUM(state IN ('travelling','won','defeated') AND ready_at<=$now),0) AS awaiting_claim,
+        COALESCE(SUM(state='claimed'),0) AS claimed,
+        COALESCE(SUM(CASE WHEN state='claimed' THEN CAST(json_extract(reward_json,'$.dspoinc') AS INTEGER) ELSE 0 END),0) AS earned
+        FROM tbl_mouse_mission_runs".$scope,$args);
+    $itemScope=$user===null?'':' AND r.user_id=?';
+    $stats['items_earned']=(int)mm_one($db,"SELECT COALESCE(SUM(CAST(json_extract(j.value,'$.quantity') AS INTEGER)),0) AS n FROM tbl_mouse_mission_runs r,json_each(r.reward_json,'$.loot') j WHERE r.state='claimed'".$itemScope,$args)['n'];
+    return array_map('intval',$stats);
+}
+
+/** Public sandbox glory board: named crew and destination only. Account IDs,
+ * wallets, loadouts, balances and unclaimed reward amounts are never returned.
+ */
+function mm_community(PDO $db,int $now): array {
+    $heroes=[];
+    foreach(mm_rows($db,"SELECT run_id,state,snapshot_json,reward_json,ready_at FROM tbl_mouse_mission_runs WHERE ready_at<=? AND state IN ('travelling','won','defeated','claimed') AND json_extract(result_json,'$.won')=1 ORDER BY ready_at DESC,run_id DESC LIMIT 8",[$now]) as $r){
+        $s=json_decode($r['snapshot_json'],true,512,JSON_THROW_ON_ERROR);$reward=$r['state']==='claimed'?json_decode($r['reward_json'],true):null;
+        $heroes[]=['run_id'=>$r['run_id'],'title'=>$s['config']['title'],'background'=>$s['background'],'crew'=>array_map(fn($m)=>$m['custom_name'],$s['crew']),
+            'returned_at'=>(int)$r['ready_at'],'claimed'=>$r['state']==='claimed','credited_dspoinc'=>$reward?(int)$reward['dspoinc']:null];
+    }
+    $destinations=mm_rows($db,"SELECT l.background,COUNT(*) AS returns FROM tbl_mouse_mission_runs r JOIN tbl_mouse_mission_levels l ON l.level_id=r.level_id WHERE r.ready_at<=? AND r.state IN ('travelling','won','defeated','claimed') GROUP BY l.level_id ORDER BY returns DESC,l.background LIMIT 5",[$now]);
+    return ['stats'=>mm_stats($db,$now),'heroes'=>$heroes,'destinations'=>$destinations];
+}

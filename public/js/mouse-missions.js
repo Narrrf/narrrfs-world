@@ -1,0 +1,82 @@
+/* Mission Base: the server owns eligibility, timers, encounters and delivery.
+ * Browser selections are requests, never authoritative power or reward values. */
+(() => {
+  'use strict';
+  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const API = '/api/user/mouse-missions.php' + (demo ? '?demo=1' : '');
+  const state = { data: null, level: null, token: '', busy: false };
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const number = n => new Intl.NumberFormat('en-US').format(n);
+  const publicRoot = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/public/' : '/';
+  const image = value => { try { const u = new URL(value || publicRoot + 'favicon.png', location.origin); return ['http:', 'https:'].includes(u.protocol) ? u.href : publicRoot + 'favicon.png'; } catch { return publicRoot + 'favicon.png'; } };
+  const status = (text, error = false) => { $('#status').textContent = text; $('#status').classList.toggle('error', error); };
+  const key = () => crypto.randomUUID();
+  const request = async options => { const r = await fetch(API, { credentials: 'same-origin', ...options }); const j = await r.json(); if (!r.ok || !j.success) throw new Error(j.error || `HTTP ${r.status}`); return j; };
+
+  async function load() {
+    const j = await request(); state.data = j.data; state.token = j.csrf_token; render(); await loadCommunity();
+    status(demo ? 'Practice crew ready. Every cost and reward stays in the local sandbox.' : 'Your sandbox journal is ready. This is a separate copy of your holder account.');
+  }
+  async function write(payload) {
+    if (state.busy) return; state.busy = true; const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]); buttons.forEach(([b])=>b.disabled=true);
+    try { await request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: key() }) }); await load(); $('#squadBuilder').classList.add('hidden'); }
+    catch (e) { try { await load(); } catch { /* Keep the original operation error visible. */ } status(e.message.replaceAll('_', ' '), true); }
+    finally { state.busy = false; buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;}); }
+  }
+  function render() {
+    const d = state.data;
+    $('#stats').innerHTML = [['Your expeditions',d.stats.expeditions],['Your victories',d.stats.victories],['Your defeats',d.stats.defeats],['Crews travelling',d.stats.active],['Rewards claimed',d.stats.claimed],['Your recalls',d.stats.recalled],['dSPOINC earned',d.stats.earned],['Available dSPOINC',d.balance.available]].map(([label,n])=>`<div class="stat"><small>${esc(label)}</small><strong>${number(n)}</strong></div>`).join('');
+    const selected = $('#backgroundFilter').value;
+    $('#backgroundFilter').innerHTML = '<option value="">All destinations</option>' + d.levels.map(l=>`<option value="${l.level_id}">${esc(l.background)}</option>`).join('');
+    $('#backgroundFilter').value = selected;
+    destinations(); journal();
+  }
+  function destinations() {
+    const selected = $('#backgroundFilter').value;
+    const levels = state.data.levels.filter(l=>(!selected || String(l.level_id) === selected) && (l.config.active || selected));
+    $('#destinations').innerHTML = levels.map(l=>{ const c=l.config; const helpers=state.data.mice.filter(m=>m.background===l.background);return `<article class="destination"><div class="location-mark">${c.image_path ? `<img src="${esc(image(publicRoot+c.image_path))}" alt="${esc(l.background)} scenery">` : '✦'}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges"><span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span>${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`; }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
+  }
+  async function loadCommunity() {
+    try {
+      const response=await fetch('/api/user/mouse-mission-stats.php',{credentials:'omit'}),j=await response.json();
+      if(!response.ok||!j.success)throw Error('Community statistics unavailable');
+      const d=j.data,s=d.stats;
+      $('#communityStats').innerHTML=[['Adventures launched',s.expeditions],['Adventuring holders',s.participants],['Crews returned',s.returned],['Victories',s.victories],['Defeats',s.defeats],['Crews travelling',s.active],['dSPOINC claimed',s.earned],['Items delivered',s.items_earned]].map(([label,n])=>`<div class="stat"><small>${esc(label)}</small><strong>${number(n)}</strong></div>`).join('');
+      $('#returningHeroes').innerHTML=d.heroes.map(h=>`<article class="owner-subsection"><span class="badge gold">⚔ Victory · ${esc(h.background)}</span><h3>${esc(h.title)}</h3><p class="crew">${h.crew.map(esc).join(' · ')}</p><p class="muted">Returned ${esc(new Date(h.returned_at*1000).toLocaleString())}</p><p class="journal-reward">${h.claimed?number(h.credited_dspoinc)+' dSPOINC credited':'Returned · rewards not claimed yet'}</p></article>`).join('')||'<p class="empty">The next returning crew could be yours.</p>';
+      $('#popularDestinations').textContent=d.destinations.length?'Most explored: '+d.destinations.map(l=>l.background+' ('+number(l.returns)+' returns)').join(' · '):'';
+    }catch{ $('#returningHeroes').textContent='The community journal is temporarily unavailable.'; }
+  }
+  function builder(id) {
+    const level=state.data.levels.find(l=>l.level_id===id); if(!level)return;state.level=level;
+    const c=level.config;
+    $('#squadBuilder').innerHTML=`<p class="eyebrow">ASSEMBLE YOUR EXPEDITION</p><h2>${esc(c.title)}</h2><p class="muted">Choose ${c.min_mice}–${c.max_mice} mice. Departure stats remain fixed while Lab upgrades continue. Busy or recovering mice cannot join.</p><div class="grid">${state.data.mice.map(m=>`<label class="mouse ${m.busy?'busy':''}"><input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''}><img src="${esc(image(m.image_url))}" alt=""><span><strong>${esc(m.custom_name)}</strong><small>${esc(m.background)} · highest Trait Lv ${m.highest_trait}</small><small>${m.traits.length} traits · ${m.abilities.length} abilities${m.busy?' · UNAVAILABLE':''}</small></span></label>`).join('')||'<p class="empty">No eligible named mice in this snapshot. Name a verified Genesis mouse in the Lab, then refresh the preview snapshot.</p>'}</div><h3 style="margin-top:24px">Squad equipment</h3><p class="muted">Up to ${c.equipment_limit} support items. Each selection reserves one quantity for the whole crew; these items are reusable.</p><div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · Lv ${g.level} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div><p id="crewPreview" class="preview">Select your crew to preview its home-terrain bonus.</p><div class="controls"><label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><button id="depart" class="primary">Review departure · ${number(c.entry_cost)} dSPOINC</button><button id="cancelBuilder">Close</button></div><p class="muted">Defeat returns ${c.defeat_reward_pct}% of the rolled dSPOINC and reduced item chances. Recall costs ${number(c.recall_cost)} dSPOINC and awards no loot. A recorded NFT transfer fails the crew.</p>`;
+    $('#squadBuilder').classList.remove('hidden'); $('#squadBuilder').scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+  function journal() {
+    $('#journal').innerHTML=state.data.runs.map(r=>{
+      const progress=Math.max(0,Math.min(1,(state.data.server_time-r.started_at)/Math.max(1,r.ready_at-r.started_at)));
+      const closed=['claimed','recalled','failed_transfer'].includes(r.state);
+      const stateLabel=r.state==='travelling'&&r.ready?(r.won?'Returned victorious':'Returned after defeat'):r.state.replaceAll('_',' ');
+      return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report"><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
+    }).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
+  }
+  document.addEventListener('change',e=>{
+    if(e.target.id==='backgroundFilter')destinations();
+    if(e.target.name==='mouse'&&state.level){const tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value);const helpers=state.data.mice.filter(m=>tokens.includes(m.token_id)&&m.background===state.level.background);$('#crewPreview').textContent=`${tokens.length} mice selected. `+(helpers.length?`✦ Home terrain boost +${state.level.config.background_bonus_pct}%: ${helpers.map(m=>m.custom_name).join(', ')} guide the crew.`:'No matching-background guide in this squad.');}
+  });
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.select)builder(Number(b.dataset.select));
+    if(b.id==='cancelBuilder')$('#squadBuilder').classList.add('hidden');
+    if(b.id==='refresh'){try{await load();}catch(err){status(err.message,true);}}
+    if(b.id==='depart'){
+      const c=state.level.config,tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value),equipment=[...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).map(g=>({kind:g.kind,id:g.id}));
+      if(tokens.length<c.min_mice||tokens.length>c.max_mice){status(`Select ${c.min_mice}–${c.max_mice} mice.`,true);return;}
+      if(equipment.length>c.equipment_limit){status(`Select up to ${c.equipment_limit} equipment items.`,true);return;}
+      if(confirm(`Send ${tokens.length} mice for ${$('#days').value} days? Entry: ${number(c.entry_cost)} dSPOINC from the sandbox balance. Mice and equipment stay reserved until recall or claim.`))await write({action:'depart',level_id:state.level.level_id,version:state.level.version,days:Number($('#days').value),tokens,equipment});
+    }
+    if(b.dataset.run){if(b.dataset.action==='recall'&&!confirm('Pay the displayed recall price and return without rewards?'))return;await write({action:b.dataset.action,run_id:b.dataset.run});}
+  });
+  load().catch(e=>{status(e.message.replaceAll('_',' '),true);if(e.message==='authentication_required')$('#destinations').innerHTML=`<div class="empty"><p>Sign in with Discord to load your own crew.</p><a href="/api/discord-login.php">Discord login →</a><p>Or explore the isolated <a href="?demo=1">practice crew preview</a>.</p></div>`;void loadCommunity();});
+})();

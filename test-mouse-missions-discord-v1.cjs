@@ -1,0 +1,36 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {buildMessage,tick,start,createTransport}=require('./integrations/mouse-missions-discord.cjs');
+const {GLORY_CHANNEL_ID,fromEnvironment}=require('./integrations/mouse-missions-discord-config.cjs');
+let checks=0;
+const verify=(ok,label)=>{checks++;assert.ok(ok,label);};
+const base={outbox_id:1,run_id:'fixture-run',event:'returned',target:'personal',user_id:'1999999999999999999',title:'@everyone Cheese *Dragon*',background:'Dark Forest',crew:['<@&123> Pip','Captain Cheddar'],won:true,reward_claimed:false,reward:null,footer:'Mouse Missions · Return #1',lease_token:'a'.repeat(48),lease_until:Math.floor(Date.now()/1000)+120,attempts:1};
+async function main(){
+  verify(GLORY_CHANNEL_ID==='1578587560198799451'&&fromEnvironment({}).gloryChannelId===GLORY_CHANNEL_ID,'owner-selected glory channel configured');
+  verify(fromEnvironment({}).enabled===false&&fromEnvironment({}).gloryEnabled===false,'configured channel never activates sending by itself');
+  const pending=buildMessage(base);verify(pending.embeds[0].fields.some(f=>f.value.includes('Not claimed yet')),'unclaimed reward described accurately');
+  verify(!JSON.stringify(pending).includes('@everyone'),'owner text cannot ping everyone');verify(pending.allowedMentions.parse.length===0&&pending.allowedMentions.roles.length===0,'no automatic mentions');
+  const paid=buildMessage({...base,reward_claimed:true,reward:{dspoinc:1234,loot:[{quantity:1,title:'Green Elixir'}]}});verify(paid.embeds[0].fields.some(f=>f.value.includes('1,234 dSPOINC credited')),'claimed rewards shown as credited');
+  verify(buildMessage({...base,target:'glory'}).allowedMentions.users.length===0,'glory does not ping members');
+  verify(start({},()=>{},{}).running===false,'startup defaults off');
+  let sends=0;const acks=[];let jobs=[base,{...base,outbox_id:2,target:'glory',footer:'Mouse Missions · Return #2'}];
+  const dm={id:'111111111111111111',messages:{fetch:async()=>[]},send:async()=>{throw Object.assign(Error('Closed DM'),{code:50007});}};
+  const glory={id:'222222222222222222',isTextBased:()=>true,messages:{fetch:async()=>[]},send:async()=>{sends++;return {id:'333333333333333333'};}};
+  const client={user:{id:'444444444444444444'},users:{fetch:async()=>({createDM:async()=>dm})},channels:{fetch:async()=>glory}};
+  const transport=async input=>{if(input.action==='lease')return {batch:jobs};acks.push(input);return {};};
+  const res=await tick(client,transport,{personalEnabled:true,gloryEnabled:true,gloryChannelId:glory.id});
+  verify(res.sent===1&&res.failed===1,'DM failure independent from glory');verify(acks.some(a=>a.action==='failed'&&a.error_code==='direct_messages_closed'),'closed DM recorded as failed');
+  verify(sends===1,'glory still delivered');
+  jobs=[{...base,target:'glory',attempts:2}];glory.messages.fetch=async()=>[{id:'555555555555555555',author:{id:client.user.id},embeds:[{footer:{text:base.footer}}]}];
+  await tick(client,transport,{gloryEnabled:true,gloryChannelId:glory.id});verify(sends===1,'lease reclaim finds existing footer without resend');
+  verify(acks.at(-1).message_id==='555555555555555555','found message acknowledged');
+  glory.messages.fetch=async()=>{throw Error('History permission missing');};
+  await tick(client,transport,{gloryEnabled:true,gloryChannelId:glory.id});verify(sends===1&&acks.at(-1).action==='retry','unavailable history does not trigger blind duplicate send');
+  let touched=false;await tick(client,async()=>{touched=true;return {batch:[]};},{});verify(!touched,'disabled targets never lease');
+  jobs=[{...base,target:'glory',lease_until:0}];await tick(client,transport,{gloryEnabled:true,gloryChannelId:glory.id});verify(sends===1,'expired leases never send');
+  assert.throws(()=>createTransport({endpoint:'https://invalid.example/api/discord/mouse-missions-outbox.php',secret:'a'.repeat(32)}));checks++;
+  const bridge=createTransport({endpoint:'https://narrrfs.world/api/discord/mouse-missions-outbox.php',secret:'a'.repeat(32),fetchImpl:async(url,options)=>{verify(options.redirect==='error'&&options.headers.Authorization.startsWith('Bearer '),'secret in header; redirects blocked');return {ok:true,json:async()=>({success:true,result:{batch:[]}})};}});
+  await bridge({action:'lease',targets:['personal']});
+  console.log(`PASS Mouse Missions Discord adapter: ${checks} checks. Mock client only.`);
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

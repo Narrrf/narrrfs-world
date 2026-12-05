@@ -1,0 +1,6 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/../../api/lib/mouse-missions-http.php';
+try{mm_preview_settings();putenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED=1');define('NARRRFS_SESSION_READ_ONLY',true);require_once __DIR__.'/../../api/config/admin-authorization.php';narrrfs_require_admin_request('owner_control.mouse_missions.ui.v1');}catch(Throwable $e){mm_http_error($e);}
+header('Cache-Control: no-store');
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mission Foundry · Owner Control</title><link rel="stylesheet" href="/public/css/mouse-missions.css"></head><body data-owner="true"><main id="app"><p class="eyebrow">OWNER CONTROL · LOCAL PREVIEW</p><h1>Mission Foundry</h1><p class="lede">Shape the monsters, cheese lore and loot behind every expedition.</p><p class="preview">Sandbox copy only. Changes here do not affect your normal local account or production.</p><nav><a href="/owner-control/v1/index.php">← Owner Control</a><a href="/public/mouse-missions.html">Holder Mission Base ↗</a></nav><p id="status" role="status">Loading locations…</p><div id="ownerWorkspace"></div></main><script src="/public/js/mouse-missions-owner.js" defer></script></body></html>
