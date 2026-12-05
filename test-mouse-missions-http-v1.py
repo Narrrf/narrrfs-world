@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='mouse-missions-http-') as temporary:
         port = listener.getsockname()[1]
     env = os.environ.copy()
     outbox_secret=uuid.uuid4().hex+uuid.uuid4().hex
-    env.update(NARRRFS_MOUSE_MISSIONS_PREVIEW_CONFIG=str(config), NARRRFS_ADMIN_DISCORD_IDS=OWNER, NARRRFS_MOUSE_MISSIONS_NOTIFICATIONS_ENABLED='1', NARRRFS_MOUSE_MISSIONS_OUTBOX_SECRET=outbox_secret)
+    env.update(NARRRFS_MOUSE_MISSIONS_PREVIEW_CONFIG=str(config), NARRRFS_ADMIN_DISCORD_IDS=OWNER, NARRRFS_OWNER_SHELL_ENABLED='1', NARRRFS_MOUSE_MISSIONS_NOTIFICATIONS_ENABLED='1', NARRRFS_MOUSE_MISSIONS_OUTBOX_SECRET=outbox_secret)
     log = (temp / 'server.log').open('wb')
     process = subprocess.Popen([str(PHP), '-d', f'session.save_path={sessions}', '-S', f'127.0.0.1:{port}', '-t', str(ROOT)], env=env, stdout=log, stderr=log, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
@@ -86,6 +86,19 @@ with tempfile.TemporaryDirectory(prefix='mouse-missions-http-') as temporary:
                 time.sleep(.05)
         player = '/api/user/mouse-missions.php'
         owner = '/api/owner-control/v1/mouse-missions.php'
+        index = '/owner-control/v1/index.php'
+        mission_link = 'href="/owner-control/v1/mouse-missions.php"'
+        verify(http(index)[0] == 401, 'anonymous shell cannot see mission entry')
+        verify(http(index, session=nonowner_session)[0] == 403, 'non-owner shell remains denied')
+        status, shell = http(index, session=owner_session)
+        verify(status == 200 and shell.count(mission_link) == 1 and 'LOCAL ALPHA' in shell, 'owner has one labeled Mission Foundry entry')
+        status, shell = http(index, session=owner_session, host='narrrfs.world')
+        verify(status == 200 and mission_link not in shell, 'production hostname cannot advertise local mission link')
+        config.write_text("<?php return ['enabled'=>false,'db_path'=>'" + dbfile.as_posix() + "'];", encoding='utf-8')
+        status, shell = http(index, session=owner_session)
+        verify(status == 200 and mission_link not in shell, 'disabled preview leaves shell usable without entry link')
+        verify(http('/owner-control/v1/mouse-missions.php', session=owner_session)[0] == 503, 'disabled preview cannot be entered directly')
+        config.write_text("<?php return ['enabled'=>true,'db_path'=>'" + dbfile.as_posix() + "'];", encoding='utf-8')
         verify(http(player)[0] == 401, 'anonymous holder denied')
         verify(http(owner)[0] == 401, 'anonymous owner denied')
         verify(http(owner, session=nonowner_session)[0] == 403, 'non-owner denied')

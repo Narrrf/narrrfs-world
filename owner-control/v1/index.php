@@ -88,6 +88,19 @@ $labStoreOffersAvailable = getenv('NARRRFS_OWNER_LAB_STORE_OFFERS_UI_ENABLED') =
 $labStoreLiveOffersAvailable = getenv('NARRRFS_OWNER_LAB_STORE_LIVE_OFFERS_UI_ENABLED') === '1' && getenv('NARRRFS_OWNER_LAB_STORE_LIVE_OFFERS_READ_ENABLED') === '1';
 $labStoreDraftsAvailable = getenv('NARRRFS_OWNER_LAB_STORE_DRAFTS_UI_ENABLED') === '1' && getenv('NARRRFS_OWNER_LAB_STORE_DRAFTS_READ_ENABLED') === '1' && getenv('NARRRFS_OWNER_LAB_STORE_DRAFTS_WRITE_ENABLED') === '1';
 
+// Navigation only: use the same local-only guard as the Foundry. Showing this
+// card never enables policies, opens a database or grants mutation authority.
+$mouseMissionsAvailable = false;
+if (PHP_OS_FAMILY === 'Windows') {
+    require_once __DIR__ . '/../../api/lib/mouse-missions-http.php';
+    try {
+        mm_preview_settings();
+        $mouseMissionsAvailable = true;
+    } catch (MouseMissionError $error) {
+        // An absent, disabled or unsafe preview deliberately has no entry link.
+    }
+}
+
 $capabilities = [
     [
         'name' => 'Dashboard',
@@ -104,6 +117,14 @@ $capabilities = [
         'href' => $userManagementAvailable
             ? '/owner-control/v1/users.php'
             : null,
+    ],
+    [
+        'name' => 'Mouse Missions',
+        'status' => $mouseMissionsAvailable ? 'LOCAL ALPHA' : 'REVIEW',
+        'description' => $mouseMissionsAvailable
+            ? 'Mission Foundry: configure destinations, squad battles, artwork and reward pools in the local sandbox.'
+            : 'Local alpha preview. Production access remains unavailable.',
+        'href' => $mouseMissionsAvailable ? '/owner-control/v1/mouse-missions.php' : null,
     ],
     [
         'name' => 'Missions Status',

@@ -24,8 +24,11 @@ behaviour is exercised against the shared disposable database by automated tests
 5. Send another crew and recall it. Confirm the configured fee and zero rewards.
 6. Open `http://localhost/public/mouse-missions.html` while signed in to see a
    separate sandbox copy of your own named mice and inventories.
-7. Open `http://localhost/owner-control/v1/mouse-missions.php` with a current
-   owner session. Select a background, edit enemies/stories/costs/loot, then save.
+7. Open `http://localhost/owner-control/v1/index.php` with a current owner session,
+   then **Mouse Missions · LOCAL ALPHA → Open capability**. This opens
+   `http://localhost/owner-control/v1/mouse-missions.php`. Select a background,
+   edit enemies/stories/costs/loot, then save. The index omits the entry link when
+   the local preview guard fails; the Foundry separately enforces the same guard.
 8. Upload PNG/JPEG/WebP scenery or import a JSON array of 1–8 encounter chapters.
    Activate the sandbox level and verify it appears for new departures.
 
@@ -63,7 +66,7 @@ Current sample balance and combat rules are for testing, not approved economics.
 Verified in this preparation:
 
 - 51 service assertions passed on disposable data.
-- 51 HTTP/security/concurrency checks passed, including separate six-process
+- 57 HTTP/security/concurrency checks passed, including separate six-process
   departure and claim races; valid PNG upload and invalid SVG rejection passed.
 - Twelve existing auth/session/OAuth/canary/bug-tracker regression scripts passed.
 - PHP lint, JavaScript syntax and tracked focused diff checks passed.
@@ -159,7 +162,7 @@ replace it with a new engine or reuse PVP settlement/Recovery for PvE expedition
   require the later coordinated release step.
 
 Extension tests: 23 notification/statistics assertions, 18 mocked Discord checks,
-and the expanded 51-check HTTP/security/concurrency suite pass. The original
+and the expanded 57-check HTTP/security/concurrency suite pass. The original
 51-assertion service suite also passes. No Discord connection was used.
 
 ## Durable mission artwork
@@ -186,3 +189,28 @@ and the expanded 51-check HTTP/security/concurrency suite pass. The original
   a deployment remain unverified. Confirm the link, permissions and a disposable
   artwork upload during the separately approved deployment. Never copy a local
   sandbox database or uploaded test fixtures into production.
+
+## Publishing the alpha and preparing a later deploy
+
+- Publishing this branch stores the local alpha in the application release
+  history. It does not authorize or enable live missions. Windows/loopback
+  checks remain enforced on every mission endpoint and the Foundry entry link.
+- No new Render variables are required for this alpha. Do not enable
+  `NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED` or
+  `NARRRFS_MOUSE_MISSIONS_NOTIFICATIONS_ENABLED`, provision an outbox secret, or
+  enable the bot notifier as part of this deployment. Flags cannot remove the
+  local-only guard. Existing unrelated feature settings remain unchanged.
+- No production mission migration runs: both alpha SQL files remain outside
+  the production manifest. Never copy the preview database into Render.
+- Immediately before a separately approved deployment, obtain a fresh verified
+  runtime backup, compare runtime/persistent database freshness, confirm disk
+  space and verify the existing shutdown publication mechanism. A previous
+  day's backup or integrity-only check is not sufficient evidence of freshness.
+- Use Render **Manual Deploy → Deploy latest commit** to build the published
+  revision. A service restart alone does not build newly pushed source.
+- After deployment, verify the exact running SHA, normal service health, owner
+  index and unchanged live features. Verify
+  `/var/www/html/img/mouse-missions` resolves to `/data/img/mouse-missions` and
+  the uploads directory exists with web-user write access. Linux mission routes
+  must still reject preview use. No live mission, reward or Discord test is
+  included in this alpha deployment.
