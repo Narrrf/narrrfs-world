@@ -34,6 +34,20 @@ try {
         echo json_encode(['success' => false, 'error' => 'player_not_found']);
         exit;
     }
+    // Local sandbox only. This optional read must never alter or replace the
+    // authoritative profile and must not make it fail if the preview is off.
+    if (PHP_OS_FAMILY === 'Windows') {
+        try {
+            require_once __DIR__ . '/../../lib/mouse-missions-http.php';
+            require_once __DIR__ . '/../../lib/holder-sync-service-v1.php';
+            $preview = mm_preview_settings();
+            $sandbox = mm_open($preview['db_path']);
+            $sandbox->exec('PRAGMA query_only=ON');
+            $profile['holder_preview'] = ['wallets'=>holder_sync_status($sandbox,$userId)];
+        } catch (Throwable $previewError) {
+            // Preview unavailable; the existing owner profile remains usable.
+        }
+    }
     echo json_encode([
         'success' => true,
         'capability' => 'owner_control_player_profile',

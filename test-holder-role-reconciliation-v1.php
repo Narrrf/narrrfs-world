@@ -1,0 +1,36 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/api/lib/holder-role-reconciliation-v1.php';
+$n=0;
+function check_reconcile(bool $ok,string $label): void {global $n;$n++;if(!$ok)throw new RuntimeException('FAIL '.$label);}
+$good=['address'=>'fixture-wallet','binding_verified'=>true,'scan_complete'=>true,'assurance'=>'verified','counts'=>['genesis'=>1,'vip'=>0]];
+$other=['address'=>'fixture-other','binding_verified'=>true,'scan_complete'=>true,'assurance'=>'verified','counts'=>['genesis'=>0,'vip'=>1]];
+$roles=['genesis'=>false,'vip'=>true];$now=1000000;
+$p=holder_role_proposal([$good],$roles,[],null,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['genesis']['action']==='propose_add','Genesis only');
+check_reconcile($p['roles']['vip']['action']==='none' && $p['roles']['vip']['missing_since']===$now,'first missing starts grace');
+$next=holder_role_proposal([$good],$roles,[],$p['roles'],$now+86400,86400,str_repeat('b',32));
+check_reconcile($next['roles']['vip']['action']==='propose_remove','persisted proposal can be used as previous observation');
+$p=holder_role_proposal([$good,$other],$roles,[],null,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['vip']['count']===1 && $p['roles']['vip']['action']==='none','all wallets count');
+check_reconcile(holder_role_proposal([], $roles, [],null,$now,86400,str_repeat('a',32))['state']==='unknown','no wallets unknown');
+check_reconcile(holder_role_proposal([array_merge($good,['scan_complete'=>false])],$roles,[],null,$now,0,str_repeat('a',32))['state']==='unknown','partial scan unknown');
+check_reconcile(holder_role_proposal([array_merge($good,['assurance'=>'provider_reported'])],$roles,[],null,$now,0,str_repeat('a',32))['state']==='unknown','provider-reported holdings cannot propose roles');
+$missingAssurance=$good;unset($missingAssurance['assurance']);
+check_reconcile(holder_role_proposal([$missingAssurance],$roles,[],null,$now,0,str_repeat('a',32))['state']==='unknown','missing assurance cannot propose roles');
+check_reconcile(holder_role_proposal([array_merge($good,['binding_verified'=>false])],$roles,[],null,$now,0,str_repeat('a',32))['state']==='unknown','unproved binding unknown');
+check_reconcile(holder_role_proposal([$good,$good],$roles,[],null,$now,0,str_repeat('a',32))['state']==='unknown','duplicate wallet unknown');
+$prev=['vip'=>['missing'=>true,'since'=>$now-86400,'scan_id'=>str_repeat('b',32),'wallet_set_hash'=>hash('sha256','fixture-wallet')]];
+$p=holder_role_proposal([$good],$roles,[],$prev,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['vip']['action']==='propose_remove','repeated missing after grace');
+$sameScan=['vip'=>['missing'=>true,'since'=>$now-86400,'scan_id'=>str_repeat('a',32),'wallet_set_hash'=>hash('sha256','fixture-wallet')]];
+$p=holder_role_proposal([$good],$roles,[],$sameScan,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['vip']['action']==='none','same scan cannot count twice');
+$changedSet=['vip'=>['missing'=>true,'since'=>$now-86400,'scan_id'=>str_repeat('b',32),'wallet_set_hash'=>hash('sha256','old-wallet')]];
+$p=holder_role_proposal([$good],$roles,[],$changedSet,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['vip']['action']==='none' && $p['roles']['vip']['missing_since']===$now,'wallet changes reset grace');
+$p=holder_role_proposal([$good],$roles,['vip'=>true],$prev,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['vip']['action']==='exempt','manual exception');
+$p=holder_role_proposal([$good,$other],$roles,[],$prev,$now,86400,str_repeat('a',32));
+check_reconcile($p['roles']['vip']['missing_since']===null,'ownership restores missing timer');
+echo "PASS holder role proposal: $n checks; no network or role actions.\n";

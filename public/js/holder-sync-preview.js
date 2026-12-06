@@ -1,0 +1,15 @@
+/* Local-only preview; the server owns identity, challenge and scan state. */
+(() => {
+  'use strict';
+  const api='/api/user/holder-wallet-preview-v1.php';let provider=null,wallet='';
+  const $=id=>document.getElementById(id);const status=text=>{$('status').textContent=text;};
+  async function get(){const r=await fetch(api,{credentials:'same-origin',cache:'no-store'});const j=await r.json();if(!r.ok||!j.success)throw Error(j.error||'preview_unavailable');return j;}
+  async function action(payload){const fresh=await get();const r=await fetch(api,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':fresh.csrf_token},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok||!j.success)throw Error(j.error||'request_unavailable');return j.result;}
+  async function refresh(){const j=await get();$('wallets').replaceChildren();for(const item of j.wallets){const box=document.createElement('div');box.className='stat';const title=document.createElement('strong');title.textContent=item.wallet;const detail=document.createElement('small');detail.textContent=item.state==='complete'?`Provider-reported: Genesis ${item.genesis_count} · VIP ${item.vip_count}`:item.state==='unknown'?'Scan unavailable; ownership unknown':'No current scan';box.append(title,detail);$('wallets').append(box);}return j;}
+  async function connect(which){provider=which==='phantom'?window.phantom?.solana:window.solflare;if(!provider||typeof provider.connect!=='function')throw Error(which+' wallet unavailable');const result=await provider.connect();wallet=(result?.publicKey||provider.publicKey)?.toString()||'';if(!wallet)throw Error('wallet unavailable');$('link').disabled=false;$('scan').disabled=false;status('Connected. Sign to prove the wallet link.');}
+  for(const name of ['phantom','solflare'])$(name).addEventListener('click',()=>connect(name).catch(e=>status(e.message)));
+  $('link').addEventListener('click',async()=>{try{if(!provider||typeof provider.signMessage!=='function')throw Error('Message signing unavailable; use existing Profile verification.');const challenge=await action({action:'challenge',wallet});const signed=await provider.signMessage(new TextEncoder().encode(challenge.message),'utf8');const bytes=signed?.signature||signed;if(!bytes||bytes.length!==64)throw Error('Invalid wallet signature');const signature=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');await action({action:'link',wallet,message:challenge.message,signature});await refresh();status('Wallet link verified in sandbox.');}catch(e){status('Not linked: '+e.message);}});
+  $('scan').addEventListener('click',async()=>{try{const result=await action({action:'scan',wallet});await refresh();status(result.state==='complete'?'Holdings check complete.':'Provider unavailable; ownership remains unknown.');}catch(e){status('Not checked: '+e.message);}});
+  $('refresh').addEventListener('click',()=>refresh().then(()=>status('Sandbox status loaded.')).catch(e=>status(e.message)));
+  refresh().then(()=>status('Sandbox status loaded.')).catch(e=>status(e.message));
+})();
