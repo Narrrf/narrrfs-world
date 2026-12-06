@@ -10,6 +10,21 @@
   const number = n => new Intl.NumberFormat('en-US').format(n);
   const publicRoot = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/public/' : '/';
   const image = value => { try { const u = new URL(value || publicRoot + 'favicon.png', location.origin); return ['http:', 'https:'].includes(u.protocol) ? u.href : publicRoot + 'favicon.png'; } catch { return publicRoot + 'favicon.png'; } };
+  // Owner artwork overrides the bundled default. Defaults are explicitly mapped
+  // to verified trait names; loading art never changes stored mission settings.
+  const missionArt = (background, custom) => {
+    if (custom) return `<img src="${esc(image(publicRoot+custom))}" alt="${esc(background)} scenery" loading="lazy" width="640" height="360">`;
+    const slug = window.mouseMissionArtwork?.[background];
+    if (!slug) return '✦';
+    const base = `${publicRoot}img/mouse-missions-defaults/${slug}`;
+    return `<img src="${esc(base)}-640.webp" srcset="${esc(base)}-640.webp 640w, ${esc(base)}-1280.webp 1280w" sizes="(max-width: 480px) 90vw, 185px" alt="${esc(background)} scenery" loading="lazy" width="640" height="360">`;
+  };
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (img instanceof HTMLImageElement && img.parentElement?.classList.contains('location-mark')) {
+      img.replaceWith(document.createTextNode('✦'));
+    }
+  }, true);
   const status = (text, error = false) => { $('#status').textContent = text; $('#status').classList.toggle('error', error); };
   const key = () => crypto.randomUUID();
   const request = async options => { const r = await fetch(API, { credentials: 'same-origin', ...options }); const j = await r.json(); if (!r.ok || !j.success) throw new Error(j.error || `HTTP ${r.status}`); return j; };
@@ -35,7 +50,7 @@
   function destinations() {
     const selected = $('#backgroundFilter').value;
     const levels = state.data.levels.filter(l=>(!selected || String(l.level_id) === selected) && (l.config.active || selected));
-    $('#destinations').innerHTML = levels.map(l=>{ const c=l.config; const helpers=state.data.mice.filter(m=>m.background===l.background);return `<article class="destination"><div class="location-mark">${c.image_path ? `<img src="${esc(image(publicRoot+c.image_path))}" alt="${esc(l.background)} scenery">` : '✦'}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges"><span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span>${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`; }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
+    $('#destinations').innerHTML = levels.map(l=>{ const c=l.config; const helpers=state.data.mice.filter(m=>m.background===l.background);return `<article class="destination"><div class="location-mark">${missionArt(l.background, c.image_path)}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges"><span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span>${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`; }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
   }
   async function loadCommunity() {
     try {

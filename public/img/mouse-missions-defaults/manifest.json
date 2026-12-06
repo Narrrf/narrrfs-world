@@ -1,0 +1,947 @@
+{
+  "version": 1,
+  "quality": 78,
+  "preserve_aspect_ratio": true,
+  "images": [
+    {
+      "background": "Alien Planet",
+      "original": "Alien Planet.png",
+      "original_bytes": 3148065,
+      "original_sha256": "7ef911198d2b6c9c8d046451b80907d3ebb6336242defe9066bd65ba9a927779",
+      "variants": [
+        {
+          "file": "alien-planet-640.webp",
+          "dimensions": "640x360",
+          "bytes": 75686,
+          "sha256": "62750e85ddb55c01b15c3640da607b027a1f3d0821bc2e35284f6c6b7be23c40"
+        },
+        {
+          "file": "alien-planet-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 206254,
+          "sha256": "ad1ff3aaaaae9c89f316d551d69e99982589817caca4d2e04614e0e2463544a0"
+        }
+      ]
+    },
+    {
+      "background": "Ancient City",
+      "original": "Ancient City.png",
+      "original_bytes": 2938377,
+      "original_sha256": "4825a5dcfcede51323ff4c8752008d2e8604ccfeee73774a70647207fd622785",
+      "variants": [
+        {
+          "file": "ancient-city-640.webp",
+          "dimensions": "640x360",
+          "bytes": 83590,
+          "sha256": "0ee976e3a8fb6c99389a1c0a34e6f7a5090e638f76efb2b29c81e503fb65a8f8"
+        },
+        {
+          "file": "ancient-city-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 216882,
+          "sha256": "f9f2a87561d08dc309d22da448b6a414d1775b6e80ffee92cda44b8d5cec1013"
+        }
+      ]
+    },
+    {
+      "background": "Ancient Greece",
+      "original": "Ancient Greece.png",
+      "original_bytes": 3041520,
+      "original_sha256": "754e7f721ee96a6a23b8cfd2896caf2f793e9ade915f0b6701a9316f43c1a97e",
+      "variants": [
+        {
+          "file": "ancient-greece-640.webp",
+          "dimensions": "640x360",
+          "bytes": 83180,
+          "sha256": "24334c9e796e34ac8b93dfbb143b888d2c4b84d1a07e7eed67baaa9faead945b"
+        },
+        {
+          "file": "ancient-greece-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 218502,
+          "sha256": "6fb6bd6624e36e756f3c024cb4c0111d162f41f2d1133047ef26775cbeb0dae5"
+        }
+      ]
+    },
+    {
+      "background": "Backroom Mafia Casino",
+      "original": "Backroom Mafia Casino.png",
+      "original_bytes": 2754305,
+      "original_sha256": "009eb68e962bb826eb614cac13230c862ad9f1eb4dcc0297f4b397dd18ecc382",
+      "variants": [
+        {
+          "file": "backroom-mafia-casino-640.webp",
+          "dimensions": "640x360",
+          "bytes": 62536,
+          "sha256": "cd1e6dde0b62f42c4bbc8549bf48695ef3e51715681fa2f23de079af6ef39c03"
+        },
+        {
+          "file": "backroom-mafia-casino-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 170970,
+          "sha256": "bbdd3a686b8acb7c70a707020e288386ee1885994ca03772a283694dce5e10af"
+        }
+      ]
+    },
+    {
+      "background": "Battle of the High Seas",
+      "original": "Battle of the High Seas.png",
+      "original_bytes": 3063758,
+      "original_sha256": "ad8d28b89bc2a44daae1d59c310f8931964b67c3c912d02d5b72d471b41f4631",
+      "variants": [
+        {
+          "file": "battle-of-the-high-seas-640.webp",
+          "dimensions": "640x360",
+          "bytes": 80500,
+          "sha256": "afc126bfdf605f86817b60d196cc133314bb820714053743f3f5afa8e07da7de"
+        },
+        {
+          "file": "battle-of-the-high-seas-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 212090,
+          "sha256": "f872855c869c8fe5a7ff4446eac73b426904b394d3e686156c84d0a884a06973"
+        }
+      ]
+    },
+    {
+      "background": "Battlefield",
+      "original": "Battlefield.png",
+      "original_bytes": 3008525,
+      "original_sha256": "d2a6e889cf7620389d75c0334400029d2858d3b43780b2834968df2e08dd4fba",
+      "variants": [
+        {
+          "file": "battlefield-640.webp",
+          "dimensions": "640x360",
+          "bytes": 71692,
+          "sha256": "b7725036c9d8d8f2965756d8fe283159899cb8df8a876b98ddeea7d09ed40f96"
+        },
+        {
+          "file": "battlefield-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 195262,
+          "sha256": "b6a09c2dbdaf6716006a160b8218d95eb9b0b9452ff1a524356f08446e05058f"
+        }
+      ]
+    },
+    {
+      "background": "Beach",
+      "original": "beach.png",
+      "original_bytes": 3011127,
+      "original_sha256": "900f46a85f5c299ad5fd8b6b2a81be6226111d8a3a40b39170361aa27215d461",
+      "variants": [
+        {
+          "file": "beach-640.webp",
+          "dimensions": "640x360",
+          "bytes": 79494,
+          "sha256": "30a001ff4e00b3a2421b3767119d3b5cf8371ce1bb0ef86cf9500217bc6b6b65"
+        },
+        {
+          "file": "beach-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 208444,
+          "sha256": "e6ffd563ca1a6bdedf00450c255f1317cafa27a2a7ba5e5f40dcdcfb4f822bec"
+        }
+      ]
+    },
+    {
+      "background": "Boxing Ring",
+      "original": "boxing ring.png",
+      "original_bytes": 2764174,
+      "original_sha256": "bc9b4ff7b3e275bef72adcb51195708a808d07beb1fc025862961b721814db1b",
+      "variants": [
+        {
+          "file": "boxing-ring-640.webp",
+          "dimensions": "640x360",
+          "bytes": 60616,
+          "sha256": "96c8ec86b79b684f052e1057b43c3766de10729b7d6ea9330291b96af23e68dc"
+        },
+        {
+          "file": "boxing-ring-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 166710,
+          "sha256": "615f49e4f4ec41142393b3c08ea2bdfb75574231f21d6302b648265b397357db"
+        }
+      ]
+    },
+    {
+      "background": "Burning Warcamp",
+      "original": "Burning Warcamp.png",
+      "original_bytes": 2769236,
+      "original_sha256": "d0b334881d19e3d07f4928a7e7423626a7fa4888e03f37a47a6f23cfe0dae785",
+      "variants": [
+        {
+          "file": "burning-warcamp-640.webp",
+          "dimensions": "640x360",
+          "bytes": 56116,
+          "sha256": "7a7a4bc3623dca2ac42aa4376580e1959c68a62eb3ab2a5766d4d412112a3d35"
+        },
+        {
+          "file": "burning-warcamp-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 165690,
+          "sha256": "ef7c23d58be6df1fca52f3569139d8a1f7dfd7ed5800cad2e9eb97c245ccce78"
+        }
+      ]
+    },
+    {
+      "background": "Cannabis Lab",
+      "original": "Cannabis Lab.png",
+      "original_bytes": 2758812,
+      "original_sha256": "8c358409f0ddfc21f656bd6315806701f2d8a6ca52c32ea4bd24796810af887d",
+      "variants": [
+        {
+          "file": "cannabis-lab-640.webp",
+          "dimensions": "640x360",
+          "bytes": 67482,
+          "sha256": "d9c2e463abf454a578dda511ba8e9786c6310ceda773f13cda8e725838e67698"
+        },
+        {
+          "file": "cannabis-lab-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 174158,
+          "sha256": "9bd7117210d7812722438315228cf52d38502ea0bc7a1a579d7bb85df21496c5"
+        }
+      ]
+    },
+    {
+      "background": "Cheese Cartoon",
+      "original": "Cheese Cartoon.png",
+      "original_bytes": 2455896,
+      "original_sha256": "eca2419df6d0ad3827eca694695f95509bfda808310d9747eeb069883c5dc72d",
+      "variants": [
+        {
+          "file": "cheese-cartoon-640.webp",
+          "dimensions": "640x360",
+          "bytes": 59018,
+          "sha256": "154e0f903de6a95e7274ace72e6499b6dfabbe57a293514af5f45c138dee23ee"
+        },
+        {
+          "file": "cheese-cartoon-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 147456,
+          "sha256": "0ac9e69e2ca6beb6e4ed92be8b0f264890f3230435d737fff4d668a62be97b5c"
+        }
+      ]
+    },
+    {
+      "background": "City of Hearts",
+      "original": "City of heart.png",
+      "original_bytes": 2882059,
+      "original_sha256": "0cc58923dd08ae98b7da0fe3477336f3643e01f8c55b065623d2c01a35696128",
+      "variants": [
+        {
+          "file": "city-of-hearts-640.webp",
+          "dimensions": "640x360",
+          "bytes": 77344,
+          "sha256": "9c2d175816bf924f82a5d61054d9be2c58463fb2e41ed6cf07d98ad0b8903b02"
+        },
+        {
+          "file": "city-of-hearts-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 207158,
+          "sha256": "0f15d449ee11c3165fb27fd723a9409596e5086e2e57e96090b500cdc94d6921"
+        }
+      ]
+    },
+    {
+      "background": "Club",
+      "original": "club.png",
+      "original_bytes": 2467335,
+      "original_sha256": "6f1028a4371dc00d75e270a84293eba112f10bcefe2104d0ae096dc6043274ae",
+      "variants": [
+        {
+          "file": "club-640.webp",
+          "dimensions": "640x427",
+          "bytes": 65446,
+          "sha256": "27f89d6480e819c5763820bcea9613cbd590f11caae2aeb66c704f139706e9b3"
+        },
+        {
+          "file": "club-1280.webp",
+          "dimensions": "1280x853",
+          "bytes": 151284,
+          "sha256": "2f0f1757f2c8839a6efbeb56c93d62d980357354a079be73af84e6e2579b3da6"
+        }
+      ]
+    },
+    {
+      "background": "Comic-style Cheese Lab",
+      "original": "Comic-style Cheese Lab.png",
+      "original_bytes": 3365372,
+      "original_sha256": "457e2c0c82cffb5fe3964ab3772062e7d6e8599681e33e978b5a12095102aacc",
+      "variants": [
+        {
+          "file": "comic-style-cheese-lab-640.webp",
+          "dimensions": "640x360",
+          "bytes": 106242,
+          "sha256": "a2d706f0754c43d64de218cd0ed44a863c0aec453628ae67a0a7381a84cc0dce"
+        },
+        {
+          "file": "comic-style-cheese-lab-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 317218,
+          "sha256": "a72f546f6676f9a616b19cb4d03e1dc1a176e2f19d29fa0a11680783fd7213f5"
+        }
+      ]
+    },
+    {
+      "background": "Dark City",
+      "original": "Dark City.png",
+      "original_bytes": 2861961,
+      "original_sha256": "3be6e1cac6e6473c9f73a3f9d20ef3d8ee932e8f0329832dc7f24fbd7eb6a915",
+      "variants": [
+        {
+          "file": "dark-city-640.webp",
+          "dimensions": "640x360",
+          "bytes": 70410,
+          "sha256": "31bbeb51cc9510e7e94ffbf3b11787497b2abe984a57f3bb93f6c4873763ace8"
+        },
+        {
+          "file": "dark-city-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 192692,
+          "sha256": "934724a526b0d1b1f8339728d11d6652ab538f8ebfc9bb74db1384e2201c41df"
+        }
+      ]
+    },
+    {
+      "background": "Dark Forest",
+      "original": "Dark Forest.png",
+      "original_bytes": 3063247,
+      "original_sha256": "b9d39571fa9490102a8b54bbd44f2de62739dc8430bde8d32065974b22e6baf4",
+      "variants": [
+        {
+          "file": "dark-forest-640.webp",
+          "dimensions": "640x360",
+          "bytes": 76164,
+          "sha256": "8759b4da74669dbce644151b7ca8a979a58cf75104e0d0d124162de59fee9015"
+        },
+        {
+          "file": "dark-forest-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 209812,
+          "sha256": "a820f866815c0fde96dbe5c8564c4a75b00697cf13980e335834497c7e4ff2c0"
+        }
+      ]
+    },
+    {
+      "background": "Dark Mansion",
+      "original": "Dark Mansion.png",
+      "original_bytes": 2915231,
+      "original_sha256": "d244dd3af82bea4d1fa2d22f06ab09f7d3e00d5cab087cb02fbcec837f35bced",
+      "variants": [
+        {
+          "file": "dark-mansion-640.webp",
+          "dimensions": "640x360",
+          "bytes": 79392,
+          "sha256": "72f15eff7d0e7fe663bc3236dd48a1e6432546e9564ca6591db89a106d2e4461"
+        },
+        {
+          "file": "dark-mansion-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 216296,
+          "sha256": "f4d43b1dbdbb383b433d69e67cdad7b64482c24e507f6252c52c9d6e8fe5fad8"
+        }
+      ]
+    },
+    {
+      "background": "Desert",
+      "original": "Desert.png",
+      "original_bytes": 3049827,
+      "original_sha256": "915c89432a0b94139e4566b710e7ef36feb306dc3ae4b944c31c556f2989f8a6",
+      "variants": [
+        {
+          "file": "desert-640.webp",
+          "dimensions": "640x360",
+          "bytes": 73754,
+          "sha256": "d756c758a3ddf67a6dfe3e7ff8d73fb8ee81387d2c73f959e60b82a71d64ae0f"
+        },
+        {
+          "file": "desert-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 206914,
+          "sha256": "2491c5d8a2a40d9963b9453037e81169efcf8d66f6b8ede267e1abe73afe5adc"
+        }
+      ]
+    },
+    {
+      "background": "Desert Battlefield",
+      "original": "Desert Battlefield.png",
+      "original_bytes": 3131025,
+      "original_sha256": "ddffe359f07915648ab4fd44d8b685b37985434ac3fe89cda3bb11e0463ceadc",
+      "variants": [
+        {
+          "file": "desert-battlefield-640.webp",
+          "dimensions": "640x360",
+          "bytes": 76036,
+          "sha256": "dd34a7fbf886341dacc1acd4e7e7f7963e3f66511231c0c21d8106c0f46cb359"
+        },
+        {
+          "file": "desert-battlefield-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 214794,
+          "sha256": "9b46b25305804ec1aeef8724978b9622b4362e5ef3d242ebec2ed1df71704c1f"
+        }
+      ]
+    },
+    {
+      "background": "Digital Grid (Tron Style)",
+      "original": "Digital Grid (Tron Style).png",
+      "original_bytes": 2591852,
+      "original_sha256": "03da1a1a93bbf1bfeb0e8dfd070cf15f6bf85d84077309f2df9bfaaf8a28d5a2",
+      "variants": [
+        {
+          "file": "digital-grid-tron-style-640.webp",
+          "dimensions": "640x360",
+          "bytes": 64624,
+          "sha256": "ce8f45141356c3630ba0985be51e0ab402a046e1979cc16c2eb072bd2d39431e"
+        },
+        {
+          "file": "digital-grid-tron-style-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 162790,
+          "sha256": "7351627022004ca81d5ee7770538ded315d374e5ab429c49f46c638c6cea7795"
+        }
+      ]
+    },
+    {
+      "background": "Easter Island",
+      "original": "Eaaster Island.png",
+      "original_bytes": 3173796,
+      "original_sha256": "8fffe32b964252bb08ebb1aa84659b34af2026bf2208de45d186f4fa5ec66d25",
+      "variants": [
+        {
+          "file": "easter-island-640.webp",
+          "dimensions": "640x360",
+          "bytes": 85908,
+          "sha256": "7cfc67aa15f03d378c6b75bfdab43a6c42a389d8505b0f161ac2fd78526fd25f"
+        },
+        {
+          "file": "easter-island-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 234006,
+          "sha256": "815026a076434c808eb04c41dd779b6953504806944ba43a0d97d1d4f47318cc"
+        }
+      ]
+    },
+    {
+      "background": "Execution Chamber",
+      "original": "Execution Chamber.png",
+      "original_bytes": 2606835,
+      "original_sha256": "8886eed570f300e8c0e6d65eb8541c02fe401a86ae626d503a073d3416e29aaa",
+      "variants": [
+        {
+          "file": "execution-chamber-640.webp",
+          "dimensions": "640x360",
+          "bytes": 54464,
+          "sha256": "eb0b71908d0fe06855ec965d31f935f02afe2c15afbde3d491f95e703252766a"
+        },
+        {
+          "file": "execution-chamber-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 157738,
+          "sha256": "07f9c9fc698aa6fe5cb149268a8a94bf6a6811f88276c465dcfbc3ede2b04978"
+        }
+      ]
+    },
+    {
+      "background": "Futuristic City",
+      "original": "Futuristic City.png",
+      "original_bytes": 2858760,
+      "original_sha256": "1d045819f83b066d411fbaa9b00dca1c27a2008bfbf787fa516c7e41eec53e55",
+      "variants": [
+        {
+          "file": "futuristic-city-640.webp",
+          "dimensions": "640x360",
+          "bytes": 67470,
+          "sha256": "4344d8e4b07d4ff35960abb7e4fb83041892ade4391dd48a784ce09ea6a673c0"
+        },
+        {
+          "file": "futuristic-city-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 190614,
+          "sha256": "38f561148d393caa2ae75f4f1163c752859ab00af72165488538c87b75c55ee1"
+        }
+      ]
+    },
+    {
+      "background": "Golden River Casino",
+      "original": "Golden River Casino.png",
+      "original_bytes": 2939099,
+      "original_sha256": "40a51bd8230b6591d10d1f53b127f4bb058e65ce8d11206e64acef9dfc92c35d",
+      "variants": [
+        {
+          "file": "golden-river-casino-640.webp",
+          "dimensions": "640x360",
+          "bytes": 83328,
+          "sha256": "f12c8fe3f1fdef4b4a419eb482f78ead4fc2d1bb49ceeaf8f34ab3c853d1606c"
+        },
+        {
+          "file": "golden-river-casino-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 224622,
+          "sha256": "8aa4b03e659741947b0096c58b7f2e1b410f437f0782d33d14b45ee4dd875105"
+        }
+      ]
+    },
+    {
+      "background": "Golf Course",
+      "original": "Golf Course.png",
+      "original_bytes": 2971032,
+      "original_sha256": "2e7b9f5e61d2a9d14bbf8d60f4898c9a8a0b3cdf08541c575ee561faa35a4657",
+      "variants": [
+        {
+          "file": "golf-course-640.webp",
+          "dimensions": "640x360",
+          "bytes": 76814,
+          "sha256": "1fe6eaf82d44d8a2c0c2eb4bab10a56c30f86df17ea75b52054bf31752614fd2"
+        },
+        {
+          "file": "golf-course-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 206626,
+          "sha256": "9709d932f0e4ed18d1e58468ded47bc5ab68466a25d9bd26816bb75d22ce7a9b"
+        }
+      ]
+    },
+    {
+      "background": "Haunted Castle",
+      "original": "Haunted castle.png",
+      "original_bytes": 2610203,
+      "original_sha256": "6ed79b5d1269320ee062af611fa674b6cdb79cabbaff10c1100dd6b7185493e7",
+      "variants": [
+        {
+          "file": "haunted-castle-640.webp",
+          "dimensions": "640x360",
+          "bytes": 60942,
+          "sha256": "440bf4141b1fd63a8dd2e555a8e0dbc6eeddc96847df0e1511d621aaef189348"
+        },
+        {
+          "file": "haunted-castle-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 153854,
+          "sha256": "9538df486ecf5ed8d4ade1dd68c1f2933abad45606167b9a9f1f5187c5106402"
+        }
+      ]
+    },
+    {
+      "background": "Jungle",
+      "original": "jungle.png",
+      "original_bytes": 3126609,
+      "original_sha256": "5d4e2a2f808216906cc94ddf5710e64bb99d59eac8b89e3ebc63e8c461398c76",
+      "variants": [
+        {
+          "file": "jungle-640.webp",
+          "dimensions": "640x360",
+          "bytes": 89246,
+          "sha256": "8c1289a4103ab1a917b18a2d83244ac24ebf0c7c1f76d367270633a69fb99f5f"
+        },
+        {
+          "file": "jungle-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 234308,
+          "sha256": "2d9c53d2028c68b6fc94866f9c03fc6e698c09bb7bb121b0a3de134ed2f52c94"
+        }
+      ]
+    },
+    {
+      "background": "Lab",
+      "original": "Lab.png",
+      "original_bytes": 2676065,
+      "original_sha256": "441b9fe2b03e7a958ae340e24d737d3a171f96b185a5427df19419e0e311bb4f",
+      "variants": [
+        {
+          "file": "lab-640.webp",
+          "dimensions": "640x360",
+          "bytes": 70996,
+          "sha256": "b81942241793d12a913d5a0e2625960c3853a6a59d3bc66a00785f02a796d4f4"
+        },
+        {
+          "file": "lab-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 177144,
+          "sha256": "e0a0c530b5b4a9258555f93ef51b89611604c41bce4d73c6e1bf8a9c1ff0b99b"
+        }
+      ]
+    },
+    {
+      "background": "Medieval Warfield",
+      "original": "Medieval Warfield.png",
+      "original_bytes": 2951928,
+      "original_sha256": "66e9cf360072cfeb682cf535451c6c5b835ef080319ee4bab6301b1775ddd9f4",
+      "variants": [
+        {
+          "file": "medieval-warfield-640.webp",
+          "dimensions": "640x360",
+          "bytes": 64358,
+          "sha256": "9ee11a8570ae1621c891abcac1eb4ce4b9d311475ee08b7f81f49746cc1c6b4d"
+        },
+        {
+          "file": "medieval-warfield-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 186168,
+          "sha256": "a80969ad77dc6804855c9580851a332c82364f8e947e85a261a74bf92e0a0090"
+        }
+      ]
+    },
+    {
+      "background": "Mushroom Magic",
+      "original": "Mushroom Magic.png",
+      "original_bytes": 2938160,
+      "original_sha256": "bf7c07275afed4d15a65611fae8d4ff1cb582d6fdf46ccca602757d482ce3795",
+      "variants": [
+        {
+          "file": "mushroom-magic-640.webp",
+          "dimensions": "640x360",
+          "bytes": 66706,
+          "sha256": "4abf3d5bd017c3ff35c9a9e10e3ad43b3035165085355961ae75f05c3a3f1d9a"
+        },
+        {
+          "file": "mushroom-magic-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 189336,
+          "sha256": "6f2aa6788f6ecc993aff048ce0fd01ea1c8610bd28e6ace987805d0303677901"
+        }
+      ]
+    },
+    {
+      "background": "Music Lab",
+      "original": "Music Lab.png",
+      "original_bytes": 2777784,
+      "original_sha256": "cf92c57e6b0a7a30af631f3ebd162a88a2dc96bf2da1e521ee7db65fe235fcc6",
+      "variants": [
+        {
+          "file": "music-lab-640.webp",
+          "dimensions": "640x361",
+          "bytes": 77574,
+          "sha256": "25d0ac71e5e49f4f7be74d886264238ff791876344d0c7be2fb4ee5318f13f2f"
+        },
+        {
+          "file": "music-lab-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 197446,
+          "sha256": "522494c68f703c354780eff26761377fddc9d01762bd34279e05b52933d0dc50"
+        }
+      ]
+    },
+    {
+      "background": "Mystical Forest",
+      "original": "Mystical Forest.png",
+      "original_bytes": 3151666,
+      "original_sha256": "8e9c6447a04d9bbdf22d26333a4c3aea708fc96b23d08858ef9166f74403ce47",
+      "variants": [
+        {
+          "file": "mystical-forest-640.webp",
+          "dimensions": "640x361",
+          "bytes": 91334,
+          "sha256": "39650ecbb208d76f77cae2359aa842bee2102a77ee3762f4783955edccb54f5e"
+        },
+        {
+          "file": "mystical-forest-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 243152,
+          "sha256": "fdd122445528e0deee7dc93c0936e78f6cfff730ca7880529f366fd018a40487"
+        }
+      ]
+    },
+    {
+      "background": "Narrrfs World Portal Cheese Gate",
+      "original": "Narrrfs World Portal Cheese Gate.png",
+      "original_bytes": 2984121,
+      "original_sha256": "3ef1407d5a61bd7b755dd18fd96ee86da240c29ac721985553e43e5b3fc7c0df",
+      "variants": [
+        {
+          "file": "narrrfs-world-portal-cheese-gate-640.webp",
+          "dimensions": "640x360",
+          "bytes": 89376,
+          "sha256": "a57a092a41107294ff7b1f76c871683d336626d5efc16b6039fc5854249d146f"
+        },
+        {
+          "file": "narrrfs-world-portal-cheese-gate-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 232308,
+          "sha256": "5148c2e8686fb6558db522380dca23bd22261bc87cd226db20d559b5aa675ea7"
+        }
+      ]
+    },
+    {
+      "background": "Philadelphia Skyline",
+      "original": "Philadelphia Skyline.png",
+      "original_bytes": 3006176,
+      "original_sha256": "c24b167b29fa9ff722cfec2d3e24b9fd2a8acd19fdded24aeacb3dd927638d91",
+      "variants": [
+        {
+          "file": "philadelphia-skyline-640.webp",
+          "dimensions": "640x360",
+          "bytes": 72880,
+          "sha256": "3b0013bec55ec960fd7b178e17158f812d8b632c4b979a351189b2ef5d7d4d7a"
+        },
+        {
+          "file": "philadelphia-skyline-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 201648,
+          "sha256": "bed674ae078db0b36374bde1a0ef26fe1a9717470039d8ae94b7859e8a465008"
+        }
+      ]
+    },
+    {
+      "background": "Poker Lounge",
+      "original": "Poker Lounge.png",
+      "original_bytes": 2728591,
+      "original_sha256": "932bf9cdd0ad1df00dfab894284e69f69330d613b8a0cdea974bf54287b9ac65",
+      "variants": [
+        {
+          "file": "poker-lounge-640.webp",
+          "dimensions": "640x361",
+          "bytes": 75124,
+          "sha256": "94102ad7b74dc742755c285037183b07825a5be590c1b38a0158e475f5dc88cc"
+        },
+        {
+          "file": "poker-lounge-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 193346,
+          "sha256": "0626bf7c063e844b3f2f85bd2d8fc16bc6ec9bb17368140dbb095fb9a2e90ab5"
+        }
+      ]
+    },
+    {
+      "background": "Post-Apocalyptic",
+      "original": "Post-Apocalyptic.png",
+      "original_bytes": 3076286,
+      "original_sha256": "4e9e9b60f6bb7a99e89b03fe2c454c992586fdbd41f4893ae3c796e73bf29982",
+      "variants": [
+        {
+          "file": "post-apocalyptic-640.webp",
+          "dimensions": "640x360",
+          "bytes": 77842,
+          "sha256": "632c3f3eb81c4363952eaa108456d4527e07032c57c3ecca295b456909bf26b4"
+        },
+        {
+          "file": "post-apocalyptic-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 217778,
+          "sha256": "6b58cd0bfec0a095df679fe575aeb669a2edfcc3825f99e5ae67561ce0f7a886"
+        }
+      ]
+    },
+    {
+      "background": "Prison Cell",
+      "original": "Prison Cell.png",
+      "original_bytes": 2618503,
+      "original_sha256": "151a2bfceb90602ecebbbfba841f5cd28726c609f8b3a90bd4ae4c5a6c1ebdd5",
+      "variants": [
+        {
+          "file": "prison-cell-640.webp",
+          "dimensions": "640x361",
+          "bytes": 47448,
+          "sha256": "46d81936913d7fca57787538d5bd788dc16ca708329855492b91faf6dba6afca"
+        },
+        {
+          "file": "prison-cell-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 131802,
+          "sha256": "8fce910a52e9e2a7384e9f1c60fa60f238aa8bbe170252c52d45a3a49f9121c7"
+        }
+      ]
+    },
+    {
+      "background": "Psychodelic Mushrooms",
+      "original": "Psychodelic Mushrooms.png",
+      "original_bytes": 3088398,
+      "original_sha256": "b1d2a9283122c2f8154f9ee74e390bbf61a415b3eebaa60f07749e1840463c97",
+      "variants": [
+        {
+          "file": "psychodelic-mushrooms-640.webp",
+          "dimensions": "640x360",
+          "bytes": 83982,
+          "sha256": "ab0bb51bc7430c64a032fa94f7aabbd82594dea8b47a7443fcb5a2b9a132eb6d"
+        },
+        {
+          "file": "psychodelic-mushrooms-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 219240,
+          "sha256": "625e36fa55c50c3261e9a8b7c0ec4637a36e64d77196e3f121d835c501bd9679"
+        }
+      ]
+    },
+    {
+      "background": "Racetrack",
+      "original": "Racetrack.png",
+      "original_bytes": 2921964,
+      "original_sha256": "7aae949b47ac7b66f7faf24cad7df1d9d1f4b0aeb68930b9786e58d4d1b59b66",
+      "variants": [
+        {
+          "file": "racetrack-640.webp",
+          "dimensions": "640x361",
+          "bytes": 68268,
+          "sha256": "1479d15a1e814fcfda3b9f643f803f0e123faf0d72ee3ce02acce0b4634db659"
+        },
+        {
+          "file": "racetrack-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 187780,
+          "sha256": "f9e651427da430cfa9a93a804354a46f45e31f1e0e5c4306ccb82eab3be4e963"
+        }
+      ]
+    },
+    {
+      "background": "Retro Miami Backyard",
+      "original": "Retro Miami Backyard.png",
+      "original_bytes": 2972126,
+      "original_sha256": "c915ef2421d67e9288c542a68f6ecdf80b6303b6eebaa5ca09163fcd5944c545",
+      "variants": [
+        {
+          "file": "retro-miami-backyard-640.webp",
+          "dimensions": "640x360",
+          "bytes": 73958,
+          "sha256": "4162fd30f2a45a46f5a70d4f76f9889a0002db1be037b0b25008d6064fb131c0"
+        },
+        {
+          "file": "retro-miami-backyard-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 202858,
+          "sha256": "1237b5a5fe2121d3349a2471d9c7539b78498d71337252d47e4483da42bacca0"
+        }
+      ]
+    },
+    {
+      "background": "Samurai District",
+      "original": "Samurai District.png",
+      "original_bytes": 2735842,
+      "original_sha256": "d609fddea89b63c52bb0c40f193bbf523d2ab87486160e2a1f2205edb00d760f",
+      "variants": [
+        {
+          "file": "samurai-district-640.webp",
+          "dimensions": "640x360",
+          "bytes": 60182,
+          "sha256": "b1437ac5c3b6a95af3e4a238e49b18c7498467f695b4c46cfe6ac0ae52015ec0"
+        },
+        {
+          "file": "samurai-district-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 161290,
+          "sha256": "289846ea36041cfb66b2b5c964fa4cef0ffc8e5e540115f333e2aa4c84cce7ff"
+        }
+      ]
+    },
+    {
+      "background": "Sky Battle",
+      "original": "Sky Battle.png",
+      "original_bytes": 2513179,
+      "original_sha256": "e5ed97454dc2636b40acf6a057ca50fa6fa579d29a7e689f204a645635b5ec8a",
+      "variants": [
+        {
+          "file": "sky-battle-640.webp",
+          "dimensions": "640x360",
+          "bytes": 49186,
+          "sha256": "bad27ec20d21284ab5dbc45ef90fb39453a60b740a721d69c91a09fc6dfa9c2e"
+        },
+        {
+          "file": "sky-battle-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 132396,
+          "sha256": "44ff6ca7aaeaff90d2a749bd1f1d94c6274504a0c6167f21efe012d1d2c16be7"
+        }
+      ]
+    },
+    {
+      "background": "Snowy Gulag Camp",
+      "original": "Snowy Gulag Camp.png",
+      "original_bytes": 2804093,
+      "original_sha256": "480c5251253d36af0e54083d49197058b65a80a16c5db5b405f7160dc175aed2",
+      "variants": [
+        {
+          "file": "snowy-gulag-camp-640.webp",
+          "dimensions": "640x360",
+          "bytes": 59116,
+          "sha256": "55852f01796543d4c100cadab59e29cead2deffd76b5444ce711d88f2f1a1eb2"
+        },
+        {
+          "file": "snowy-gulag-camp-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 164736,
+          "sha256": "ca5a88c6ce39181f722ce4168a19f76ddd0cba37ef5388d3dc8b72b563ca4ded"
+        }
+      ]
+    },
+    {
+      "background": "Stadium",
+      "original": "Stadium.png",
+      "original_bytes": 3112925,
+      "original_sha256": "217059bebea3c7d0596b4cd21695582a98ece275b1daa3e5a3692a9a6fd8a87d",
+      "variants": [
+        {
+          "file": "stadium-640.webp",
+          "dimensions": "640x361",
+          "bytes": 82634,
+          "sha256": "87e23bbaa019d5d60eac8c1a4f89cb5c29cde50b5315cc8f1279d55e2d77fe5a"
+        },
+        {
+          "file": "stadium-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 212380,
+          "sha256": "4e2d54e6e71981a0f94acc64a992296a46ff81bd3eb62916a3b253e220fb72d3"
+        }
+      ]
+    },
+    {
+      "background": "Time-Travel Tunnel",
+      "original": "Time-Travel Tunnel.png",
+      "original_bytes": 3333992,
+      "original_sha256": "f02820a407f2dd96f330190be1eee6afc525df2c5a85c07c423c65931ff6fab9",
+      "variants": [
+        {
+          "file": "time-travel-tunnel-640.webp",
+          "dimensions": "640x360",
+          "bytes": 103372,
+          "sha256": "f250b5736c21aa554e294431946994dd94dace1c3654a5222fc516a3e8ac92c1"
+        },
+        {
+          "file": "time-travel-tunnel-1280.webp",
+          "dimensions": "1280x721",
+          "bytes": 282816,
+          "sha256": "e829d6c62b1f0088b8fc24d7def3cc4fc9bf7a3469da40f65df28666afed68ae"
+        }
+      ]
+    },
+    {
+      "background": "Underground Club",
+      "original": "Underground Club.png",
+      "original_bytes": 2557545,
+      "original_sha256": "a76ce89b460b73e907a7bdb1a664aa10ffb34e4345d9ed7bd685e6d4ecc041e6",
+      "variants": [
+        {
+          "file": "underground-club-640.webp",
+          "dimensions": "640x360",
+          "bytes": 62824,
+          "sha256": "2170be2f1fb0d42d7432b86038f048ff8336bc5d1dd06fea7cf18b6a8f253491"
+        },
+        {
+          "file": "underground-club-1280.webp",
+          "dimensions": "1280x720",
+          "bytes": 150324,
+          "sha256": "4711d8290033f61be7b14ed5282932cbb64a7c05dd6905a61ff5823b23a21bd0"
+        }
+      ]
+    },
+    {
+      "background": "Viking Ragnarok",
+      "original": "Viking Ragnarok.png",
+      "original_bytes": 3232505,
+      "original_sha256": "8e17b514dec5b6840d3835d82e1d55b047f05038c2eaadf072560ba42a9a3426",
+      "variants": [
+        {
+          "file": "viking-ragnarok-640.webp",
+          "dimensions": "640x361",
+          "bytes": 80026,
+          "sha256": "c6d71420a18378bebfe0ded399840f3020a3c32e804ebe96b9b9e8dfe0e8fae1"
+        },
+        {
+          "file": "viking-ragnarok-1280.webp",
+          "dimensions": "1280x722",
+          "bytes": 226150,
+          "sha256": "3ba6bc3656f904858353dca1a0e6467806e003af33c0d1efec0cfdf18f5bff2e"
+        }
+      ]
+    }
+  ]
+}
