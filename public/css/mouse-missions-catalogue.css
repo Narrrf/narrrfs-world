@@ -1,0 +1,13 @@
+/* Catalogue layout is separate from the playable local alpha. */
+.mission-catalogue .destination{display:block;padding:0;min-height:0}
+.mission-catalogue .destination[hidden]{display:none}
+.mission-catalogue .destination .location-mark{width:100%;height:auto;max-width:none;aspect-ratio:16/9;border:0;border-bottom:1px solid var(--line);border-radius:0;background:#08131c}
+.mission-catalogue .location-mark img{display:block;object-fit:cover}
+.mission-catalogue .destination .copy{padding:24px}
+.mission-catalogue .copy h3{font-size:1.35rem}
+.mission-catalogue .copy button:disabled{opacity:1;color:var(--muted);background:#10232d;border-color:#38515f;cursor:default}
+.catalogue-filters{display:flex;gap:14px;align-items:end}
+.catalogue-filters label{min-width:0;width:220px}
+#catalogueCount{color:var(--muted);font-size:.9rem}
+.mission-catalogue .preview p{margin:8px 0 0}
+@media(max-width:650px){.catalogue-filters{width:100%;flex-direction:column;align-items:stretch;gap:0}.catalogue-filters label{width:100%}.mission-catalogue .section-title{align-items:flex-start;flex-direction:column}.mission-catalogue .destination .copy{padding:18px}}
