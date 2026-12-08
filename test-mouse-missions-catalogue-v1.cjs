@@ -4,6 +4,8 @@ const page=fs.readFileSync('public/mouse-missions.html','utf8');const art={windo
 const mapping=art.window.mouseMissionArtwork;
 const names=[...page.matchAll(/data-background="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(names.length,47);assert.equal(new Set(names).size,47);assert.deepEqual(names,Object.keys(mapping));
+assert.match(page,/class="mission-catalogue winter-theme"/);assert.match(page,/href="winter-theme\.css\?/);assert.match(page,/src="js\/winter-snow-2026\.js\?/);
+assert.match(page,/class="mission-hero-art"/);assert.doesNotMatch(page,/class="hero-seal"/);for(const size of [512,1024])assert.ok(fs.existsSync(`public/img/mouse-missions-defaults/mouse-missions-hero-${size}.webp`));
 assert.equal((page.match(/<button disabled /g)||[]).length,47);
 for(const slug of Object.values(mapping))for(const size of [640,1280])assert.ok(fs.existsSync(`public/img/mouse-missions-defaults/${slug}-${size}.webp`));
 assert.doesNotMatch(page,/js\/mouse-missions\.js|id="journal"|id="squadBuilder"|Mission Foundry|missions preview unavailable/);
