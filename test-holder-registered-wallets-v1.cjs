@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {REGISTERED_WALLETS_SQL,indexRegisteredWallets,readRegisteredWallets}=require('./integrations/holder-registered-wallets.cjs');
+const a='111111111111111111',b='222222222222222222';
+const x='11111111111111111111111111111111',y='22222222222222222222222222222222';
+const index=indexRegisteredWallets([{user_id:a,wallet:x},{user_id:a,wallet:x},{user_id:a,wallet:y},{user_id:b,wallet:x}]);
+assert.deepEqual(index.get(a).wallets,[x,y]);assert.deepEqual(index.get(a).ambiguous,[x]);assert.deepEqual(index.get(b).ambiguous,[x]);
+assert.equal(index.get(a).source,'legacy_registered');assert.equal(indexRegisteredWallets([]).size,0);
+assert.throws(()=>indexRegisteredWallets(Array(10001).fill({})),/incomplete/);
+assert.throws(()=>indexRegisteredWallets([{user_id:a,wallet:'invalid!'}]),/invalid/);
+assert.throws(()=>indexRegisteredWallets([{user_id:'invalid',wallet:x}]),/invalid/);
+(async()=>{let calls=0;const result=await readRegisteredWallets(async(sql,params)=>{calls++;assert.equal(sql,REGISTERED_WALLETS_SQL);assert.match(sql,/^SELECT /);assert.deepEqual(params,[]);return [{user_id:a,wallet:x}];});assert.equal(calls,1);assert.deepEqual(result.get(a).wallets,[x]);await assert.rejects(()=>readRegisteredWallets(async()=>{throw Error('unavailable')}));console.log('PASS registered-wallet inventory: fixed read-only query, deduplication, ambiguous links and failure handling.');})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -32,7 +32,9 @@ yet implemented; the existing Profile verification remains available.
 `discord/commands/sync-holders.js` is deliberately local-only and Git-ignored.
 It is gated by `NARRRFS_HOLDER_SYNC_PREVIEW_ENABLED=1`, restricted to guild
 members with Manage Server, and invokes a fixed local CLI path against exactly
-the sandbox database. A single-member scan uses newly proved wallets. The
+the sandbox database. A single-member scan includes registered legacy wallets
+and newly proved wallets, labeling their provenance; shared wallet associations
+and incomplete scans prevent role comparisons. The
 all-member dry run compares the local snapshot with Discord members and writes a
 private local report; legacy unproved links and ambiguous shared wallets are
 explicitly marked. The user tested the registered command against Discord;
@@ -42,8 +44,34 @@ command; its source replaces command collections.
 
 ## Remaining before release
 
-The seven-day scheduler, manual exceptions, durable role reconciliation,
-Ledger proof on the new path, mission departure/claim integration, current
-ownership trust policy, production migration and independent security review
-remain incomplete. The old verification placeholder remains unchanged. Do not
-publish, enable or describe this prototype as live verification.
+The local bot now has a gated reconciliation path using owner-approved legacy
+registered links and current provider-reported holdings. This policy does not
+constitute new cryptographic wallet proof. The Profile verifier is unchanged.
+
+## Local reconciliation candidate
+
+- `dry_run: false` requires both Manage Server and Manage Roles, plus local
+  bot `NARRRFS_HOLDER_SYNC_APPLY_ENABLED=1`. This gate defaults off.
+- `NARRRFS_HOLDER_SYNC_DM_ENABLED=1` separately enables re-verification DMs.
+- Additions are evaluated from a complete, unambiguous current scan. Removals
+  require distinct persisted observations at least seven days apart, with the
+  same wallet set. Dry runs do not advance this observation history.
+- Owner, bot and Administrator accounts are exempt. Bot permissions and role
+  hierarchy are checked before changes. Only Holder, VIP Holder and six Genesis
+  tier roles are managed.
+- Local reconciliation state is stored outside the web root beside the private
+  reports, using flushed atomic replacement and an exclusive execution lock.
+  A leftover lock after a process crash requires operator review before removal.
+- Retry role operations only after fetching current Discord roles. Discord role
+  add/remove operations are idempotent. Notifications record attempt/sent/blocked/
+  uncertain; uncertain DMs are not automatically resent because delivery cannot
+  be proved exactly once across systems.
+- The localhost Holder Verification page displays completed live dry runs,
+  recorded role actions and notification outcomes. It is owner-only and read-only.
+  It does not expose a remotely callable role mutation endpoint.
+
+Mocked reconciliation and notification tests pass. Production role changes,
+real DM delivery, authenticated browser rendering of the new report page,
+scheduling, additional manual exceptions, Ledger proof on the new path and
+mission integration remain unverified or unfinished. Website deployment alone
+does not deploy this local bot workflow. Keep the bot and its commands local.

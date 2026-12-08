@@ -10,6 +10,10 @@ return [
     'version' => 1,
     'default' => 'deny',
     'routes' => [
+        // Local holder report only; no role or message mutation is exposed.
+        'owner_control.holder_preview.ui.v1' => [
+            'enabled'=>PHP_OS_FAMILY==='Windows'&&getenv('NARRRFS_OWNER_PLAYER_PROFILES_UI_ENABLED')==='1','ownerOnly'=>true,'mutating'=>false,'methods'=>['GET','HEAD'],'csrf'=>false,'contentTypes'=>[],'origins'=>[],'allowRefererFallback'=>false,
+        ],
         // Preview-only Mission Foundry. Windows loopback sandbox guard runs
         // before these standard owner policies; deployment remains unavailable.
         'owner_control.mouse_missions.ui.v1' => [

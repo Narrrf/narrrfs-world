@@ -208,8 +208,9 @@ $capabilities = [
     ],
     [
         'name' => 'Holder Verification',
-        'status' => 'PROTECTED',
-        'description' => 'Ownership and role state require protected-domain review.',
+        'status' => PHP_OS_FAMILY === 'Windows' && $playerProfilesAvailable ? 'LOCAL PREVIEW' : 'PROTECTED',
+        'description' => PHP_OS_FAMILY === 'Windows' && $playerProfilesAvailable ? 'Inspect current registered-wallet reports, role actions and re-verification notifications.' : 'Ownership and role state require protected-domain review.',
+        'href' => PHP_OS_FAMILY === 'Windows' && $playerProfilesAvailable ? '/owner-control/v1/holder-verification.php' : null,
     ],
     [
         'name' => 'Player Profiles',

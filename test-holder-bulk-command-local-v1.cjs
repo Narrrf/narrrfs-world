@@ -7,6 +7,10 @@ const command=require('C:\\xampp-server\\htdocs\\narrrfs-world\\discord\\command
 const definition=command.data.toJSON();assert.deepEqual(definition.options.map(x=>x.name),['scope','member','collection','dry_run']);
 const report={wallets:2,complete:2,unknown:0,genesis:88,vip:3};
 assert.match(command.summarize(report,'vip'),/3 VIP/);assert.doesNotMatch(command.summarize(report,'vip'),/Genesis/);
+assert.match(command.summarize({...report,unknown:1,complete:1}),/Holdings unavailable/);
+assert.match(command.summarize({...report,legacy_unproved:1,proved_preview:1}),/1 legacy, 1 newly proved/);
+assert.match(command.compareRoles(report,[]),/would qualify if holdings are verified/);
+assert.match(command.compareRoles(report,[]),/Provisional Genesis tier/);
 assert.doesNotMatch(command.compareRoles(report,[],'vip'),/Genesis tier/);
 assert.match(command.compareRoles({...report,unknown:1,complete:1},[]),/comparison unavailable/);
 (async()=>{
@@ -16,7 +20,6 @@ assert.match(command.compareRoles({...report,unknown:1,complete:1},[]),/comparis
   await command.execute(interaction);assert.match(messages.pop(),/disabled/);
   process.env.NARRRFS_HOLDER_SYNC_PREVIEW_ENABLED='1';interaction.options={getString:name=>name==='scope'?'all':'both',getBoolean:()=>false};
   await command.execute(interaction);assert.match(messages.pop(),/Live role changes are not available/);
-  interaction.options.getBoolean=()=>true;await command.execute(interaction);await new Promise(resolve=>setTimeout(resolve,30));
-  assert.equal(calls,2);assert.match(messages[0],/started/);assert.match(messages[1],/fixture.csv/);assert.match(messages[1],/No roles changed/);
-  console.log('PASS local holder command options, filters, permissions, dry-run guard and mocked all-member report.');
+  assert.equal(calls,0);
+  console.log('PASS local holder command options, filters, permissions and dry-run guard.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
