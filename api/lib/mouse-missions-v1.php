@@ -36,12 +36,81 @@ function mm_text(mixed $value, string $name, int $max=2000): string {
     if (!is_string($value) || strlen($value)>$max || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/',$value)) throw new MouseMissionError('invalid_'.$name,422);
     return trim($value);
 }
+
+/** Six calibrated progression-band presets derived from the 867-mouse Genesis population. */
+function mm_band_presets(): array {
+    return [
+        1 => [
+            'band' => 1, 'name' => 'First Expeditions', 'tier' => 1,
+            'summary' => 'Starter-friendly adventures for newly named Genesis mice (1-5 mice).',
+            'entry_cost' => 500, 'recall_cost' => 2000, 'min_mice' => 1, 'max_mice' => 5,
+            'min_trait_level' => 1, 'min_fitness' => 0, 'min_weapons' => 0, 'min_education' => 0,
+            'qualified_mice_required' => 1, 'min_crew_power' => 120, 'recommended_power' => 220,
+            'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
+            'reward_min' => 800, 'reward_max' => 1800, 'defeat_reward_pct' => 25,
+            'enemy_scale' => 0.7,
+        ],
+        2 => [
+            'band' => 2, 'name' => 'Trailblazers', 'tier' => 2,
+            'summary' => 'Built for today\'s typical Lv 10-15 Fitness mice (~55% of population).',
+            'entry_cost' => 1000, 'recall_cost' => 5000, 'min_mice' => 1, 'max_mice' => 5,
+            'min_trait_level' => 3, 'min_fitness' => 20, 'min_weapons' => 0, 'min_education' => 0,
+            'qualified_mice_required' => 1, 'min_crew_power' => 320, 'recommended_power' => 550,
+            'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
+            'reward_min' => 1500, 'reward_max' => 3500, 'defeat_reward_pct' => 20,
+            'enemy_scale' => 1.0,
+        ],
+        3 => [
+            'band' => 3, 'name' => 'Veterans', 'tier' => 3,
+            'summary' => 'Strong Fitness plus first Weapons training & Genetic gear.',
+            'entry_cost' => 2500, 'recall_cost' => 10000, 'min_mice' => 1, 'max_mice' => 5,
+            'min_trait_level' => 6, 'min_fitness' => 45, 'min_weapons' => 6, 'min_education' => 0,
+            'qualified_mice_required' => 1, 'min_crew_power' => 700, 'recommended_power' => 1200,
+            'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
+            'reward_min' => 3500, 'reward_max' => 7500, 'defeat_reward_pct' => 20,
+            'enemy_scale' => 1.5,
+        ],
+        4 => [
+            'band' => 4, 'name' => 'Elite Expeditions', 'tier' => 4,
+            'summary' => 'Multi-mouse tactical squads with developed Weapons and early Education.',
+            'entry_cost' => 5000, 'recall_cost' => 20000, 'min_mice' => 2, 'max_mice' => 5,
+            'min_trait_level' => 10, 'min_fitness' => 70, 'min_weapons' => 20, 'min_education' => 6,
+            'qualified_mice_required' => 2, 'min_crew_power' => 1500, 'recommended_power' => 2400,
+            'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 12, 'background_bonus_pct' => 15,
+            'reward_min' => 7500, 'reward_max' => 15000, 'defeat_reward_pct' => 15,
+            'enemy_scale' => 2.2,
+        ],
+        5 => [
+            'band' => 5, 'name' => 'Master Expeditions', 'tier' => 5,
+            'summary' => 'Balanced RPG crews across Traits, Fitness, Weapons, Education & Genetic gear.',
+            'entry_cost' => 10000, 'recall_cost' => 40000, 'min_mice' => 3, 'max_mice' => 5,
+            'min_trait_level' => 15, 'min_fitness' => 100, 'min_weapons' => 40, 'min_education' => 20,
+            'qualified_mice_required' => 2, 'min_crew_power' => 2600, 'recommended_power' => 4000,
+            'trait_weight' => 6, 'ability_weight' => 3, 'equipment_weight' => 14, 'background_bonus_pct' => 18,
+            'reward_min' => 15000, 'reward_max' => 30000, 'defeat_reward_pct' => 15,
+            'enemy_scale' => 3.2,
+        ],
+        6 => [
+            'band' => 6, 'name' => 'Legendary Expeditions', 'tier' => 6,
+            'summary' => 'Long-term apex goals for deeply upgraded MouseGang squads.',
+            'entry_cost' => 20000, 'recall_cost' => 75000, 'min_mice' => 3, 'max_mice' => 5,
+            'min_trait_level' => 22, 'min_fitness' => 130, 'min_weapons' => 65, 'min_education' => 40,
+            'qualified_mice_required' => 3, 'min_crew_power' => 4200, 'recommended_power' => 6500,
+            'trait_weight' => 6, 'ability_weight' => 4, 'equipment_weight' => 15, 'background_bonus_pct' => 20,
+            'reward_min' => 30000, 'reward_max' => 65000, 'defeat_reward_pct' => 10,
+            'enemy_scale' => 4.5,
+        ],
+    ];
+}
+
 /** Create a disabled draft from a verified collection Background trait name. */
 function mm_default_level(string $background): array {
     $config=['title'=>$background.' Expedition','intro'=>'Beyond the cheese gate lies '.$background.'. Assemble your crew and discover what waits in the shadows.',
-        'image_path'=>'','active'=>false,'tier'=>1,'days'=>[1,2,3,4,5],'entry_cost'=>1000,'recall_cost'=>5000,
-        'min_mice'=>1,'max_mice'=>5,'min_trait_level'=>1,'max_active_per_player'=>3,'equipment_limit'=>5,
-        'background_bonus_pct'=>15,'trait_weight'=>2,'ability_weight'=>3,'equipment_weight'=>10,
+        'image_path'=>'','active'=>false,'band'=>1,'tier'=>1,'days'=>[1,2,3,4,5],'entry_cost'=>1000,'recall_cost'=>5000,
+        'min_mice'=>1,'max_mice'=>5,'min_trait_level'=>1,'min_fitness'=>0,'min_weapons'=>0,'min_education'=>0,
+        'qualified_mice_required'=>1,'min_crew_power'=>0,'recommended_power'=>220,
+        'max_active_per_player'=>3,'equipment_limit'=>5,
+        'background_bonus_pct'=>15,'trait_weight'=>5,'ability_weight'=>3,'equipment_weight'=>10,
         'reward_min'=>1000,'reward_max'=>3000,'defeat_reward_pct'=>20,'budget_dspoinc'=>1000000,'max_departures'=>100,
         'loot'=>[], 'encounters'=>[
             ['name'=>'Cheese-Web Spider','hp'=>180,'attack'=>24,'defense'=>8,'tactic'=>'ambush','intro'=>'Silver cheese-webs block the trail. Something hungry is watching.', 'victory'=>'The crew cuts through the webs and shares a wheel of victory cheese.','defeat'=>'Caught in sticky cheese-webs, the crew retreats to regroup.'],
@@ -61,6 +130,7 @@ function mm_default_level(string $background): array {
     }
     return $config;
 }
+
 /** Validate a whole published revision, including catalog references and stories. */
 function mm_validate_level(PDO $db,array $in): array {
     $c=[];
@@ -75,7 +145,10 @@ function mm_validate_level(PDO $db,array $in): array {
         'trait_weight'=>[0,20],'ability_weight'=>[0,20],'equipment_weight'=>[0,100], 'reward_min'=>[0,100000000],
         'reward_max'=>[0,100000000],'defeat_reward_pct'=>[0,100],'budget_dspoinc'=>[0,1000000000],'max_departures'=>[1,100000]];
     foreach($bounds as $k=>[$min,$max]) $c[$k]=mm_int($in[$k]??null,$k,$min,$max);
-    if($c['min_mice']>$c['max_mice'] || $c['reward_min']>$c['reward_max']) throw new MouseMissionError('invalid_range',422);
+    $optionalBounds=['band'=>[1,6,1],'min_fitness'=>[0,1000,0],'min_weapons'=>[0,1000,0],'min_education'=>[0,1000,0],
+        'qualified_mice_required'=>[1,5,1],'min_crew_power'=>[0,1000000,0],'recommended_power'=>[0,1000000,220]];
+    foreach($optionalBounds as $k=>[$min,$max,$def]) $c[$k]=mm_int($in[$k]??$def,$k,$min,$max);
+    if($c['min_mice']>$c['max_mice'] || $c['reward_min']>$c['reward_max'] || $c['qualified_mice_required']>$c['max_mice']) throw new MouseMissionError('invalid_range',422);
     if(!is_array($in['days']??null) || count($in['days'])<1 || count($in['days'])>5) throw new MouseMissionError('invalid_durations',422);
     $c['days']=array_values(array_unique(array_map(fn($v)=>mm_int($v,'days',1,5),$in['days']))); sort($c['days']);
     if(!is_array($in['loot']??null) || count($in['loot'])>20) throw new MouseMissionError('invalid_loot',422);
@@ -93,7 +166,7 @@ function mm_validate_level(PDO $db,array $in): array {
     foreach($in['encounters'] as $e){
         $row=[]; foreach(['name'=>100,'intro'=>2000,'victory'=>2000,'defeat'=>2000] as $k=>$max) $row[$k]=mm_text($e[$k]??'',$k,$max);
         foreach(['hp'=>[1,100000],'attack'=>[1,10000],'defense'=>[0,10000]] as $k=>[$min,$max]) $row[$k]=mm_int($e[$k]??null,$k,$min,$max);
-        if(!in_array($e['tactic']??'', ['ambush','guard','enrage'],true)) throw new MouseMissionError('invalid_enemy_tactic',422);
+        if(!in_array($e['tactic']??'', ['ambush','guard','tactical','enrage'],true)) throw new MouseMissionError('invalid_enemy_tactic',422);
         $row['tactic']=$e['tactic']; $c['encounters'][]=$row;
     }
     return $c;
@@ -128,6 +201,18 @@ function mm_write(PDO $db,string $actor,array $input,callable $work): array {
         $db->exec('COMMIT'); return $result;
     }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
 }
+
+/** Trait multipliers: Accessories, Outfit, Special & Background carry higher RPG weight. */
+function mm_trait_multiplier(string $traitType): float {
+    return match (strtolower(trim($traitType))) {
+        'special' => 2.2,
+        'accessories', 'accessory' => 2.0,
+        'outfit' => 1.8,
+        'background' => 1.6,
+        default => 1.0,
+    };
+}
+
 /** Snapshot exactly the current verified named mouse, not browser-supplied power. */
 function mm_mouse(PDO $db,string $user,string $token): array {
     $o=mm_one($db,"SELECT o.ownership_id,o.token_id,o.wallet,o.image_url,n.custom_name FROM tbl_nft_ownership o JOIN tbl_nft_custom_names n ON n.user_id=o.user_id AND n.token_id=o.token_id AND LOWER(n.collection)='genesis' WHERE o.user_id=? AND o.token_id=? AND LOWER(o.collection)='genesis' AND o.is_verified=1 AND TRIM(n.custom_name)<>'' ORDER BY o.ownership_id DESC LIMIT 1",[$user,$token]);
@@ -136,62 +221,232 @@ function mm_mouse(PDO $db,string $user,string $token): array {
     $o['traits']=mm_rows($db,"SELECT t.trait_type,t.trait_value,COALESCE(u.current_level,1) AS current_level FROM tbl_nft_traits t LEFT JOIN tbl_nft_trait_upgrades u ON u.token_id=t.token_id AND LOWER(u.collection)='genesis' AND u.trait_type=t.trait_type AND u.trait_value=t.trait_value WHERE t.ownership_id=?",[$o['ownership_id']]);
     $o['abilities']=mm_rows($db,"SELECT category,ability_key,current_level FROM tbl_nft_ability_upgrades WHERE token_id=? AND LOWER(collection)='genesis'",[$token]);
     $o['highest_trait']=max([1,...array_map(fn($t)=>(int)$t['current_level'],$o['traits'])]);
-    $o['trait_power']=min(10000,array_sum(array_column($o['traits'],'current_level')));
-    $o['ability_power']=min(10000,array_sum(array_column($o['abilities'],'current_level')));
+
+    $rawTraitSum=0; $weightedTrait=0.0; $specialty=['accessories'=>0,'outfit'=>0,'special'=>0,'background'=>0];
+    foreach($o['traits'] as $t){
+        $lvl=max(1,(int)$t['current_level']);
+        $typeKey=strtolower(trim((string)$t['trait_type']));
+        $rawTraitSum+=$lvl;
+        $weightedTrait+=$lvl*mm_trait_multiplier($typeKey);
+        if(isset($specialty[$typeKey])) $specialty[$typeKey]+=$lvl;
+    }
+
+    $fitnessScore=0; $weaponsScore=0; $educationScore=0;
+    foreach($o['abilities'] as $ab){
+        // Only levels upgraded above base Lv 1 represent trained mastery.
+        $pts=max(0,(int)$ab['current_level']-1);
+        $cat=strtolower(trim((string)$ab['category']));
+        if($cat==='fitness') $fitnessScore+=$pts;
+        elseif($cat==='weapons') $weaponsScore+=$pts;
+        elseif($cat==='education') $educationScore+=$pts;
+    }
+
+    $o['raw_trait_sum']=$rawTraitSum;
+    $o['weighted_trait_power']=(int)round($weightedTrait);
+    $o['specialty_traits']=$specialty;
+    $o['trait_power']=$o['weighted_trait_power'];
+    $o['fitness_score']=$fitnessScore;
+    $o['weapons_score']=$weaponsScore;
+    $o['education_score']=$educationScore;
+    $o['ability_power']=$fitnessScore+$weaponsScore+$educationScore;
+    $o['mousepower']=100+($o['weighted_trait_power']*5)+($o['ability_power']*3);
     $o['busy']= (bool)mm_one($db,"SELECT 1 FROM tbl_mousefight_participants p JOIN tbl_mousefights f ON f.fight_id=p.fight_id WHERE p.token_id=? AND LOWER(p.collection)='genesis' AND f.status IN ('waiting','active') LIMIT 1",[$token])
         || (bool)mm_one($db,"SELECT 1 FROM tbl_mouse_mission_mouse_locks WHERE token_id=? AND collection='genesis'",[$token]);
     $recovery=mm_one($db,"SELECT 1 FROM tbl_mousefight_mouse_cooldowns WHERE token_id=? AND collection='genesis' AND status='active' AND datetime(expires_at)>datetime('now') LIMIT 1",[$token]);
     $o['busy']=$o['busy']||(bool)$recovery;
     return $o;
 }
-/** Return owned support candidates with reserved quantities removed. */
+
+/** Return owned support candidates with reserved quantities removed.
+ * Genetic items provide combat scaling; only curated Store elixirs grant combat power.
+ */
 function mm_equipment(PDO $db,string $user): array {
     $out=[];$combatItems=[];
     foreach(mm_rows($db,"SELECT p.snapshot_json FROM tbl_mousefight_participants p JOIN tbl_mousefights f ON f.fight_id=p.fight_id WHERE p.user_id=? AND f.status IN ('waiting','active')",[$user]) as $p){
         $snapshot=json_decode($p['snapshot_json']??'',true);
         foreach(($snapshot['mouseProfile']['geneticSupport']['items']??[]) as $item)$combatItems[(int)($item['geneticItemId']??$item['genetic_item_id']??0)]=true;
     }
+    $elixirPower=[33=>10,34=>18,35=>28];
     foreach(mm_rows($db,'SELECT i.inventory_id,i.item_id,i.quantity,c.item_name FROM tbl_user_inventory i JOIN tbl_store_items c ON c.item_id=i.item_id WHERE i.user_id=? AND c.is_active=1 AND i.quantity>0 ORDER BY c.item_name LIMIT 300',[$user]) as $r){
         $locked=(int)mm_one($db,"SELECT COALESCE(SUM(quantity),0) AS n FROM tbl_mouse_mission_item_locks WHERE kind='store' AND resource_id=?",[$r['inventory_id']])['n'];
-        $out[]=['kind'=>'store','id'=>(int)$r['inventory_id'],'title'=>$r['item_name'],'level'=>1,'available'=>max(0,(int)$r['quantity']-$locked)];
+        $itemId=(int)$r['item_id'];
+        $combatLevel=$elixirPower[$itemId]??0;
+        $out[]=[
+            'kind'=>'store','id'=>(int)$r['inventory_id'],'title'=>$r['item_name'],
+            'level'=>$combatLevel,'role'=>$combatLevel>0?'elixir_boost':'non_combat',
+            'available'=>max(0,(int)$r['quantity']-$locked),
+        ];
     }
-    foreach(mm_rows($db,"SELECT genetic_item_id,trait_value,current_level FROM tbl_user_genetic_items WHERE user_id=? AND is_listed_for_sale=0 AND upgrade_status='idle' ORDER BY genetic_item_id LIMIT 300",[$user]) as $r){
+    foreach(mm_rows($db,"SELECT genetic_item_id,trait_type,trait_value,current_level FROM tbl_user_genetic_items WHERE user_id=? AND is_listed_for_sale=0 AND upgrade_status='idle' ORDER BY genetic_item_id LIMIT 300",[$user]) as $r){
         $locked=mm_one($db,"SELECT 1 FROM tbl_mouse_mission_item_locks WHERE kind='genetic' AND resource_id=?",[$r['genetic_item_id']]);
-        $out[]=['kind'=>'genetic','id'=>(int)$r['genetic_item_id'],'title'=>$r['trait_value'],'level'=>(int)$r['current_level'],'available'=>($locked||isset($combatItems[(int)$r['genetic_item_id']]))?0:1];
-    } return $out;
+        $role=strtolower((string)$r['trait_type'])==='outfit'?'defense':'attack';
+        $out[]=[
+            'kind'=>'genetic','id'=>(int)$r['genetic_item_id'],'title'=>$r['trait_value'],
+            'trait_type'=>$r['trait_type'],'level'=>(int)$r['current_level'],'role'=>$role,
+            'available'=>($locked||isset($combatItems[(int)$r['genetic_item_id']]))?0:1,
+        ];
+    }
+    return $out;
 }
+
 /** Deterministic private rolls: retries cannot change a mission's combat or loot. */
 function mm_roll(string $seed,string $label,int $min,int $max): int {
     return $min+(int)(hexdec(substr(hash_hmac('sha256',$label,$seed),0,8))%($max-$min+1));
 }
+
+/** Evaluate crew entry eligibility & readiness without charging fees or mutating state. */
+function mm_check_eligibility(array $crew,array $gear,array $c,string $background): array {
+    $minMice=(int)($c['min_mice']??1);
+    $maxMice=(int)($c['max_mice']??5);
+    $minTrait=(int)($c['min_trait_level']??1);
+    $minFit=(int)($c['min_fitness']??0);
+    $minWep=(int)($c['min_weapons']??0);
+    $minEdu=(int)($c['min_education']??0);
+    $qualReq=(int)($c['qualified_mice_required']??1);
+    $minCrewPower=(int)($c['min_crew_power']??0);
+    $recPower=max(1,(int)($c['recommended_power']??220));
+
+    $traitSum=array_sum(array_column($crew,'trait_power'));
+    $fitnessTotal=array_sum(array_column($crew,'fitness_score'));
+    $weaponsTotal=array_sum(array_column($crew,'weapons_score'));
+    $educationTotal=array_sum(array_column($crew,'education_score'));
+    $abilityTotal=$fitnessTotal+$weaponsTotal+$educationTotal;
+    $gearTotal=array_sum(array_column($gear,'level'));
+
+    $matched=array_values(array_map(fn($m)=>$m['custom_name'],array_filter($crew,fn($m)=>$m['background']===$background)));
+    $basePower=100*count($crew)+$traitSum*(int)$c['trait_weight']+$abilityTotal*(int)$c['ability_weight']+$gearTotal*(int)$c['equipment_weight'];
+    $crewPower=(int)floor($basePower*(1+($matched?(int)$c['background_bonus_pct']/100:0)));
+
+    $qualified=0; $lowTrait=0; $lowFit=0; $lowWep=0; $lowEdu=0;
+    foreach($crew as $m){
+        $okTrait=(int)$m['highest_trait']>=$minTrait;
+        $okFit=(int)$m['fitness_score']>=$minFit;
+        $okWep=(int)$m['weapons_score']>=$minWep;
+        $okEdu=(int)$m['education_score']>=$minEdu;
+        if(!$okTrait) $lowTrait++;
+        if(!$okFit) $lowFit++;
+        if(!$okWep) $lowWep++;
+        if(!$okEdu) $lowEdu++;
+        if($okTrait && $okFit && $okWep && $okEdu) $qualified++;
+    }
+
+    $failures=[]; $errorCode=null;
+    $sizeOk=count($crew)>=$minMice && count($crew)<=$maxMice;
+    if(!$sizeOk){ $failures[]="Select {$minMice}-{$maxMice} Genesis mice."; $errorCode='invalid_squad'; }
+    if(count($crew)>0 && $qualified<$qualReq){
+        $need=$qualReq-$qualified;
+        if($lowTrait>0 && $minTrait>1){ $failures[]="{$need} more crew member(s) need Trait Lv {$minTrait}+."; $errorCode=$errorCode??'trait_level_too_low'; }
+        if($lowFit>0 && $minFit>0){ $failures[]="{$need} more crew member(s) need Fitness +{$minFit} (upgrades above Lv 1)."; $errorCode=$errorCode??'crew_requirements_not_met'; }
+        if($lowWep>0 && $minWep>0){ $failures[]="{$need} more crew member(s) need Weapons +{$minWep} (upgrades above Lv 1)."; $errorCode=$errorCode??'crew_requirements_not_met'; }
+        if($lowEdu>0 && $minEdu>0){ $failures[]="{$need} more crew member(s) need Education +{$minEdu} (upgrades above Lv 1)."; $errorCode=$errorCode??'crew_requirements_not_met'; }
+    }
+    $powerOk=$crewPower>=$minCrewPower;
+    if(!$powerOk){
+        $failures[]="Crew power {$crewPower} is below minimum entry power {$minCrewPower}.";
+        $errorCode=$errorCode??'crew_power_too_low';
+    }
+
+    return [
+        'eligible'=>$sizeOk && $qualified>=$qualReq && $powerOk,
+        'error_code'=>$errorCode,
+        'crew_power'=>$crewPower,
+        'recommended_power'=>$recPower,
+        'min_crew_power'=>$minCrewPower,
+        'readiness_pct'=>(int)min(100,round(($crewPower/$recPower)*100)),
+        'qualified_count'=>$qualified,
+        'qualified_required'=>$qualReq,
+        'background_helpers'=>$matched,
+        'breakdown'=>[
+            'trait_power'=>$traitSum*(int)$c['trait_weight'],
+            'ability_power'=>$abilityTotal*(int)$c['ability_weight'],
+            'equipment_power'=>$gearTotal*(int)$c['equipment_weight'],
+            'fitness_total'=>$fitnessTotal,
+            'weapons_total'=>$weaponsTotal,
+            'education_total'=>$educationTotal,
+        ],
+        'failures'=>$failures,
+    ];
+}
+
 /** Resolve a shared crew through configured tactical enemies. Reports follow facts. */
 function mm_battle(array $crew,array $gear,array $c,string $background,string $seed): array {
-    $trait=array_sum(array_column($crew,'trait_power'));$ability=array_sum(array_column($crew,'ability_power'));
-    $matched=array_values(array_map(fn($m)=>$m['custom_name'],array_filter($crew,fn($m)=>$m['background']===$background)));
-    $power=100*count($crew)+$trait*$c['trait_weight']+$ability*$c['ability_weight']+array_sum(array_column($gear,'level'))*$c['equipment_weight'];
-    $power=(int)floor($power*(1+($matched?$c['background_bonus_pct']/100:0)));
-    $maxHp=160*count($crew)+(int)floor($trait/2);$hp=$maxHp;$chapters=[];$wins=0;
+    $elig=mm_check_eligibility($crew,$gear,$c,$background);
+    $power=$elig['crew_power'];
+    $matched=$elig['background_helpers'];
+    $traitSum=array_sum(array_column($crew,'trait_power'));
+    $fitnessTotal=$elig['breakdown']['fitness_total'];
+    $weaponsTotal=$elig['breakdown']['weapons_total'];
+    $educationTotal=$elig['breakdown']['education_total'];
+    $abilityTotal=$fitnessTotal+$weaponsTotal+$educationTotal;
+
+    $gearAttack=0; $gearDefense=0;
+    foreach($gear as $g){
+        $lvl=(int)($g['level']??0);
+        if(($g['role']??'')==='defense') $gearDefense+=$lvl;
+        elseif(($g['role']??'')==='attack') $gearAttack+=$lvl;
+        else { $gearAttack+=(int)floor($lvl/2); $gearDefense+=(int)ceil($lvl/2); }
+    }
+
+    $maxHp=160*count($crew)+(int)floor($traitSum*1.2)+(int)floor($fitnessTotal*2.5)+$gearDefense*3;
+    $hp=$maxHp; $chapters=[]; $wins=0;
+
     foreach($c['encounters'] as $i=>$enemy){
         if($hp<=0)break;
-        $enemyHp=$enemy['hp']*$c['tier'];$enemyMax=$enemyHp;$rounds=[];
+        $enemyHp=$enemy['hp']*$c['tier']; $enemyMax=$enemyHp; $rounds=[];
+        $tactic=$enemy['tactic'];
         for($round=1;$round<=20 && $hp>0 && $enemyHp>0;$round++){
-            $stance=$hp<$maxHp*.3?'rally':($enemy['tactic']==='guard'?'flank':'strike');
-            $damage=max(1,(int)floor(($power/6)*mm_roll($seed,"crew-$i-$round",80,120)/100)-$enemy['defense']);
-            if($stance==='flank')$damage+=(int)floor($ability/8);
-            $enemyHp=max(0,$enemyHp-$damage);$taken=0;
-            if($enemyHp>0){$attack=$enemy['attack']*$c['tier'];if($enemy['tactic']==='ambush'&&$round===1)$attack=(int)ceil($attack*1.5);if($enemy['tactic']==='enrage'&&$enemyHp<$enemyMax*.4)$attack=(int)ceil($attack*1.6);$taken=max(1,(int)floor($attack*mm_roll($seed,"enemy-$i-$round",80,120)/100)-min(100,(int)floor($ability/15)));if($stance==='rally')$taken=(int)ceil($taken*.7);$hp=max(0,$hp-$taken);}
+            $stance=$hp<$maxHp*.3?'rally':($tactic==='guard'?'flank':($tactic==='tactical'?'counter':'strike'));
+            $rawCrewDmg=(int)floor(($power/6)*mm_roll($seed,"crew-$i-$round",80,120)/100);
+            $effectiveDef=$enemy['defense'];
+            if($tactic==='guard'){
+                $penetration=(int)floor($weaponsTotal*0.45)+$gearAttack;
+                $effectiveDef=max(0,(int)floor($effectiveDef*1.4)-$penetration);
+            }
+            $damage=max(1,$rawCrewDmg-$effectiveDef);
+            if($stance==='flank') $damage+=(int)floor(($weaponsTotal+$abilityTotal)/10);
+            if($stance==='counter') $damage+=(int)floor($educationTotal*0.65);
+            $enemyHp=max(0,$enemyHp-$damage);
+            $taken=0;
+            if($enemyHp>0){
+                $attack=$enemy['attack']*$c['tier'];
+                if($tactic==='ambush'&&$round===1){
+                    $ambushMitigation=min(0.45,$fitnessTotal/240);
+                    $attack=(int)ceil($attack*1.5*(1.0-$ambushMitigation));
+                }
+                if($tactic==='enrage'&&$enemyHp<$enemyMax*.4) $attack=(int)ceil($attack*1.6);
+                if($tactic==='tactical'){
+                    $eduCounter=min(0.40,$educationTotal/180);
+                    $attack=(int)ceil($attack*(1.0-$eduCounter));
+                }
+                $armorMitigation=min(120,(int)floor(($fitnessTotal*0.25)+($abilityTotal/18)+($gearDefense*0.6)));
+                $taken=max(1,(int)floor($attack*mm_roll($seed,"enemy-$i-$round",80,120)/100)-$armorMitigation);
+                if($stance==='rally') $taken=(int)ceil($taken*.7);
+                $hp=max(0,$hp-$taken);
+            }
             $rounds[]=['round'=>$round,'lead_mouse'=>$crew[($i+$round-1)%count($crew)]['custom_name'],'stance'=>$stance,'crew_damage'=>$damage,'enemy_damage'=>$taken,'crew_hp'=>$hp,'enemy_hp'=>$enemyHp];
         }
-        $won=$enemyHp===0;if($won)$wins++;else $hp=0;
-        $lead=$crew[$i%count($crew)]['custom_name'];$support=$gear?' Their shared support includes '.implode(', ',array_column($gear,'title')).'.':'';
-        $crewStory=$lead.' takes point against '.$enemy['name'].'.'.$support.' After '.count($rounds).' exchanges, '.($won?'the crew breaks through together.':'the crew can advance no further.');
-        $chapters[]=['enemy'=>$enemy['name'],'intro'=>$enemy['intro'],'crew_story'=>$crewStory,'won'=>$won,'story'=>$won?$enemy['victory']:$enemy['defeat'],'rounds'=>$rounds];
+        $won=$enemyHp===0; if($won)$wins++; else $hp=0;
+        $lead=$crew[$i%count($crew)]['custom_name'];
+        $support=$gear?' Shared support: '.implode(', ',array_column($gear,'title')).'.':'';
+        $tacticFact=match($tactic){
+            'ambush'=>$fitnessTotal>=40?"Fitness ({$fitnessTotal}) blunts the opening ambush.":"Low Fitness ({$fitnessTotal}) leaves the crew exposed to the round-1 ambush.",
+            'guard'=>$weaponsTotal>=20?"Weapons ({$weaponsTotal}) pierce the guardian's rind armour.":"Light Weapons ({$weaponsTotal}) struggle against heavy guard armour.",
+            'tactical'=>$educationTotal>=15?"Education ({$educationTotal}) reads enemy feints and counters.":"Untrained Education ({$educationTotal}) misses tactical counters.",
+            default=>$won?"Combined Mousepower ({$power}) breaks the enraged phase.":"The enraged strike overwhelms remaining crew HP.",
+        };
+        $crewStory=$lead.' leads against '.$enemy['name'].'.'.$support.' '.$tacticFact.' After '.count($rounds).' rounds, '.($won?'the crew prevails.':'the crew retreats.');
+        $chapters[]=['enemy'=>$enemy['name'],'tactic'=>$tactic,'intro'=>$enemy['intro'],'crew_story'=>$crewStory,'won'=>$won,'story'=>$won?$enemy['victory']:$enemy['defeat'],'rounds'=>$rounds];
     }
-    $won=$wins===count($c['encounters']);$amount=mm_roll($seed,'dspoinc',$c['reward_min'],$c['reward_max']);
-    if(!$won)$amount=intdiv($amount*$c['defeat_reward_pct'],100);
-    $loot=[];foreach($c['loot'] as $i=>$r){$chance=$won?$r['chance_pct']:intdiv($r['chance_pct']*$c['defeat_reward_pct'],100);if(mm_roll($seed,"loot-$i",1,100)<=$chance)$loot[]=$r;}
-    return ['won'=>$won,'power'=>$power,'background_helpers'=>$matched,'chapters'=>$chapters,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
+    $won=$wins===count($c['encounters']); $amount=mm_roll($seed,'dspoinc',$c['reward_min'],$c['reward_max']);
+    if(!$won) $amount=intdiv($amount*$c['defeat_reward_pct'],100);
+    $loot=[];
+    foreach($c['loot'] as $i=>$r){
+        $chance=$won?$r['chance_pct']:intdiv($r['chance_pct']*$c['defeat_reward_pct'],100);
+        if(mm_roll($seed,"loot-$i",1,100)<=$chance) $loot[]=$r;
+    }
+    return ['won'=>$won,'power'=>$power,'max_hp'=>$maxHp,'background_helpers'=>$matched,'power_breakdown'=>$elig['breakdown'],'chapters'=>$chapters,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
 }
+
 /** Persist a departure, charges and reservations together; reject duplicate resources. */
 function mm_depart(PDO $db,string $user,array $in,int $now): array {
     return mm_write($db,$user,$in,function()use($db,$user,$in,$now){
@@ -202,14 +457,16 @@ function mm_depart(PDO $db,string $user,array $in,int $now): array {
         $tokens=$in['tokens']??[];if(!is_array($tokens)||count($tokens)<$c['min_mice']||count($tokens)>$c['max_mice']||count(array_unique($tokens))!==count($tokens))throw new MouseMissionError('invalid_squad');
         $active=(int)mm_one($db,"SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE user_id=? AND state IN ('travelling','won','defeated')",[$user])['n'];if($active>=$c['max_active_per_player'])throw new MouseMissionError('active_mission_limit');
         $total=(int)mm_one($db,'SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE level_id=?',[$level['level_id']])['n'];if($total>=$c['max_departures'])throw new MouseMissionError('departure_limit');
-        $crew=[];foreach($tokens as $token){if(!is_string($token)||strlen($token)>128)throw new MouseMissionError('invalid_token');$mouse=mm_mouse($db,$user,$token);if($mouse['busy'])throw new MouseMissionError('mouse_unavailable');if($mouse['highest_trait']<$c['min_trait_level'])throw new MouseMissionError('trait_level_too_low');$crew[]=$mouse;}
+        $crew=[];foreach($tokens as $token){if(!is_string($token)||strlen($token)>128)throw new MouseMissionError('invalid_token');$mouse=mm_mouse($db,$user,$token);if($mouse['busy'])throw new MouseMissionError('mouse_unavailable');$crew[]=$mouse;}
         $inputGear=$in['equipment']??[];if(!is_array($inputGear)||count($inputGear)>$c['equipment_limit'])throw new MouseMissionError('equipment_limit');
         $owned=mm_equipment($db,$user);$gear=[];$seen=[];foreach($inputGear as $item){$kind=$item['kind']??'';$id=mm_int($item['id']??null,'equipment_id',1,PHP_INT_MAX);$key=$kind.':'.$id;if(isset($seen[$key]))throw new MouseMissionError('duplicate_equipment');$seen[$key]=true;$found=null;foreach($owned as $o){if($o['kind']===$kind&&$o['id']===$id&&$o['available']>0)$found=$o;}if(!$found)throw new MouseMissionError('equipment_unavailable');$gear[]=$found;}
+        $elig=mm_check_eligibility($crew,$gear,$c,$level['background']);
+        if(!$elig['eligible'])throw new MouseMissionError($elig['error_code']??'crew_requirements_not_met',409);
         $seed=bin2hex(random_bytes(32));$result=mm_battle($crew,$gear,$c,$level['background'],$seed);$run=bin2hex(random_bytes(16));
         $allocated=(int)mm_one($db,"SELECT COALESCE(SUM(CAST(json_extract(reward_json,'$.dspoinc') AS INTEGER)),0) AS n FROM tbl_mouse_mission_runs WHERE level_id=? AND state NOT IN ('recalled','failed_transfer')",[$level['level_id']])['n'];
         if($allocated+$result['reward']['dspoinc']>$c['budget_dspoinc'])throw new MouseMissionError('level_reward_budget_exhausted');
         mm_ledger($db,$user,-$c['entry_cost'],'Mouse Mission departure #'.$run);
-        $snapshot=['config'=>$c,'version'=>(int)$level['version'],'background'=>$level['background'],'crew'=>$crew,'equipment'=>$gear,'engine'=>'mission_tactics_v1'];
+        $snapshot=['config'=>$c,'version'=>(int)$level['version'],'background'=>$level['background'],'crew'=>$crew,'equipment'=>$gear,'engine'=>'mission_tactics_v2'];
         mm_rows($db,"INSERT INTO tbl_mouse_mission_runs(run_id,user_id,level_id,state,started_at,ready_at,snapshot_json,result_json,reward_json) VALUES(?,?,?,'travelling',?,?,?,?,?)",[$run,$user,$level['level_id'],$now,$now+$days*86400,mm_json($snapshot),mm_json($result),mm_json($result['reward'])]);
         foreach($crew as $m)mm_rows($db,"INSERT INTO tbl_mouse_mission_mouse_locks VALUES(?,'genesis',?,?,?,?)",[$m['token_id'],$user,$m['wallet'],$m['ownership_id'],$run]);
         foreach($gear as $g)mm_rows($db,'INSERT INTO tbl_mouse_mission_item_locks VALUES(?,?,?,1,?)',[$g['kind'],$g['id'],$user,$run]);
@@ -233,25 +490,35 @@ function mm_finish(PDO $db,string $user,array $in,int $now): array {
         $action=$in['action']??'';if(!in_array($action,['recall','claim'],true))throw new MouseMissionError('invalid_action',422);
         $r=mm_one($db,'SELECT * FROM tbl_mouse_mission_runs WHERE run_id=? AND user_id=?',[$in['run_id']??'',$user]);if(!$r)throw new MouseMissionError('mission_not_found',404);
         if(!in_array($r['state'],['travelling','won','defeated'],true))throw new MouseMissionError('mission_already_closed');
-        if(!mm_ownership_ok($db,$r)){mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='failed_transfer',reward_json='[]' WHERE run_id=?",[$r['run_id']]);mm_release($db,$r['run_id']);mm_audit($db,$user,'failed_transfer',$r['run_id']);return ['state'=>'failed_transfer','run_id'=>$r['run_id']];}
-        $snapshot=json_decode($r['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
         if($action==='recall'){
-            if($now>=(int)$r['ready_at'])throw new MouseMissionError('mission_ready_use_claim');
-            mm_ledger($db,$user,-$snapshot['config']['recall_cost'],'Mouse Mission recall #'.$r['run_id']);
-            mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='recalled',reward_json='[]' WHERE run_id=?",[$r['run_id']]);$reward=[];$state='recalled';
-        }else{
-            if($now<(int)$r['ready_at'])throw new MouseMissionError('mission_not_ready');
-            $reward=json_decode($r['reward_json'],true,512,JSON_THROW_ON_ERROR);
-            foreach($reward['loot'] as $loot){
-                if($loot['kind']==='store'){
-                    if(!mm_one($db,'SELECT 1 FROM tbl_store_items WHERE item_id=? AND is_active=1',[$loot['id']]))throw new MouseMissionError('reward_catalog_unavailable');
-                    mm_rows($db,'INSERT INTO tbl_user_inventory(user_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(user_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity',[$user,$loot['id'],$loot['quantity']]);
-                }else{
-                    $g=mm_one($db,'SELECT * FROM tbl_genetic_trait_catalog WHERE catalog_id=? AND is_active=1 AND is_visible=1',[$loot['id']]);if(!$g)throw new MouseMissionError('reward_catalog_unavailable');
-                    for($i=0;$i<$loot['quantity'];$i++)mm_rows($db,"INSERT INTO tbl_user_genetic_items(user_id,catalog_id,trait_type,trait_value,acquired_method,last_owner_user_id) VALUES(?,?,?,?,'mouse_missions',?)",[$user,$g['catalog_id'],$g['trait_type'],$g['trait_value'],$user]);
+            if($now>=(int)$r['ready_at'])throw new MouseMissionError('mission_already_ready');
+            $c=json_decode($r['snapshot_json'],true,512,JSON_THROW_ON_ERROR)['config'];
+            mm_ledger($db,$user,-$c['recall_cost'],'Mouse Mission recall #'.$r['run_id']);
+            mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='recalled',reward_json='[]' WHERE run_id=?",[$r['run_id']]);
+            mm_release($db,$r['run_id']);mm_audit($db,$user,'recall',$r['run_id'],['recall_cost'=>$c['recall_cost']]);return ['state'=>'recalled','run_id'=>$r['run_id']];
+        }
+        if($now<(int)$r['ready_at'])throw new MouseMissionError('mission_not_ready');
+        if(!mm_ownership_ok($db,$r)){mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='failed_transfer',reward_json='[]' WHERE run_id=?",[$r['run_id']]);mm_release($db,$r['run_id']);mm_audit($db,'ownership_guard','failed_transfer',$r['run_id']);return ['state'=>'failed_transfer','run_id'=>$r['run_id']];}
+        $reward=json_decode($r['reward_json'],true,512,JSON_THROW_ON_ERROR);
+        if(($reward['dspoinc']??0)>0)mm_ledger($db,$user,(int)$reward['dspoinc'],'Mouse Mission reward #'.$r['run_id']);
+        foreach($reward['loot']??[] as $drop){
+            if($drop['kind']==='store'){
+                if(!mm_one($db,'SELECT 1 FROM tbl_store_items WHERE item_id=? AND is_active=1',[$drop['id']]))throw new MouseMissionError('reward_catalog_unavailable');
+                $inv=mm_one($db,'SELECT inventory_id FROM tbl_user_inventory WHERE user_id=? AND item_id=?',[$user,$drop['id']]);
+                if($inv)mm_rows($db,'UPDATE tbl_user_inventory SET quantity=quantity+? WHERE inventory_id=?',[$drop['quantity'],$inv['inventory_id']]);
+                else mm_rows($db,'INSERT INTO tbl_user_inventory(user_id,item_id,quantity,acquired_at) VALUES(?,?,?,CURRENT_TIMESTAMP)',[$user,$drop['id'],$drop['quantity']]);
+            }else{
+                $cat=mm_one($db,'SELECT catalog_id,trait_type,trait_value FROM tbl_genetic_trait_catalog WHERE catalog_id=? AND is_active=1 AND is_visible=1',[$drop['id']]);
+                if(!$cat)throw new MouseMissionError('reward_catalog_unavailable');
+                for($q=0;$q<$drop['quantity'];$q++){
+                    mm_rows($db,"INSERT INTO tbl_user_genetic_items(user_id,catalog_id,trait_type,trait_value,current_level,upgrade_status,acquired_method,is_listed_for_sale,created_at,updated_at) VALUES(?,?,?,?,1,'idle','mouse_mission',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",[$user,$cat['catalog_id'],$cat['trait_type'],$cat['trait_value']]);
+                    $gid=(int)$db->lastInsertId();
+                    mm_rows($db,"INSERT INTO tbl_genetic_item_history(genetic_item_id,listing_id,user_id,action_type,old_value_json,new_value_json,admin_user_id) VALUES(?,NULL,?,'mouse_mission_reward','{}',?,'mouse_missions')",[$gid,$user,mm_json(['run_id'=>$r['run_id'],'catalog_id'=>$cat['catalog_id']])]);
                 }
             }
-            mm_ledger($db,$user,(int)$reward['dspoinc'],'Mouse Mission reward #'.$r['run_id']);
+        }
+        $result=json_decode($r['result_json'],true,512,JSON_THROW_ON_ERROR);$state=$result['won']?'won':'defeated';
+        if($state==='won'||$state==='defeated'){
             mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='claimed',claimed_at=? WHERE run_id=?",[$now,$r['run_id']]);$state='claimed';
         }
         mm_release($db,$r['run_id']);mm_audit($db,$user,$action,$r['run_id'],['reward'=>$reward]);return ['state'=>$state,'run_id'=>$r['run_id'],'reward'=>$reward];
@@ -266,6 +533,41 @@ function mm_save_level(PDO $db,string $actor,array $in): array {
         mm_rows($db,'UPDATE tbl_mouse_mission_levels SET config_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE level_id=?',[mm_json($c),$row['level_id']]);
         mm_audit($db,$actor,'level_save',(string)$row['level_id'],['before'=>json_decode($row['config_json'],true),'after'=>$c]);return ['level_id'=>(int)$row['level_id'],'version'=>(int)$row['version']+1];
     });
+}
+/** Simulate representative 1/3/5-mouse crews against an unsaved or saved level config (read-only). */
+function mm_simulate_level(PDO $db,array $config,string $background): array {
+    $c=mm_validate_level($db,$config);
+    $mkMouse=static function(string $name,string $bg,int $wTrait,int $highTrait,int $fit,int $wep,int $edu): array {
+        return [
+            'token_id'=>'sim-'.strtolower(preg_replace('/[^a-z0-9]/i','-',$name)),
+            'custom_name'=>$name,'background'=>$bg,'highest_trait'=>$highTrait,
+            'trait_power'=>$wTrait,'fitness_score'=>$fit,'weapons_score'=>$wep,'education_score'=>$edu,
+            'ability_power'=>$fit+$wep+$edu,'mousepower'=>100+$wTrait*5+($fit+$wep+$edu)*3,
+        ];
+    };
+    $archetypes=[
+        ['label'=>'1 Fresh Mouse (Starter)', 'crew'=>[$mkMouse('Starter Pip','Other',10,1,0,0,0)], 'gear'=>[]],
+        ['label'=>'1 Typical Trailblazer (Lv 10-15 Fitness)', 'crew'=>[$mkMouse('Fitness Brie','Other',38,12,52,0,0)], 'gear'=>[]],
+        ['label'=>'3 Trailblazers + Home Terrain', 'crew'=>[$mkMouse('Scout Gouda',$background,38,12,52,0,0),$mkMouse('Runner Ched','Other',36,10,48,0,0),$mkMouse('Tank Jack','Other',42,14,65,5,0)], 'gear'=>[['kind'=>'genetic','id'=>1,'title'=>'Genetic Lv 5','level'=>5,'role'=>'attack']]],
+        ['label'=>'3 Veterans (Fitness + Weapons + Gear)', 'crew'=>[$mkMouse('Captain Brie',$background,65,15,80,25,5),$mkMouse('Blade Nibbles','Other',60,12,75,30,5),$mkMouse('Shield Swiss','Other',58,12,85,15,5)], 'gear'=>[['kind'=>'genetic','id'=>1,'title'=>'Wings Lv 10','level'=>10,'role'=>'attack'],['kind'=>'genetic','id'=>2,'title'=>'Coat Lv 10','level'=>10,'role'=>'defense']]],
+        ['label'=>'5 Master/Legendary Squad', 'crew'=>[$mkMouse('Apex Alpha',$background,120,25,135,70,45),$mkMouse('Apex Beta','Other',110,22,125,65,40),$mkMouse('Apex Gamma','Other',105,22,120,60,40),$mkMouse('Apex Delta','Other',100,20,115,55,35),$mkMouse('Apex Epsilon','Other',95,20,110,50,35)], 'gear'=>[['kind'=>'genetic','id'=>1,'title'=>'Mythic Wings Lv 25','level'=>25,'role'=>'attack'],['kind'=>'genetic','id'=>2,'title'=>'Mythic Coat Lv 25','level'=>25,'role'=>'defense']]],
+    ];
+    $out=[];
+    foreach($archetypes as $a){
+        $elig=mm_check_eligibility($a['crew'],$a['gear'],$c,$background);
+        $battle=mm_battle($a['crew'],$a['gear'],$c,$background,'sim-balance-seed');
+        $out[]=[
+            'label'=>$a['label'],
+            'eligible'=>$elig['eligible'],
+            'crew_power'=>$elig['crew_power'],
+            'recommended_power'=>$elig['recommended_power'],
+            'won'=>$battle['won'],
+            'failures'=>$elig['failures'],
+            'chapters_won'=>count(array_filter($battle['chapters'],fn($ch)=>$ch['won'])),
+            'chapters_total'=>count($battle['chapters']),
+        ];
+    }
+    return $out;
 }
 /** Return the session holder's base; private future outcomes and wallets stay private. */
 function mm_base(PDO $db,string $user,int $now): array {

@@ -49,8 +49,16 @@
   }
   function destinations() {
     const selected = $('#backgroundFilter').value;
-    const levels = state.data.levels.filter(l=>(!selected || String(l.level_id) === selected) && (l.config.active || selected));
-    $('#destinations').innerHTML = levels.map(l=>{ const c=l.config; const helpers=state.data.mice.filter(m=>m.background===l.background);return `<article class="destination"><div class="location-mark">${missionArt(l.background, c.image_path)}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges"><span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span>${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`; }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
+    const levels = state.data.levels
+      .filter(l=>(!selected || String(l.level_id) === selected) && (l.config.active || selected))
+      .sort((a,b)=>(Number(a.config.band||a.config.tier||1)-Number(b.config.band||b.config.tier||1))||(Number(a.config.tier||1)-Number(b.config.tier||1))||a.background.localeCompare(b.background));
+    $('#destinations').innerHTML = levels.map(l=>{
+      const c=l.config, helpers=state.data.mice.filter(m=>m.background===l.background), gates=[];
+      if(c.min_fitness>0)gates.push(`Fit ${c.min_fitness}+`);
+      if(c.min_weapons>0)gates.push(`Wep ${c.min_weapons}+`);
+      if(c.min_education>0)gates.push(`Edu ${c.min_education}+`);
+      return `<article class="destination"><div class="location-mark">${missionArt(l.background, c.image_path)}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')}) · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges"><span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span><span class="badge">Entry ${number(c.min_crew_power||0)} · Rec ${number(c.recommended_power||0)}</span>${gates.length?`<span class="badge">${esc(gates.join(' · '))}${c.qualified_mice_required>1?` (${c.qualified_mice_required} mice)`:''}</span>`:''}${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`;
+    }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
   }
   async function loadCommunity() {
     try {
@@ -62,10 +70,36 @@
       $('#popularDestinations').textContent=d.destinations.length?'Most explored: '+d.destinations.map(l=>l.background+' ('+number(l.returns)+' returns)').join(' · '):'';
     }catch{ $('#returningHeroes').textContent='The community journal is temporarily unavailable.'; }
   }
+  function updateReadiness() {
+    if (!state.level) return;
+    const c = state.level.config;
+    const tokens = [...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value);
+    const gear = [...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).filter(Boolean);
+    const crew = state.data.mice.filter(m=>tokens.includes(m.token_id));
+    const helpers = crew.filter(m=>m.background===state.level.background);
+    const traitPts = crew.reduce((s,m)=>s+Number(m.weighted_trait_power||0)*Number(c.trait_weight||5), 0);
+    const abilityPts = crew.reduce((s,m)=>s+Number(m.ability_power||0)*Number(c.ability_weight||3), 0);
+    const gearPts = gear.reduce((s,g)=>s+Number(g.level||0)*Number(c.equipment_weight||6), 0);
+    const mult = helpers.length ? 1 + (Number(c.background_bonus_pct||0)/100) : 1;
+    const crewPower = crew.length ? Math.round((100 * crew.length + traitPts + abilityPts + gearPts) * mult) : 0;
+    const minPow = Number(c.min_crew_power||0), recPow = Math.max(minPow, Number(c.recommended_power||100));
+    const qualReq = Math.max(1, Number(c.qualified_mice_required||1));
+    const qualified = crew.filter(m=>Number(m.highest_trait||0)>=Number(c.min_trait_level||1)&&Number(m.fitness_score||0)>=Number(c.min_fitness||0)&&Number(m.weapons_score||0)>=Number(c.min_weapons||0)&&Number(m.education_score||0)>=Number(c.min_education||0));
+    const checks = [
+      [crew.length >= c.min_mice && crew.length <= c.max_mice, `Crew ${crew.length}/${c.min_mice}–${c.max_mice}`],
+      [crewPower >= minPow, `Power ${number(crewPower)}/${number(minPow)} entry`],
+      [qualified.length >= Math.min(qualReq, c.max_mice), `Qualified ${qualified.length}/${qualReq} (Trait ${c.min_trait_level}+, Fit ${c.min_fitness}+, Wep ${c.min_weapons}+, Edu ${c.min_education}+)`],
+      [gear.length <= c.equipment_limit, `Gear ${gear.length}/${c.equipment_limit}`]
+    ];
+    const ready = checks.every(x=>x[0]);
+    const pct = Math.min(100, Math.round((crewPower / Math.max(1, recPow)) * 100));
+    $('#crewPreview').innerHTML = `<div class="readiness-head"><strong>Crew Readiness · ${number(crewPower)} / ${number(recPow)} Recommended Power (${pct}%)</strong><span class="badge ${ready?'gold':'danger'}">${ready?'READY TO DEPART':'NOT READY · 0 FEE CHARGED'}</span></div><progress class="readiness-bar ${crewPower>=minPow?'':'low'}" value="${Math.min(recPow, crewPower)}" max="${Math.max(1, recPow)}"></progress><div class="readiness-checks">${checks.map(([ok,txt])=>`<span class="check-pill ${ok?'pass':'fail'}">${ok?'✓':'✕'} ${esc(txt)}</span>`).join('')}</div><p class="muted" style="margin:6px 0 0">${helpers.length?`✦ Home terrain boost +${c.background_bonus_pct}% active (${helpers.map(m=>esc(m.custom_name)).join(', ')}).`:'Select a matching-background mouse for +'+c.background_bonus_pct+'% Home Terrain power.'} ${gearPts===0&&gear.length?'Selected non-combat gear adds 0 combat power.':''}</p>`;
+  }
   function builder(id) {
     const level=state.data.levels.find(l=>l.level_id===id); if(!level)return;state.level=level;
     const c=level.config;
-    $('#squadBuilder').innerHTML=`<p class="eyebrow">ASSEMBLE YOUR EXPEDITION</p><h2>${esc(c.title)}</h2><p class="muted">Choose ${c.min_mice}–${c.max_mice} mice. Departure stats remain fixed while Lab upgrades continue. Busy or recovering mice cannot join.</p><div class="grid">${state.data.mice.map(m=>`<label class="mouse ${m.busy?'busy':''}"><input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''}><img src="${esc(image(m.image_url))}" alt=""><span><strong>${esc(m.custom_name)}</strong><small>${esc(m.background)} · highest Trait Lv ${m.highest_trait}</small><small>${m.traits.length} traits · ${m.abilities.length} abilities${m.busy?' · UNAVAILABLE':''}</small></span></label>`).join('')||'<p class="empty">No eligible named mice in this snapshot. Name a verified Genesis mouse in the Lab, then refresh the preview snapshot.</p>'}</div><h3 style="margin-top:24px">Squad equipment</h3><p class="muted">Up to ${c.equipment_limit} support items. Each selection reserves one quantity for the whole crew; these items are reusable.</p><div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · Lv ${g.level} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div><p id="crewPreview" class="preview">Select your crew to preview its home-terrain bonus.</p><div class="controls"><label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><button id="depart" class="primary">Review departure · ${number(c.entry_cost)} dSPOINC</button><button id="cancelBuilder">Close</button></div><p class="muted">Defeat returns ${c.defeat_reward_pct}% of the rolled dSPOINC and reduced item chances. Recall costs ${number(c.recall_cost)} dSPOINC and awards no loot. A recorded NFT transfer fails the crew.</p>`;
+    $('#squadBuilder').innerHTML=`<p class="eyebrow">ASSEMBLE YOUR EXPEDITION · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')})</p><h2>${esc(c.title)}</h2><p class="muted">Choose ${c.min_mice}–${c.max_mice} mice. Genesis Specialty Traits (Special 2.2x, Accessories 2.0x, Outfit 1.8x, Background 1.6x) weigh heaviest. No entry fee is charged if eligibility fails.</p><div class="grid">${state.data.mice.map(m=>`<label class="mouse ${m.busy?'busy':''}"><input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''}><img src="${esc(image(m.image_url))}" alt=""><span><strong>${esc(m.custom_name)}</strong><small class="mouse-stats">⚡ Power ${number(Math.round(m.mousepower||0))} · Trait Lv ${m.highest_trait} (wt ${number(m.weighted_trait_power||0)})</small><small>Fit ${m.fitness_score||0} · Wep ${m.weapons_score||0} · Edu ${m.education_score||0}${m.busy?' · UNAVAILABLE':''}</small></span></label>`).join('')||'<p class="empty">No eligible named mice in this snapshot. Name a verified Genesis mouse in the Lab, then refresh the preview snapshot.</p>'}</div><h3 style="margin-top:24px">Squad equipment</h3><p class="muted">Up to ${c.equipment_limit} support items. Genetic Gear &amp; Combat Elixirs add combat power; general store items give 0 combat power.</p><div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · ${g.level>0?'Lv '+g.level+' ('+esc(g.role||'support')+')':'0 combat power'} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div><div id="crewPreview" class="readiness-box"></div><div class="controls"><label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><button id="depart" class="primary">Review departure · ${number(c.entry_cost)} dSPOINC</button><button id="cancelBuilder">Close</button></div><p class="muted">Defeat returns ${c.defeat_reward_pct}% of the rolled dSPOINC and reduced item chances. Recall costs ${number(c.recall_cost)} dSPOINC and awards no loot. A recorded NFT transfer fails the crew.</p>`;
+    updateReadiness();
     $('#squadBuilder').classList.remove('hidden'); $('#squadBuilder').scrollIntoView({ behavior:'smooth', block:'start' });
   }
   function journal() {
@@ -78,7 +112,7 @@
   }
   document.addEventListener('change',e=>{
     if(e.target.id==='backgroundFilter')destinations();
-    if(e.target.name==='mouse'&&state.level){const tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value);const helpers=state.data.mice.filter(m=>tokens.includes(m.token_id)&&m.background===state.level.background);$('#crewPreview').textContent=`${tokens.length} mice selected. `+(helpers.length?`✦ Home terrain boost +${state.level.config.background_bonus_pct}%: ${helpers.map(m=>m.custom_name).join(', ')} guide the crew.`:'No matching-background guide in this squad.');}
+    if((e.target.name==='mouse'||e.target.name==='gear')&&state.level)updateReadiness();
   });
   document.addEventListener('click',async e=>{
     const b=e.target.closest('button');if(!b)return;

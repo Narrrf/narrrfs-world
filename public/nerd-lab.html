@@ -586,6 +586,7 @@
                 <button class="tab-btn px-4 py-2 rounded-lg border border-yellow-400/30 font-semibold text-sm whitespace-nowrap" data-tab="cheeseRumble">💣 Cheese Rumble</button>
                 <button class="tab-btn px-4 py-2 rounded-lg border border-orange-400/40 font-semibold text-sm whitespace-nowrap" data-tab="mouseFight">⚔️ MouseFight</button>
                 <button class="tab-btn px-4 py-2 rounded-lg border border-yellow-400/40 font-semibold text-sm whitespace-nowrap" data-tab="genesisLeagues">🏆 Genesis Leagues</button>
+                <button class="tab-btn px-4 py-2 rounded-lg border border-emerald-400/40 font-semibold text-sm whitespace-nowrap" data-tab="mouseMissions">🗺️ Mouse Missions</button>
               </div>
             </div>
 
@@ -3054,6 +3055,69 @@ Pending count: confirmation progress</code></pre>
           <a href="strongest-genesis-mice.html">View permanent Genesis strength</a><br>
           <a href="profile.html">Open your Narrrfs profile</a>
         </p>
+      </div>
+    </div>
+
+    <div id="tab-mouseMissions" class="tab-content">
+      <div id="mouseMissionsContent" class="markdown-content doc-card rounded-[2rem] p-6 md:p-8">
+        <div class="doc-header">
+          <div class="text-xs uppercase tracking-[0.22em] text-emerald-300 font-bold mb-2">🗺️ Genesis Expedition Ladder • RPG Progression &amp; Tactical Battles</div>
+          <h2 class="text-3xl md:text-4xl font-black text-white">Mouse Missions</h2>
+          <p class="text-slate-300 mt-2">
+            Long-term RPG expeditions across all 47 Genesis backgrounds, calibrated to reward permanent Genesis Traits, trained Lab Abilities, and Genetic Equipment.
+          </p>
+        </div>
+
+        <h2>1. How Mousepower &amp; Crew Power Work</h2>
+        <p>
+          Every named Genesis mouse snapshots its verified permanent progression at departure. Three real sources determine combat strength:
+        </p>
+        <ul>
+          <li><strong>Weighted Genesis Traits (Default Weight ×5):</strong> Permanent NFT traits carry the heaviest weight, with specialty slots weighted higher:
+            <code>Special ×2.2</code>, <code>Accessories ×2.0</code>, <code>Outfit ×1.8</code>, <code>Background ×1.6</code>, and all other traits <code>×1.0</code>.</li>
+          <li><strong>Trained Ability Mastery (Default Weight ×2):</strong> Only levels trained <em>above</em> base Lv 1 count (<code>level - 1</code>) across <strong>Fitness</strong>, <strong>Weapons</strong>, and <strong>Education</strong>. Unlocking a tree opens tactical roles; upgrading levels powers them up.</li>
+          <li><strong>Curated Squad Equipment (Default Weight ×6):</strong> <strong>Genetic Items</strong> contribute verified upgrade level (<code>Outfit</code> boosts squad Defense, <code>Accessories</code> boost squad Attack). Only curated <strong>Combat Elixirs</strong> contribute from Store inventory (unrelated Store items give <code>0</code> combat power).</li>
+          <li><strong>Home Terrain Guide (+15%):</strong> Bringing at least one Genesis mouse whose Background matches the destination grants the squad-wide Home Terrain power boost.</li>
+        </ul>
+
+        <h2>2. The 6 Progression Bands</h2>
+        <p>
+          Rather than sorting worlds alphabetically, the 47 destinations are organized into 6 calibrated Progression Bands so today’s Fitness crews can explore Band 1–2 immediately while Bands 3–6 reward months of Weapons, Education, and Genesis Trait growth:
+        </p>
+        <table>
+          <thead>
+            <tr><th>Band</th><th>Target Crew Profile</th><th>Typical Entry Power</th><th>Recommended Power</th><th>Special Gates</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Band 1 · First Expeditions</td><td>Starter / solo named mice</td><td>120</td><td>240</td><td>Trait Lv 1+</td></tr>
+            <tr><td>Band 2 · Trailblazers</td><td>Lv 10–15 mice with trained Fitness</td><td>320</td><td>560</td><td>Trait Lv 2+, Fit 12+</td></tr>
+            <tr><td>Band 3 · Veterans</td><td>Strong Fitness + early Weapons</td><td>750</td><td>1,250</td><td>Trait Lv 4+, Fit 30+, Wep 10+, 2 qualified mice</td></tr>
+            <tr><td>Band 4 · Elite Expeditions</td><td>Trained Weapons + early Education + Gear</td><td>1,400</td><td>2,200</td><td>Trait Lv 6+, Fit 50+, Wep 25+, Edu 10+, 2 qualified</td></tr>
+            <tr><td>Band 5 · Master Expeditions</td><td>Balanced multi-tree RPG squads</td><td>2,400</td><td>3,600</td><td>Trait Lv 8+, Fit 75+, Wep 45+, Edu 25+, 3 qualified</td></tr>
+            <tr><td>Band 6 · Legendary Expeditions</td><td>Endgame MouseGang squads</td><td>3,600</td><td>5,200</td><td>Trait Lv 10+, Fit 100+, Wep 70+, Edu 45+, 3 qualified</td></tr>
+          </tbody>
+        </table>
+
+        <h2>3. Entry Gate vs. Readiness Bar (Anti-Carry Rule)</h2>
+        <p>
+          Missions separate <strong>Eligibility to Enter</strong> from <strong>Recommended Readiness</strong>:
+        </p>
+        <ul>
+          <li><strong>Anti-Carry Gate:</strong> High-band expeditions require <code>Qualified Mice Required</code> (2 or 3 mice) that each meet the Trait, Fitness, Weapons, and Education minimums. Five untrained mice cannot bypass gear/training gates by headcount, and one carry mouse cannot drag four unqualified passengers into Band 3–6.</li>
+          <li><strong>Readiness Bar:</strong> Before launching, the squad builder displays a live progress bar comparing your Crew Power against the mission’s Recommended Power alongside per-gate green/red checks.</li>
+          <li><strong>Zero Fee on Blocked Departure:</strong> No dSPOINC entry cost is ever charged if eligibility fails.</li>
+        </ul>
+
+        <h2>4. Tactical Encounters &amp; Battle Logs</h2>
+        <p>
+          Combat resolves deterministically per chapter and records factual round logs explaining why the crew won or retreated:
+        </p>
+        <ul>
+          <li><strong>Ambush:</strong> Heavy round-1 strike — higher <em>Fitness</em> reduces opening ambush damage.</li>
+          <li><strong>Guard:</strong> High-armor defenders — higher <em>Weapons</em> and Attack pierce armor.</li>
+          <li><strong>Tactical:</strong> Arcane/strategic guardians — higher <em>Education</em> counters tactical disruption and boosts team precision.</li>
+          <li><strong>Enrage &amp; Rally:</strong> Enemies surge below 40% HP; crews below 30% HP gain a final rally boost.</li>
+        </ul>
       </div>
     </div>
 

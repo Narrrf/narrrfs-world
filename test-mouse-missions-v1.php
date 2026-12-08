@@ -92,5 +92,23 @@ try{
     mm_rows($db,"UPDATE tbl_mousefights SET status='cancelled' WHERE fight_id=?",[$fight]);
     $start=mm_depart($db,$user,request_data(['version'=>2,'equipment'=>[['kind'=>'genetic','id'=>$g['id']]]]),$now);
     try{mm_rows($db,'INSERT INTO tbl_mousefight_participants(fight_id,user_id,token_id,snapshot_json) VALUES(?,?,?,?)',[$fight,$user,'preview-mouse-4',$itemSnapshot]);throw new RuntimeException('missing support guard');}catch(PDOException $e){verify(str_contains($e->getMessage(),'genetic_support_reserved_on_mission'),'stale combat snapshot rejects reserved equipment');}
+    // RPG Band, Weighted Trait, Anti-Carry & Simulation assertions
+    reset_fixture();
+    $m1=mm_mouse($db,$user,'preview-mouse-1');
+    verify($m1['weighted_trait_power']>0 && $m1['mousepower']>0,'weighted traits and mousepower populated');
+    verify(mm_trait_multiplier('Special')===2.2 && mm_trait_multiplier('Accessories')===2.0 && mm_trait_multiplier('Outfit')===1.8 && mm_trait_multiplier('Background')===1.6,'specialty trait multipliers match');
+    $eqAll=mm_equipment($db,$user);
+    $nonCombatStore=array_values(array_filter($eqAll,fn($x)=>$x['kind']==='store' && $x['role']==='non_combat'));
+    if($nonCombatStore)verify((int)$nonCombatStore[0]['level']===0,'non-combat store items give zero combat power');
+    $cGate=$c;$cGate['band']=4;$cGate['min_weapons']=50;$cGate['qualified_mice_required']=2;$cGate['entry_cost']=500;
+    mm_rows($db,'UPDATE tbl_mouse_mission_levels SET config_json=? WHERE level_id=1',[mm_json($cGate)]);
+    $balBeforeGate=mm_balance($db,$user)['total'];
+    rejects(fn()=>mm_depart($db,$user,request_data(['version'=>2,'tokens'=>['preview-mouse-1']]),$now),'crew_requirements_not_met');
+    verify(mm_balance($db,$user)['total']===$balBeforeGate,'eligibility failure charges zero entry fee');
+    $cTact=$c;$cTact['encounters'][0]['tactic']='tactical';
+    $tactBattle=mm_battle([$m1],[],$cTact,'Dark Forest','tactical-seed');
+    verify(str_contains($tactBattle['chapters'][0]['crew_story']??'','Education')||str_contains($tactBattle['chapters'][0]['story']??'','tactical')||count($tactBattle['chapters'][0]['rounds'])>0,'tactical encounter resolves cleanly');
+    $sims=mm_simulate_level($db,$c,'Dark Forest');
+    verify(count($sims)===5 && isset($sims[0]['won'],$sims[0]['eligible'],$sims[0]['crew_power']),'simulate returns 5 calibrated archetypes');
     echo "PASS Mouse Missions: {$n} assertions. Disposable data only.\n";
 }finally{unset($e);$db=null;gc_collect_cycles();if(is_file($file)&&!unlink($file))throw new RuntimeException('fixture_cleanup_failed');}
