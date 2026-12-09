@@ -77,3 +77,31 @@
 .active-expeditions-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:10px}
 
 .confirm-details{white-space:pre-line}
+
+.guide-accordion{background:linear-gradient(135deg,rgba(12,24,38,.94),rgba(15,23,42,.92));border:1px solid rgba(251,191,36,.32);border-radius:14px;padding:14px 18px}
+.guide-accordion summary{color:#fde68a;font-size:.95rem}
+.guide-grid>div{padding:10px 12px;border-radius:10px;background:rgba(2,6,23,.55);border:1px solid rgba(148,163,184,.2)}
+.missions-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
+.destinations-v2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.destination.dest-v2{display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:16px;background:linear-gradient(180deg,rgba(12,22,36,.96),rgba(8,14,26,.98));border:1px solid rgba(148,163,184,.22)}
+.destination.dest-v2.active-run{border-color:rgba(34,197,94,.78)}
+.dest-v2 .dest-banner{width:100%;aspect-ratio:16/9;overflow:hidden;background:#020617;border-bottom:1px solid rgba(148,163,184,.18)}
+.dest-v2 .dest-banner img{width:100%;height:100%;object-fit:cover;display:block}
+.dest-v2 .dest-body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.dest-v2 h3{margin:0;font-size:1.25rem}
+.dest-stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.dest-stat{padding:8px 10px;border-radius:9px;background:rgba(2,6,23,.6);border:1px solid rgba(148,163,184,.2)}
+.dest-stat small{display:block;font-size:.72rem;color:#94a3b8}
+.dest-stat strong{font-size:.9rem;color:#f8fafc}
+.dest-details{font-size:.82rem;color:#cbd5e1;border-top:1px solid rgba(148,163,184,.15);padding-top:8px}
+.dest-details summary{cursor:pointer;color:#7dd3fc;font-weight:700}
+.dest-details ul{margin:6px 0 0 16px;padding:0}
+.activity-sidebar{position:sticky;top:14px;max-height:85vh;overflow-y:auto;border:1px solid rgba(56,189,248,.28);border-radius:16px;background:linear-gradient(180deg,rgba(12,22,36,.96),rgba(8,14,26,.98))}
+.sidebar-stats{grid-template-columns:repeat(2,1fr)!important;gap:8px!important}
+.sidebar-stats .stat{padding:8px!important}
+.sidebar-feed{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;padding-right:4px}
+.sidebar-feed-item{padding:9px 10px;border-radius:10px;background:rgba(2,6,23,.6);border:1px solid rgba(148,163,184,.2);font-size:.8rem}
+.sidebar-feed-item strong{display:block;color:#f8fafc}
+.journal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.journal-grid .run{margin:0;background:linear-gradient(180deg,rgba(12,22,36,.95),rgba(8,14,26,.98));border:1px solid rgba(148,163,184,.22);border-radius:14px}
+@media(max-width:980px){.missions-layout{grid-template-columns:1fr}.activity-sidebar{position:static;max-height:none}}

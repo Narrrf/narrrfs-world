@@ -97,15 +97,46 @@
       .filter(l=>(!selected || String(l.level_id) === selected) && (!bandSel || String(l.config.band || l.config.tier || 1) === bandSel) && (l.config.active || selected))
       .sort((a,b)=>(Number(a.config.band||a.config.tier||1)-Number(b.config.band||b.config.tier||1))||(Number(a.config.tier||1)-Number(b.config.tier||1))||a.background.localeCompare(b.background));
     $('#destinations').innerHTML = levels.map(l=>{
-      const c=l.config, helpers=state.data.mice.filter(m=>m.background===l.background), gates=[];
-      if(c.min_fitness>0)gates.push(`Fit ${c.min_fitness}+`);
-      if(c.min_weapons>0)gates.push(`Wep ${c.min_weapons}+`);
-      if(c.min_education>0)gates.push(`Edu ${c.min_education}+`);
+      const c=l.config, helpers=state.data.mice.filter(m=>m.background===l.background);
       const activeRuns=(state.data.runs||[]).filter(r=>r.background===l.background&&!['claimed','recalled','failed_transfer'].includes(r.state));
       const readyRuns=activeRuns.filter(r=>r.ready);
       const travellingRuns=activeRuns.filter(r=>!r.ready);
-      const activeCrew=activeRuns.flatMap(r=>(r.crew||[]).map(m=>m.name)).slice(0,4).join(', ');
-      return `<article class="destination ${activeRuns.length?'active-run':''}"><div class="location-mark">${missionArt(l.background, c.image_path)}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')}) · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges">${travellingRuns.length?`<span class="badge active-glow">🧭 ${travellingRuns.length} crew${travellingRuns.length>1?'s':''} travelling${activeCrew?` (${esc(activeCrew)})`:''}</span>`:''}${readyRuns.length?`<span class="badge gold">🎁 ${readyRuns.length} crew${readyRuns.length>1?'s':''} returned · Ready to claim</span>`:''}<span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span><span class="badge">Entry ${number(c.min_crew_power||0)} · Rec ${number(c.recommended_power||0)}</span>${gates.length?`<span class="badge">${esc(gates.join(' · '))}${c.qualified_mice_required>1?` (${c.qualified_mice_required} mice)`:''}</span>`:''}${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`;
+      const activeCrew=activeRuns.flatMap(r=>(r.crew||[]).map(m=>m.name)).slice(0,3).join(', ');
+      return `<article class="destination dest-v2 ${activeRuns.length?'active-run':''}">
+        <div class="dest-banner location-mark">${missionArt(l.background, c.image_path)}</div>
+        <div class="dest-body">
+          <p class="eyebrow">GENESIS DESTINATION · ${esc(l.background)}</p>
+          <h3>${esc(c.title)}</h3>
+          <div class="badges">
+            <span class="badge gold">Band ${c.band||c.tier||1} · ${esc(c.band_name||'Expedition')}</span>
+            ${travellingRuns.length?`<span class="badge active-glow">🧭 ${travellingRuns.length} travelling${activeCrew?` (${esc(activeCrew)})`:''}</span>`:''}
+            ${readyRuns.length?`<span class="badge gold">🎁 ${readyRuns.length} ready to claim</span>`:''}
+            ${helpers.length?`<span class="badge gold">Home terrain +${c.background_bonus_pct}%</span>`:''}
+            ${!c.active?'<span class="badge danger">Draft</span>':''}
+          </div>
+          <p class="muted" style="margin:0;font-size:.86rem">${esc(c.intro)}</p>
+          <div class="dest-stat-grid">
+            <div class="dest-stat"><small>Crew</small><strong>${c.min_mice}–${c.max_mice} mice</strong></div>
+            <div class="dest-stat"><small>Duration</small><strong>${c.days.join(' / ')} days</strong></div>
+            <div class="dest-stat"><small>Entry</small><strong>${number(c.entry_cost)} dSPOINC</strong></div>
+            <div class="dest-stat"><small>Victory reward · base</small><strong>${number(c.reward_min)}–${number(c.reward_max)} dSPOINC</strong></div>
+            <div class="dest-stat"><small>Entry crew power</small><strong>${number(c.min_crew_power||0)}</strong></div>
+            <div class="dest-stat"><small>Recommended power</small><strong>${number(c.recommended_power||0)}</strong></div>
+          </div>
+          <details class="dest-details">
+            <summary>▸ Requirements &amp; training gates</summary>
+            <ul>
+              <li>${c.qualified_mice_required||1} crew member(s) must meet the gates below</li>
+              <li>Highest Genesis trait: Lv ${c.min_trait_level||1}+</li>
+              <li>Fitness training: ${c.min_fitness||0}+ pts</li>
+              <li>Weapons training: ${c.min_weapons||0}+ pts</li>
+              <li>Education training: ${c.min_education||0}+ pts</li>
+              <li>Matching background: +${c.background_bonus_pct||15}% crew power</li>
+            </ul>
+          </details>
+          <button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button>
+        </div>
+      </article>`;
     }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
   }
   async function loadCommunity() {
@@ -113,9 +144,9 @@
       const response=await fetch('/api/user/mouse-mission-stats.php',{credentials:'omit'}),j=await response.json();
       if(!response.ok||!j.success)throw Error('Community statistics unavailable');
       const d=j.data,s=d.stats;
-      $('#communityStats').innerHTML=[['Adventures launched',s.expeditions],['Adventuring holders',s.participants],['Crews returned',s.returned],['Victories',s.victories],['Defeats',s.defeats],['Crews travelling',s.active],['dSPOINC claimed',s.earned],['Items delivered',s.items_earned]].map(([label,n])=>`<div class="stat"><small>${esc(label)}</small><strong>${number(n)}</strong></div>`).join('');
-      $('#returningHeroes').innerHTML=d.heroes.map(h=>`<article class="owner-subsection"><span class="badge gold">⚔ Victory · ${esc(h.background)}</span><h3>${esc(h.title)}</h3><p class="crew">${h.crew.map(esc).join(' · ')}</p><p class="muted">Returned ${esc(new Date(h.returned_at*1000).toLocaleString())}</p><p class="journal-reward">${h.claimed?number(h.credited_dspoinc)+' dSPOINC credited':'Returned · rewards not claimed yet'}</p></article>`).join('')||'<p class="empty">The next returning crew could be yours.</p>';
-      $('#popularDestinations').textContent=d.destinations.length?'Most explored: '+d.destinations.map(l=>l.background+' ('+number(l.returns)+' returns)').join(' · '):'';
+      $('#communityStats').innerHTML=[['Launched',s.expeditions],['Heroes',s.participants],['Victories',s.victories],['Travelling',s.active],['dSPOINC claimed',s.earned],['Items',s.items_earned]].map(([label,n])=>`<div class="stat"><small>${esc(label)}</small><strong>${number(n)}</strong></div>`).join('');
+      $('#returningHeroes').innerHTML=d.heroes.map(h=>`<div class="sidebar-feed-item"><strong>${esc(h.crew.join(' · '))}</strong><span class="muted">Returned victorious · ${esc(h.background)}</span><span style="color:#fde68a">${h.claimed?number(h.credited_dspoinc)+' dSPOINC claimed':'Returned · awaiting claim'}</span><small class="muted" style="display:block">${esc(new Date(h.returned_at*1000).toLocaleString())}</small></div>`).join('')||'<p class="empty">The next returning crew could be yours.</p>';
+      $('#popularDestinations').textContent=d.destinations.length?'Most explored: '+d.destinations.map(l=>l.background+' ('+number(l.returns)+')').join(' · '):'';
     }catch{ $('#returningHeroes').textContent='The community journal is temporarily unavailable.'; }
   }
   function closeModal() {
