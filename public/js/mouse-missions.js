@@ -51,7 +51,7 @@
   }
   async function write(payload) {
     if (state.busy) return null; state.busy = true; const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]); buttons.forEach(([b])=>b.disabled=true);
-    try { const res = await request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: key() }) }); await load(); $('#squadBuilder').classList.add('hidden'); return res; }
+    try { const res = await request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: key() }) }); await load(); closeModal(); return res; }
     catch (e) { try { await load(); } catch { /* Keep the original operation error visible. */ } status(e.message.replaceAll('_', ' '), true); return null; }
     finally { state.busy = false; buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;}); }
   }
@@ -212,6 +212,7 @@
       <p class="muted" style="margin:6px 0 0">Defeat returns ${c.defeat_reward_pct}% of rolled dSPOINC and reduced drop chances. Recall costs ${number(c.recall_cost)} dSPOINC. Recorded NFT transfers fail the run.</p>
     </div>`;
     updateReadiness();
+    $('#squadBuilder').classList.remove('hidden');
     $('#squadModal').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
   }
