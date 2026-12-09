@@ -105,3 +105,32 @@
 .journal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
 .journal-grid .run{margin:0;background:linear-gradient(180deg,rgba(12,22,36,.95),rgba(8,14,26,.98));border:1px solid rgba(148,163,184,.22);border-radius:14px}
 @media(max-width:980px){.missions-layout{grid-template-columns:1fr}.activity-sidebar{position:static;max-height:none}}
+
+/* Responsive optimization: iPhone, Solana Seeker, Android & Desktop */
+*,*::before,*::after{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+img{max-width:100%;height:auto}
+@media(max-width:720px){
+  #app{padding:12px 12px 32px!important}
+  nav{display:flex;flex-wrap:wrap;gap:8px}
+  .section-title{flex-direction:column;align-items:stretch;gap:10px}
+  .section-title .controls{width:100%;display:grid;grid-template-columns:1fr;gap:8px}
+  .section-title label,.section-title select{width:100%}
+  input,select,textarea,button{font-size:16px;min-height:44px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .destinations-v2,.active-expeditions-grid,.journal-grid,.guide-grid,.sim-grid,.numeric-grid{grid-template-columns:minmax(0,1fr)!important}
+  .dest-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modal-backdrop{padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+  .modal-shell{max-height:94dvh;border-radius:14px;padding:12px}
+  .modal-header{flex-direction:column;gap:8px}
+  .modal-close{align-self:flex-end}
+  .modal-sticky-footer{margin:12px -12px -12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .modal-sticky-footer .controls{flex-direction:column;align-items:stretch}
+  .modal-sticky-footer .controls>*{width:100%;text-align:center}
+  .ab-cell{padding:4px 5px}
+  .ab-cell small{font-size:.6rem}
+  .ab-cell strong{font-size:.78rem}
+  .confirm-shell{padding:16px;border-radius:14px}
+  .confirm-shell .controls{flex-direction:column-reverse;align-items:stretch}
+  .confirm-shell .controls button{width:100%}
+}
