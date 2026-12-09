@@ -10354,6 +10354,12 @@ function showLabMessageModal({
 
               <a
                 class="btn compact ghost inline-flex items-center justify-center"
+                href="${/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname) ? `mouse-missions-sandbox.html?mouse=${encodeURIComponent(nft.token_id || '')}` : 'mouse-missions.html'}">
+                🗺️ Send to Missions
+              </a>
+
+              <a
+                class="btn compact ghost inline-flex items-center justify-center"
                 href="nerd-lab.html">
                 🧠 League Guide
               </a>

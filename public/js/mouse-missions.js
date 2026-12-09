@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const preselectMouse = new URLSearchParams(location.search).get('mouse') || '';
   const API = '/api/user/mouse-missions.php' + (demo ? '?demo=1' : '');
   const state = { data: null, level: null, token: '', busy: false };
   const $ = s => document.querySelector(s);
@@ -212,8 +213,9 @@
     const miceHtml = state.data.mice.map(m=>{
       const ab=abilityScores(m), sp=m.specialty_traits||{}, isHome=m.background===level.background;
       const pill = m.busy ? 'UNAVAILABLE' : (isHome ? `HOME TERRAIN +${c.background_bonus_pct}%` : 'READY');
+      const checked = !m.busy && preselectMouse && m.token_id === preselectMouse ? 'checked' : '';
       return `<label class="mouse-card-discord ${m.busy?'busy':''} ${isHome&&!m.busy?'home':''}">
-        <input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''}>
+        <input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''} ${checked}>
         <span class="card-pill-top">${esc(pill)}</span>
         <img class="card-portrait" src="${esc(image(m.image_url))}" alt="${esc(m.custom_name)}">
         <strong class="card-title">${esc(m.custom_name)}</strong>
