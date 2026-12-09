@@ -134,3 +134,19 @@ img{max-width:100%;height:auto}
   .confirm-shell .controls{flex-direction:column-reverse;align-items:stretch}
   .confirm-shell .controls button{width:100%}
 }
+
+/* Compact desktop & mobile NFT selector cards so portrait + traits + all 9 abilities fit cleanly on one screen */
+.discord-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mouse-card-discord{padding:10px;gap:5px;border-radius:14px}
+.card-portrait{width:136px;height:136px;aspect-ratio:1/1;margin:0 auto;border-radius:10px}
+.card-title{font-size:.95rem;margin:0}
+.card-power{font-size:1rem}
+.card-meta{font-size:.73rem}
+.trait-chip{font-size:.66rem;padding:2px 5px}
+.ability-grid-title{font-size:.65rem;margin-top:2px}
+.ability-grid-3x3{gap:4px}
+.ab-cell{padding:3px 5px;border-radius:6px}
+.ab-cell small{font-size:.58rem}
+.ab-cell strong{font-size:.74rem}
+.modal-sticky-footer{padding:10px 16px}
+.modal-sticky-footer .readiness-box{padding:8px 12px}
