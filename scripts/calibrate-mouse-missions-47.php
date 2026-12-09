@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 /**
  * Calibrate all 47 Mouse Missions backgrounds across Bands 1-6 with
- * thematic lore, multi-chapter tactical encounters, and population-tuned gates.
+ * Pinky & Brain Cheeseverse lore, 3D GLB props (Spiders, Spider Eggs,
+ * Zombies, Dragons, Glyphs, Secret Shelves, Movable Blocks), and
+ * tough Weapons/Education progression gates.
  *
  * Usage:
  *   php scripts/calibrate-mouse-missions-47.php <sandbox-sqlite-path> [--dry-run]
@@ -32,213 +34,213 @@ $presets = mm_band_presets();
  * Counts: Band 1 (8), Band 2 (9), Band 3 (9), Band 4 (8), Band 5 (7), Band 6 (6) = 47.
  */
 $catalog = [
-    // Band 1 — First Expeditions (8 worlds: starter & solo accessible, real early bite)
-    'Cheese Cartoon' => [1, 'Inkblot Cheddar Alley', 'Wobbly ink-drawn alleyways where oversized cartoon mousetraps spring on cue.', [
-        ['Slapstick Snapper', 'ambush', 165, 22, 6, 'A giant wind-up spring trap drops from a painted billboard.', 'The crew slips past the bent spring and pockets the bait.', 'The spring flings the squad back onto the sidewalk.'],
-        ['Inkwell Alley Cat', 'enrage', 215, 26, 8, 'A towering silhouette with glowing yellow eyes blocks the alley.', 'Your mice outmaneuver the cat into a barrel of wet ink.', 'The alley cat swipes the crew out of the cartoon strip.'],
+    // Band 1 — First Expeditions (8 worlds: Pinky & Brain beginner vaults, Spider Eggs, first secret shelves)
+    'Cheese Cartoon' => [1, 'Inkblot Cheddar Alley', 'Brain’s nightly plan starts here: slide the painted secret shelf to loot the Sketchbook Cheese Vault before ink-spiders hatch.', [
+        ['Hatching Ink-Spider Eggs', 'ambush', 175, 22, 6, 'Pulsing ink-stained Spider Eggs crack open behind a painted bookshelf.', 'Quick mice stomp the clutch before the swarm spreads.', 'Tiny ink-spiders chase the crew back out onto the sidewalk.'],
+        ['Inkwell Cellar Zombie', 'enrage', 225, 26, 8, 'A shambling ink-soaked Zombie lurches out of the cellar trapdoor.', 'The squad shoves a cartoon block onto the vault switch and escapes with the cheddar.', 'The zombie’s ink-slam pins the mice behind the floorboards.'],
     ]],
-    'Golf Course' => [1, 'The Eighteen-Hole Gruyere', 'Manicured greens hide mechanical gophers and sand-trap ambushes.', [
-        ['Brass Fairway Gopher', 'ambush', 175, 23, 7, 'A clockwork gopher erupts from Hole 7 swinging a 9-iron.', 'The crew jams its gears with a stray wedge of aged cheddar.', 'The gopher drives the squad straight into the water hazard.'],
-        ['Sand-Trap Sentinel', 'guard', 225, 25, 10, 'An armored bunker crab guards the golden flagstick.', 'Flanking around the bunker cracks its shell wide open.', 'The sentinel buries the crew under a wall of bunker sand.'],
+    'Golf Course' => [1, 'The Eighteen-Hole Gruyere', 'Hole 9 hides a push-block tee marker that drops into a spider-webbed caddie dungeon.', [
+        ['Bunker Spider Clutch', 'ambush', 180, 23, 7, 'Silken Spider Eggs line the sand-trap tunnel beneath the green.', 'Clever footwork clears the eggs and uncovers the stone block switch.', 'Webbing tangles the crew inside the dark bunker.'],
+        ['Fairway Turf-Gopher', 'guard', 235, 25, 10, 'An armored gopher blocks the glowing golf-glyph door.', 'Flanking around the flagstick cracks its brass shell wide open.', 'The gopher drives the squad straight into the water hazard.'],
     ]],
-    'Beach' => [1, 'Sunbleached Shell Cove', 'Warm tides wash up driftwood bandits and snapping shore-crabs.', [
-        ['Tidepool Snapper', 'ambush', 180, 24, 7, 'A red reef crab lunges out of a hollowed coconut.', 'Quick footwork tips the crab onto its back in the surf.', 'Claws pin the crew back toward the boardwalk.'],
-        ['Driftwood Seagull Baron', 'enrage', 235, 27, 9, 'A scarred gull swoops down to claim your pack rations.', 'A coordinated distract-and-dash sends the baron squawking.', 'The gull scatters the expedition across the dunes.'],
+    'Beach' => [1, 'Sunbleached Shell Cove', 'Low tide uncovers a smuggler sea-cave sealed by three shell glyph plates and shore spiders.', [
+        ['Driftwood Spider Eggs', 'ambush', 185, 24, 7, 'Barnacle-encrusted Spider Eggs pulse beside a secret driftwood wall.', 'Your mice crack the nest and align the tide-glyphs cleanly.', 'Sea-spiders swarm out and drive the crew back to the surf.'],
+        ['Tidepool Baron Crab', 'enrage', 245, 27, 9, 'A scarred reef guardian guards the sunken cheese-rum barrel.', 'A coordinated distract-and-dash claims the cave vault.', 'Heavy claws scatter the expedition across the dunes.'],
     ]],
-    'Retro Miami Backyard' => [1, 'Neon Flamingo Patio', 'Pastel lawn chairs and synth-lit pool tiles hide territorial patio pests.', [
-        ['Plastic Flamingo Drone', 'guard', 185, 23, 9, 'A solar-charged lawn flamingo snaps its steel beak.', 'The crew unhooks its battery pack cleanly.', 'Neon beams herd the squad off the patio deck.'],
-        ['Poolside Iguana', 'enrage', 240, 28, 9, 'A sun-baked iguana lashes its tail beside the diving board.', 'The crew lures it into the shallow end and claims the stash.', 'A heavy tail sweep knocks the mice into the skimmer net.'],
+    'Retro Miami Backyard' => [1, 'Neon Flamingo Patio', 'Twist the pink flamingo to swing open a secret patio hatch into a synth-lit cellar.', [
+        ['Poolside Neon Spider', 'guard', 190, 23, 9, 'A neon-striped Spider weaves glowing webs over the cellar stairs.', 'The crew cuts the anchor threads and slips into the cellar.', 'Sticky synth-silk herds the squad back up to the pool deck.'],
+        ['Skimmer-Net Zombie', 'enrage', 250, 28, 9, 'A sun-dazed cellar Zombie lunges beside the secret block lever.', 'The crew drops a patio block on the switch and raids the cooler.', 'The zombie’s lunges force a hasty retreat over the fence.'],
     ]],
-    'Poker Lounge' => [1, 'Velvet Felt Backtable', 'Smoke-hazed baize tables where crooked chip-stacks hide sharp claws.', [
-        ['Sleight-of-Paw Croupier', 'tactical', 190, 24, 8, 'A tuxedoed ferret shuffles razor-edged playing cards.', 'The crew calls his bluff and flips the velvet table.', 'Marked cards catch the squad flat-footed.'],
-        ['Loaded Chip Golem', 'guard', 245, 28, 11, 'Stacked clay chips animate into a rattling bouncer.', 'A clean strike to its bottom stack topples the colossus.', 'Heavy chip stacks wall the crew out of the lounge.'],
+    'Poker Lounge' => [1, 'Velvet Felt Backtable', 'Pinky swore the secret cigar-shelf behind the bar leads straight to the Syndicate’s cheddar chips.', [
+        ['Four-Suit Glyph Trap', 'tactical', 195, 24, 8, 'A rigged poker-glyph door flips razor cards across the secret corridor.', 'Reading the suit sequence disarms the lock cleanly.', 'Marked cards catch the squad flat-footed in the dark hall.'],
+        ['Velvet-Web Widow', 'guard', 255, 28, 11, 'A bloated Velvet Spider guards its Egg sac atop the chip safe.', 'A clean flank clears the web and cracks the safe open.', 'Thick silk walls the crew out of the backroom lounge.'],
     ]],
-    'Club' => [1, 'Bassline Velvet Rope', 'Subwoofer shockwaves rattle the dancefloor while bouncers patrol the VIP booth.', [
-        ['Velvet-Rope Bouncer', 'guard', 195, 25, 10, 'A broad-shouldered badger blocks the strobing entrance.', 'The crew ducks under his clipboard and slips inside.', 'The bouncer tosses the squad onto the cobblestone street.'],
-        ['Subwoofer Siren', 'ambush', 245, 29, 8, 'A feedback shriek erupts from the DJ booth speakers.', 'Your mice pull the main power cable just in time.', 'The bass drop shakes the crew off the stage.'],
+    'Club' => [1, 'Bassline Velvet Rope', 'Subwoofer bass shakes loose a hidden wall block behind the DJ booth leading to a sub-basement vault.', [
+        ['Subwoofer Cave Spider', 'guard', 200, 25, 10, 'A bass-armored Spider guards the speaker-crawlspace entrance.', 'The crew ducks under its legs and slides the secret block.', 'Shockwaves toss the squad onto the cobblestone street.'],
+        ['VIP Glowstick Zombie', 'ambush', 255, 29, 8, 'A neon-eyed Zombie erupts from behind a stack of glowing crates.', 'Your mice pull the breaker and loot the backstage cheese stash.', 'The zombie horde corners the crew near the coat check.'],
     ]],
-    'Music Lab' => [1, 'Resonance Sound Vault', 'Tuning-fork corridors vibrate with rogue sonic experiments.', [
-        ['Metronome Stalker', 'tactical', 190, 24, 9, 'A ticking brass pendulum sweeps the studio floor.', 'Counting the beat lets your mice slip cleanly through.', 'Off-beat swings catch the crew mid-stride.'],
-        ['Amplifier Howler', 'enrage', 250, 30, 10, 'A feedback-charged hound prowls the mixing console.', 'Dampening foams muffle its howl and end the duel.', 'Overdriven chords force a hasty retreat.'],
+    'Music Lab' => [1, 'Resonance Sound Vault', 'Step on the glowing acoustic glyph plates in tempo to open Narrrf’s underground rehearsal dungeon.', [
+        ['Acoustic Glyph Sentinel', 'tactical', 195, 24, 9, 'A ticking brass metronome guards the floor-glyph puzzle.', 'Counting the beat unlocks the secret shelf passage.', 'Off-beat swings catch the crew mid-step on the plates.'],
+        ['Feedback Fang-Spider', 'enrage', 260, 30, 10, 'A shriek-charged Spider nests inside the giant amplifier cave.', 'Dampening foams muffle its screech and clear the vault.', 'Overdriven chords force a hasty retreat up the stairs.'],
     ]],
-    'Racetrack' => [1, 'Checkered Pitlane', 'Hot rubber and oil slicks turn every chicane into a high-speed ambush.', [
-        ['Grease-Monkey Pit Viper', 'ambush', 200, 26, 8, 'A coiled mech-snake strikes from behind a stack of slicks.', 'The crew dodges the lunge and seals the pit box.', 'Hot oil slows the mice down for a bruising hit.'],
-        ['Turbo Pace-Buggy', 'enrage', 260, 31, 10, 'An unmanned RC racer barrels down the main straight.', 'Spikes across the apex flip the buggy into the gravel.', 'The pace-buggy clips the squad at full throttle.'],
-    ]],
-
-    // Band 2 — Trailblazers (9 worlds: tuned for Lv 10-15 Fitness crews; tough without full squad/home terrain)
-    'Dark Forest' => [2, 'The Whispering Rindwood', 'Moonlit pines conceal prowling owls and mossy root-traps.', [
-        ['Bramble Boar', 'ambush', 195, 22, 12, 'A tusked boar bursts out of the fern thicket.', 'Fitness-trained mice sidestep the charge and counter.', 'Tusks drive the crew back to the forest edge.'],
-        ['Hollow-Oak Owl', 'guard', 235, 25, 15, 'Silent wings descend from the canopy above the shrine.', 'The squad rallies under the roots and claims the cache.', 'Talons scatter the crew into the fog.'],
-    ]],
-    'Jungle' => [2, 'Canopy Vine Spire', 'Humid emerald vines hide dart-spitting flora and river stalkers.', [
-        ['Thorn-Dart Frog', 'ambush', 200, 23, 12, 'Brightly spotted frogs launch barbs from bromeliad cups.', 'Quick reflexes deflect the first volley.', 'Venomous barbs sap the crew’s stamina.'],
-        ['Emerald Jaguar Stalker', 'enrage', 245, 26, 14, 'Amber eyes lock onto the expedition from a mossy bough.', 'Flare torches and coordinated flanks drive it off.', 'The jaguar corners the squad above the waterfall.'],
-    ]],
-    'Desert' => [2, 'Sunken Dune Cistern', 'Blistering sands guard buried spice vaults and scorpion nests.', [
-        ['Dune-Glass Scorpion', 'ambush', 205, 23, 13, 'A translucent stinger rises straight out of the sand.', 'The crew snaps its tail joint before it can strike twice.', 'Sandstorms blind the mice as the stinger lands.'],
-        ['Mirage Sand-Wyrm', 'guard', 250, 26, 16, 'Rippling dunes part around an armored desert worm.', 'Concentrated strikes crack its sun-baked plates.', 'The wyrm drags the cistern chest beneath the dunes.'],
-    ]],
-    'Philadelphia Skyline' => [2, 'Bell-Tower Rooftops', 'Wind-whipped ledges above neon avenues demand nerve and endurance.', [
-        ['Gargoyle Pigeon Flock', 'ambush', 200, 22, 13, 'Armored rooftop birds dive-bomb the fire escape.', 'Tight formation holds the narrow ledge.', 'Gusts knock the crew down two flights of stairs.'],
-        ['Crane-Boom Enforcer', 'guard', 245, 26, 16, 'A steel-plated construction drone blocks the skyline bridge.', 'Flanking along the girders exposes its wiring.', 'Hydraulic claws force a retreat down the elevator shaft.'],
-    ]],
-    'Stadium' => [2, 'Floodlight Arena Bowl', 'Roaring bleachers echo as iron mascots defend the midfield vault.', [
-        ['Iron Mascot Linebacker', 'guard', 210, 23, 15, 'A padded bronze bull charges out of the home tunnel.', 'Crisp footwork breaks its tackle and clears midfield.', 'The linebacker flattens the crew at the ten-yard line.'],
-        ['Jumbotron Drone Swarm', 'tactical', 245, 25, 14, 'Spotlights lock on while aerial drones triangulate.', 'Cutting the floodlight relay drops the swarm.', 'Blinding glare disrupts the squad’s counterattack.'],
-    ]],
-    'Underground Club' => [2, 'Subterranean Cheese Cellar', 'Laser-lit brick vaults where syndicate enforcers guard vintage wheels.', [
-        ['Laser-Grid Hound', 'ambush', 210, 24, 13, 'A cyber-collared hound leaps through crimson beams.', 'Athletic leaps clear the beams and stun the hound.', 'The hound pins the crew against the vault door.'],
-        ['Cellar Enforcer Rat', 'enrage', 255, 27, 15, 'A scarred cellar boss swings a heavy brass crowbar.', 'Outlasting his fury opens the vintage wheel rack.', 'His enraged flurry forces the mice up the stairwell.'],
-    ]],
-    'Boxing Ring' => [2, 'Championship Canvas', 'Roped corners where heavyweight clockwork brawlers test raw Fitness.', [
-        ['Brass-Knuckle Sparbot', 'guard', 215, 24, 16, 'A piston-driven boxer steps out from the red corner.', 'Body shots wear down its heavy chest guard.', 'Uppercuts send the crew reeling through the ropes.'],
-        ['Bell-Ringer Heavyweight', 'enrage', 260, 28, 15, 'The reigning champ enters with thunderous gloves.', 'Surviving the late-round surge wins the belt.', 'A knockout hook ends the bout early.'],
-    ]],
-    'Golden River Casino' => [2, 'Paddlewheel Vault Deck', 'Gilded riverboat halls hide rigged roulette traps and river-pirate guards.', [
-        ['Roulette-Wheel Automaton', 'tactical', 210, 24, 14, 'Spinning ivory balls fire like shrapnel across the carpet.', 'Timing the spin lets the crew jam the wheel.', 'Shrapnel sprays the squad before cover is reached.'],
-        ['Riverboat Captain Gizzard', 'enrage', 260, 27, 16, 'A heavily armed pelican captain guards the paddlewheel safe.', 'The crew locks his cutlass and claims the chips.', 'Captain Gizzard drives the squad overboard.'],
-    ]],
-    'Easter Island' => [2, 'Basalt Moai Ridge', 'Ancient stone heads hum with tidal resonance under stormy skies.', [
-        ['Moss-Clad Stone Imp', 'ambush', 215, 24, 14, 'Carved basalt figures detach from the cliffside.', 'High-speed dodges shatter the ambusher on impact.', 'Falling stone chips bruise the vanguard.'],
-        ['Monolith Tide Guardian', 'guard', 265, 28, 17, 'A towering Moai awakens with glowing turquoise eyes.', 'Striking its weathered base topples the giant.', 'The monolith seals the ridge trail in stone.'],
+    'Racetrack' => [1, 'Checkered Pitlane', 'Push the spare tire-block onto the pit scale to drop into the underground fuel-cheese tunnel.', [
+        ['Pit-Tunnel Spider Eggs', 'ambush', 205, 26, 8, 'Oily Spider Eggs cling to the tunnel ceiling above the secret block.', 'Quick reflexes burst the eggs before the hatchlings drop.', 'Hot oil slows the mice down for a bruising ambush hit.'],
+        ['Trackside Pit Zombie', 'enrage', 265, 31, 10, 'A tire-armored Zombie lumbers out of the dark garage vault.', 'Spikes across the tunnel drop the zombie and open the prize crate.', 'The zombie’s wrench swings force a pitlane retreat.'],
     ]],
 
-    // Band 3 — Veterans (9 worlds: Fitness + early Weapons required; anti-carry 2 mice)
-    'Ancient City' => [3, 'The Vaults of Crumbledor', 'Sunken marble aqueducts guarded by bronze phalanxes and trapped pillars.', [
-        ['Bronze Spear Sentinel', 'guard', 255, 22, 20, 'A towering bronze automaton lowers a gilded spear.', 'Weapons training pierces the joints behind its shield.', 'Spear thrusts hold the narrow bridge against you.'],
-        ['Aqueduct Chimera', 'ambush', 280, 24, 18, 'A stone-winged beast drops from the broken archway.', 'Your veterans absorb the ambush and drive it down.', 'Winged strikes scatter the squad into the canal.'],
-        ['Vault-Keeper Sphinx', 'enrage', 300, 26, 22, 'The ancient sphinx rises to protect the inner treasury.', 'Focused strikes crack its marble mask.', 'Its final roar collapses the exit passage.'],
+    // Band 2 — Trailblazers (9 worlds: Cave spiders, block puzzles, first Zombies & Wyrmlings)
+    'Dark Forest' => [2, 'The Whispering Rindwood', 'Hollow oak roots hide a mossy glyph stone leading into a deep Spider-Egg cave.', [
+        ['Rindwood Spider Nest', 'ambush', 210, 23, 12, 'Dozens of glowing Spider Eggs quiver beneath a giant root-arch.', 'Fitness-trained mice smash the clutch before the ambush triggers.', 'Spiderlings swarm the crew back to the forest edge.'],
+        ['Moss-Scale Wyrmling', 'guard', 255, 26, 15, 'A young cave Dragon coils atop the secret shelf of ancient acorns.', 'The squad rallies under the roots and claims the woodland cache.', 'Fiery breath scatters the crew into the fog.'],
     ]],
-    'Ancient Greece' => [3, 'Acropolis Marble Trial', 'Sunlit colonnades where hoplite constructs test steel and shieldcraft.', [
-        ['Hoplite Bronze Phalanx', 'guard', 260, 22, 22, 'Interlocking shields seal the temple steps.', 'Flanking Weapons fire splits the phalanx apart.', 'The phalanx pushes the squad down the steps.'],
-        ['Oracle Flame Hound', 'ambush', 285, 24, 18, 'Braziers ignite as a two-headed hound springs.', 'Fitness and steel blunt its opening pounce.', 'Searing fangs overwhelm the tired vanguard.'],
+    'Jungle' => [2, 'Canopy Vine Spire', 'Leap across vine chasms to slide a temple shelf open into a humid spider-infested ruin.', [
+        ['Poison-Dart Tarantula', 'ambush', 215, 24, 12, 'Bright tarantulas drop from bromeliad ledges above the glyph door.', 'Quick reflexes deflect the opening ambush.', 'Venomous barbs sap the crew’s stamina on the rope bridge.'],
+        ['Temple-Ruin Zombie', 'enrage', 265, 27, 14, 'An ancient mossy Zombie rises beside the pushable altar block.', 'Shoving the altar block seals the crypt and unlocks the idol.', 'The zombie corners the squad above the waterfall.'],
     ]],
-    'Backroom Mafia Casino' => [3, 'Syndicate Ledger Room', 'Velvet curtains hide armed enforcers and reinforced safe-doors.', [
-        ['Tommy-Gun Puppeteer', 'ambush', 260, 23, 19, 'Clockwork mobsters open fire from behind poker tables.', 'Veterans dive into cover and disarm the flank.', 'Crossfire pins the expedition behind overturned chairs.'],
-        ['Don Mozzarella’s Vault Guard', 'guard', 310, 26, 24, 'An iron-plated safe-cracker wields a pneumatic hammer.', 'Trained Weapons shatter its hydraulic chestplate.', 'One hammer blow cracks the floor beneath the crew.'],
+    'Desert' => [2, 'Sunken Dune Cistern', 'Push three sandstone blocks into place before the cave floods, then purge the Scorpion-Spider den.', [
+        ['Sand-Silk Spider Eggs', 'ambush', 220, 24, 13, 'Translucent Spider Eggs gleam inside a secret shelf niche.', 'The crew clears the eggs and locks the first sandstone block.', 'Sandstorms blind the mice as venomous fangs strike.'],
+        ['Dune-Glass Wyrm', 'guard', 270, 27, 16, 'A sand-armored Dragon guards the buried spice & cheddar vault.', 'Concentrated strikes crack its sun-baked scales.', 'The wyrm drags the cistern chest beneath the shifting dunes.'],
     ]],
-    'Battle of the High Seas' => [3, 'Kraken Gale Galleon', 'Splintered decks pitch in lightning storms while sea-beasts board.', [
-        ['Barnacle Deckhand', 'guard', 265, 23, 21, 'Coral-armored sailors rush across the mainmast.', 'Sharp blades cleave through their barnacle plates.', 'A wave sweeps the crew into the bilge.'],
-        ['Abyssal Kraken Tentacle', 'enrage', 315, 27, 20, 'A massive tentacle slams down onto the quarterdeck.', 'Severing its suckers forces the beast back below.', 'The tentacle crushes the mast and ends the raid.'],
+    'Philadelphia Skyline' => [2, 'Bell-Tower Rooftops', 'Climb cracked belfry shafts into a hidden attic dungeon sealed by a brass Liberty glyph.', [
+        ['Belfry Web-Stalker', 'ambush', 215, 23, 13, 'Giant rooftop Spiders rappel down the bell-tower rafters.', 'Tight formation holds the narrow stone ledge.', 'Gusts and webbing knock the crew down two flights of stairs.'],
+        ['Clocktower Gargoyle Drake', 'guard', 265, 27, 16, 'A stone-winged miniature Dragon perches over the secret attic vault.', 'Flanking along the girders breaks its stone plating.', 'Swooping claws force a retreat down the elevator shaft.'],
     ]],
-    'Battlefield' => [3, 'Barbed Trench Sector 4', 'Muddy craters and artillery shells test veteran grit and firepower.', [
-        ['Trench Sapper Drone', 'ambush', 265, 24, 19, 'Burrowed mines pop from the mud as sappers rush.', 'Fitness spares the crew from the shrapnel wave.', 'Blasts rock the trench before counterfire lands.'],
-        ['Ironclad Siege Walker', 'guard', 320, 26, 25, 'A riveted walking tank rumbles over the sandbags.', 'Armor-piercing Weapons blows drop the walker.', 'Heavy cannon fire forces an orderly retreat.'],
+    'Stadium' => [2, 'Floodlight Arena Bowl', 'Beneath the 50-yard turf lies a forgotten gladiator dungeon locked by heavy iron weight-blocks.', [
+        ['Locker-Room Zombies', 'guard', 225, 24, 15, 'Armored undead linemen shamble out of the subterranean tunnel.', 'Crisp footwork breaks their tackle and clears the block switch.', 'Undead blockers flatten the crew at the ten-yard line.'],
+        ['Jumbotron Glyph Swarm', 'tactical', 260, 26, 14, 'Aerial drones flash blinding stadium glyphs across the dark turf.', 'Cutting the floodlight relay drops the swarm.', 'Blinding glare disrupts the squad’s counterattack.'],
     ]],
-    'Desert Battlefield' => [3, 'Scorched Oasis Redoubt', 'Mirages shimmer above rusted war-rigs and buried ammo dumps.', [
-        ['Sand-Raider Buggy', 'ambush', 270, 24, 20, 'Spiked dune raiders circle at blistering speed.', 'Precision shots burst its tires mid-drift.', 'Rammed bumpers scatter the crew across the ridge.'],
-        ['Siege Scorpion Mech', 'enrage', 325, 27, 23, 'A twin-cannon desert mech locks onto your position.', 'Surviving its enraged overdrive cracks the reactor.', 'Plasma volleys melt the crew’s forward cover.'],
+    'Underground Club' => [2, 'Subterranean Cheese Cellar', 'A rotating wine-rack shelf drops into the Syndicate’s zombie-and-spider aging caverns.', [
+        ['Cellar Spider Clutch', 'ambush', 225, 25, 13, 'Giant Spider Eggs pulse behind dusty vintage cheese racks.', 'Athletic leaps clear the web traps and crush the eggs.', 'Cellar spiders pin the crew against the oak barrel wall.'],
+        ['Vintage Vault Zombie', 'enrage', 275, 28, 15, 'A roaring undead cellar boss swings a heavy brass crowbar.', 'Outlasting his fury opens the secret wheel rack.', 'His enraged flurry forces the mice back up the stairwell.'],
     ]],
-    'Prison Cell' => [3, 'Iron-Bar Block Nine', 'Clanging cellblocks where armored wardens patrol every catwalk.', [
-        ['Riot-Shield Turnkey', 'guard', 270, 23, 24, 'A heavy warden advances behind steel riot plating.', 'Flanking angles pry the shield out of his grip.', 'Baton strikes lock the squad back behind bars.'],
-        ['Watchtower Search-Golem', 'tactical', 310, 26, 21, 'Swinging spotlights direct automated turret sweeps.', 'Disabling the junction box ends the lockdown.', 'Crossfire traps the crew in the exercise yard.'],
+    'Boxing Ring' => [2, 'Championship Canvas', 'Pry up the canvas mat to drop into an underground fight-pit guarded by heavy stone blocks.', [
+        ['Brass-Knuckle Sparbot', 'guard', 230, 25, 16, 'A piston-driven brawler guards the pit’s secret stair.', 'Body shots wear down its heavy chest guard.', 'Uppercuts send the crew reeling through the ropes.'],
+        ['Pit-Cellar Zombie Champ', 'enrage', 280, 29, 15, 'The undead heavyweight rises from behind a collapsed brick wall.', 'Surviving the late-round surge wins the underground belt.', 'A knockout hook ends the bout early.'],
     ]],
-    'Snowy Gulag Camp' => [3, 'Frostbite Perimeter', 'Subzero blizzards sap warmth while armored sleds patrol the wire.', [
-        ['Frost-Wolf Pack', 'ambush', 275, 25, 19, 'White-furred wolves lunge silently from snowdrifts.', 'Thick endurance weathers the freezing ambush.', 'The pack drives the crew back into the blizzard.'],
-        ['Ice-Breaker Halftrack', 'guard', 330, 27, 24, 'An armored snowcat grinds toward the supply bunker.', 'Veterans jam its treads and claim the rations.', 'Plow blades sweep the squad off the ridge.'],
+    'Golden River Casino' => [2, 'Paddlewheel Vault Deck', 'Align three roulette glyph rings under the hull to drain the flooded river-spider cave.', [
+        ['Roulette Glyph Trap', 'tactical', 225, 25, 14, 'Spinning ivory glyphs fire shrapnel across the secret deck hatch.', 'Timing the spin lets the crew jam the lock.', 'Shrapnel sprays the squad before cover is reached.'],
+        ['Bilge Spider Matriarch', 'enrage', 280, 28, 16, 'A bloated river Spider guards its Egg nest inside the gold safe.', 'The crew clears the nest and claims the riverboat stash.', 'Webbing and fangs drive the squad overboard.'],
     ]],
-    'Samurai District' => [3, 'Crimson Lantern Dojo', 'Cherry blossoms drift across duelists’ courtyards where precision rules.', [
-        ['Ronin Steel-Puppet', 'tactical', 275, 25, 21, 'A katana-wielding construct reads your stance.', 'Disciplined counterstrikes break its guard.', 'Lightning iaijutsu cuts short the expedition.'],
-        ['Shogun Armor Guardian', 'guard', 335, 28, 25, 'Lacquered o-yoroi armor gleams beneath the pagoda.', 'Veterans split the seams with relentless Weapons skill.', 'Heavy naginata sweeps guard the shrine steps.'],
-    ]],
-
-    // Band 4 — Elite Expeditions (8 worlds: Weapons + Education + Genetic Gear)
-    'Lab' => [4, 'Sector-X Containment Wing', 'Humming containment tubes crack open as rogue gene-beasts break loose.', [
-        ['Mutant Serum Hound', 'ambush', 300, 24, 24, 'Bio-luminescent hounds burst through shattered glass.', 'High Fitness and Gear deflect the toxic bite.', 'Acidic claws force an emergency airlock seal.'],
-        ['Automated Lab Turret', 'tactical', 330, 25, 26, 'Laser-guided arms calibrate around your crew’s pattern.', 'Education skills scramble its targeting matrix.', 'Locked beams shred the squad’s approach.'],
-        ['Alpha Chimera Specimen', 'enrage', 360, 28, 28, 'A multi-limbed experiment breaks its titanium chains.', 'Combined Weapons and Gear bring the specimen down.', 'Its enraged rampage clears the containment wing.'],
-    ]],
-    'Comic-style Cheese Lab' => [4, 'Halftone Reactor Core', 'Pop-art panels crackle with unstable cheese-plasma and mad contraptions.', [
-        ['Zap-Ray Automaton', 'tactical', 305, 25, 25, 'Speech-bubble alarms blare as arc coils charge.', 'Smart Education counters redirect the arc.', 'Chain lightning jolts the crew off the catwalk.'],
-        ['Mega-Fondue Mech', 'guard', 355, 27, 30, 'A bubbling vat-mech rolls on reinforced treads.', 'Weapons mastery cracks its pressurized boiler.', 'Superheated cheese seals the vault exit.'],
-    ]],
-    'Cannabis Lab' => [4, 'Botanical Bio-Dome', 'Dense aromatic mist hides carnivorous flora and spore-cloud guardians.', [
-        ['Spore-Cloud Stalker', 'ambush', 310, 25, 24, 'Razor vines whip out from glowing hydroponic racks.', 'Endurance and antidote gear keep the crew sharp.', 'Drowsy spores stall the squad in the mist.'],
-        ['Greenhouse Warden Mech', 'tactical', 355, 27, 27, 'UV emitters flare while pruning blades spin.', 'Tactical overrides shut down the UV grid.', 'Searing beams force a retreat through the airlock.'],
-    ]],
-    'Dark City' => [4, 'Midnight Spire Overpass', 'Rain-slicked gargoyles watch neon-lit alleys ruled by shadow syndicates.', [
-        ['Shadow-Cloak Assassin', 'ambush', 315, 26, 24, 'Silent blades flash from the fire-escape shadows.', 'Alert veterans parry the opening strike.', 'Ambush wounds force the squad off the rooftops.'],
-        ['Obsidian Enforcer Mech', 'guard', 365, 28, 30, 'Stealth armor absorbs stray shots in the downpour.', 'High Weapons penetration cracks its chest core.', 'Rail-batons shatter the overpass railing.'],
-    ]],
-    'Dark Mansion' => [4, 'Candlelit Parlour Crypt', 'Creaking floorboards and animated portraits guard forbidden heirlooms.', [
-        ['Animated Suit of Mail', 'guard', 315, 25, 29, 'Empty knight armor steps off its velvet pedestal.', 'Flanking precision unpins its helm and breastplate.', 'Greatsword arcs drive the crew back down the stairs.'],
-        ['Cursed Chandelier Wraith', 'tactical', 360, 28, 26, 'Spinning wax-blades hover beneath whispered hexes.', 'Education counters shatter its binding sigil.', 'Hexed flames chase the expedition out the foyer.'],
-    ]],
-    'Haunted Castle' => [4, 'Gargoyle Keep Battlements', 'Spectral bells toll across shattered battlements where undead knights march.', [
-        ['Spectral Halberdier', 'guard', 320, 26, 30, 'Translucent armor rattles at the drawbridge gate.', 'Weapons and Genetic Gear cut through ghostly mail.', 'The halberdier holds the narrow stone arch.'],
-        ['Crypt Necro-Alchemist', 'tactical', 365, 29, 27, 'Arcane sigils flare around the keep’s belltower.', 'Education breaks the ritual before it peaks.', 'Cursed bolts drain the crew’s remaining resolve.'],
-    ]],
-    'Mystical Forest' => [4, 'Starlight Elder Grove', 'Ancient runestones float above bioluminescent streams and guardian stags.', [
-        ['Runestone Dryad', 'tactical', 320, 26, 26, 'Floating runes weave illusions between the oaks.', 'Education pierces the illusions and strikes true.', 'Entangling roots trap the lost expedition.'],
-        ['Crystal-Antler Stag', 'enrage', 375, 29, 28, 'A towering silver stag defends the heart-shrine.', 'Relentless focus breaks its enraged charge.', 'Blinding starlight drives the crew from the grove.'],
-    ]],
-    'Mushroom Magic' => [4, 'Mycelium Spore Sanctum', 'Giant glowing caps pulse with arcane spores and fungal golems.', [
-        ['Mycelium Hex-Caster', 'tactical', 325, 26, 26, 'Floating toadstool mages chant harmonic spells.', 'Counter-spells disrupt the fungal choir.', 'Arcane spores scatter the crew’s formation.'],
-        ['Goliath Morel Colossus', 'guard', 380, 30, 31, 'A dense spore-armored giant blocks the sanctum.', 'Heavy Weapons and attack gear cleave its cap.', 'Regenerating bark walls off the treasure ring.'],
+    'Easter Island' => [2, 'Basalt Moai Ridge', 'Push a fallen Moai eye-block into its glyph socket to unseal the volcanic spider cavern.', [
+        ['Volcanic Spider Eggs', 'ambush', 230, 25, 14, 'Heat-hardened Spider Eggs glow inside the obsidian fissure.', 'High-speed dodges shatter the ambushers on impact.', 'Scorching ash and spiders bruise the vanguard.'],
+        ['Basalt Cave Dragon', 'guard', 285, 29, 17, 'A young magma Dragon awakens behind the sliding stone shelf.', 'Striking its weathered chest scales topples the beast.', 'The dragon seals the ridge trail in molten stone.'],
     ]],
 
-    // Band 5 — Master Expeditions (7 worlds: Deep multi-tree + strong Genetic Gear; 3 qualified mice)
-    'Burning Warcamp' => [5, 'Ashen Siege Bastion', 'Blazing catapults and molten barricades guard the warlord’s inner tent.', [
-        ['Cinder-Shield Vanguard', 'guard', 350, 28, 34, 'Red-hot shields form a wall before the siege gate.', 'Master Weapons fire shatters the molten plating.', 'Seething flames push the vanguard back.'],
-        ['Siege Warlord Pyre', 'enrage', 400, 32, 32, 'A towering armored brute swings a flaming mace.', 'Sustained fury breaks him below forty percent HP.', 'His enraged whirlwind clears the ash courtyard.'],
+    // Band 3 — Veterans (9 worlds: Weapons + Fitness mandatory; Zombies, Spider Queens & Dragons punish weak Weapons)
+    'Ancient City' => [3, 'The Vaults of Crumbledor', 'Brain’s grand blueprint: flood-blocks, marble glyphs, undead phalanxes, and a Catacomb Dragon.', [
+        ['Undead Bronze Zombies', 'guard', 280, 24, 24, 'Risen bronze-armored Zombies raise shields across the aqueduct bridge.', 'Trained Weapons pierce straight through their corroded plating.', 'Without real Weapons, your strikes bounce off their bronze shields.'],
+        ['Aqueduct Spider Nest', 'ambush', 300, 26, 20, 'Giant Catacomb Spiders drop from egg clusters in the arched ceiling.', 'Your veterans absorb the ambush and burn out the nest.', 'Webbing and venomous bites scatter the squad into the canal.'],
+        ['Crumbledor Vault Dragon', 'enrage', 340, 29, 26, 'An ancient stone-scaled Dragon rises to guard the inner cheese treasury.', 'Focused steel and grit crack its marble-hard scales.', 'Its final roar collapses the exit passage.'],
     ]],
-    'Medieval Warfield' => [5, 'Iron Crown Siege Line', 'Trebuchet barrages shake the muddy hill as heavy cavalry charges.', [
-        ['Armored Siege Lancer', 'ambush', 355, 29, 32, 'Barded war-steeds thunder out of the smoke.', 'Elite Fitness and defense gear absorb the impact.', 'The lance charge splits the crew apart.'],
-        ['Trebuchet Bastion Captain', 'guard', 405, 31, 36, 'Plate-armored knights guard the high banner hill.', 'Coordinated flanking cracks the iron line.', 'Crossbow volleys pin the mice behind broken shields.'],
-        ['Dragon-Banner Champion', 'tactical', 420, 33, 34, 'The royal champion directs shifting shield formations.', 'Education mastery predicts every feint.', 'The champion’s counter-formation breaks the assault.'],
+    'Ancient Greece' => [3, 'Acropolis Marble Trial', 'Align Apollo sun-glyphs on rotating pillars to lower the spear-gate past undead hoplites.', [
+        ['Hoplite Zombie Phalanx', 'guard', 285, 25, 25, 'Undead Spartans lock bronze shields before the secret temple shelf.', 'Flanking Weapons fire splits the phalanx apart.', 'Heavy spears push an under-armed squad down the steps.'],
+        ['Temple Spider-Brood', 'ambush', 310, 27, 21, 'Venomous Arachne spawns burst out of marble Egg urns.', 'Fitness and steel blunt their opening pounce.', 'Searing fangs overwhelm the tired vanguard.'],
     ]],
-    'Execution Chamber' => [5, 'The Pendulum Vault', 'Swinging iron blades and stone judges punish a single misstep.', [
-        ['Iron Maiden Automaton', 'guard', 360, 29, 35, 'Spiked bronze doors snap shut along the corridor.', 'Sharp Weapons wedge the hinges wide open.', 'Hydraulic jaws clamp down on the vanguard.'],
-        ['Grand Inquisitor Shade', 'tactical', 415, 33, 33, 'Arcane chains lash out to silence untrained casters.', 'Deep Education counters turn his chains aside.', 'Runic shackles force a desperate escape.'],
+    'Backroom Mafia Casino' => [3, 'Syndicate Ledger Room', 'Pull the fake ledger on the Don’s secret bookshelf to enter the armored zombie-and-spider tunnel.', [
+        ['Mobster Zombie Enforcers', 'ambush', 285, 26, 22, 'Undead Tommy-gunners open fire from behind overturned poker tables.', 'Veterans dive into cover, return fire, and disarm the flank.', 'Crossfire pins the expedition behind splintered chairs.'],
+        ['Vault-Keeper Spider Mech', 'guard', 335, 29, 27, 'An iron-plated mechanical Spider guards the Don’s cheddar safe.', 'Trained Weapons shatter its hydraulic carapace.', 'One piston-fang strike cracks the floor beneath the crew.'],
     ]],
-    'Futuristic City' => [5, 'Orbital Skyway Citadel', 'Mag-lev rails and plasma-shielded mechs protect the skyline core.', [
-        ['Plasma-Shield Interceptor', 'tactical', 365, 30, 33, 'Hovering drones weave adaptive energy barriers.', 'Education disrupts the shield modulation frequency.', 'Plasma sweeps overheat your gear.'],
-        ['Titan Exo-Frame MK-IX', 'guard', 425, 33, 38, 'A skyscraper-tall security mech locks the skyway.', 'Heavy Weapons and Attack items melt its knee servos.', 'Railgun fire seals the orbital lift.'],
+    'Battle of the High Seas' => [3, 'Kraken Gale Galleon', 'Counterbalance cannon-ball blocks below decks to unlock the haunted cargo hold.', [
+        ['Barnacle Pirate Zombies', 'guard', 290, 25, 24, 'Drowned undead sailors rush across the splintered mainmast.', 'Sharp Weapons cleave through their coral-encrusted armor.', 'A wave sweeps poorly armed mice into the flooded bilge.'],
+        ['Deep-Sea Wyrm', 'enrage', 345, 30, 24, 'A horned sea-Dragon coils over the Captain’s secret chest.', 'Severing its fins forces the beast back below.', 'The sea-Dragon crushes the mast and ends the raid.'],
     ]],
-    'Post-Apocalyptic' => [5, 'Wasteland Reactor Ruins', 'Irradiated scrapyards conceal scav-lords and mutated juggernauts.', [
-        ['Scrap-Jaw Ambushers', 'ambush', 365, 31, 31, 'Armored scavs drop from rusted highway overpasses.', 'Master Fitness shrugs off the brutal opening strike.', 'Jagged scrap nets trap the forward scouts.'],
-        ['Reactor Core Juggernaut', 'enrage', 430, 34, 35, 'A glowing mutant titan guards the pre-war vault.', 'Unbroken focus survives its meltdown rage.', 'Radiation surges force the squad out of the crater.'],
+    'Battlefield' => [3, 'Barbed Trench Sector 4', 'Breach reinforced bunker doors, shoot through Trench Zombies, and clear the subterranean nest.', [
+        ['Trench Zombie Horde', 'ambush', 290, 27, 22, 'Helmeted undead soldiers claw out of collapsed bunker tunnels.', 'Fitness and steady fire drop the horde before they close in.', 'Shrapnel and zombies rock the trench before counterfire lands.'],
+        ['Ironclad Siege Dragon', 'guard', 350, 29, 28, 'A riveted steel-plated Dragon blocks the command bunker’s secret block.', 'Armor-piercing Weapons blows drop the armored beast.', 'Heavy flak fire forces an orderly retreat.'],
     ]],
-    'Psychodelic Mushrooms' => [5, 'Kaleidoscope Dream Rift', 'Warping neon spores twist distance, gravity, and tactical perception.', [
-        ['Prismatic Mirage Weaver', 'tactical', 370, 31, 32, 'Fractured reflections strike from impossible angles.', 'High Education anchors reality and lands true blows.', 'Mirages turn the crew’s strikes against thin air.'],
-        ['Astral Cap Sovereign', 'enrage', 430, 34, 35, 'A colossal glowing sovereign pulses with psychic waves.', 'Combined Mousepower shatters its crystal stem.', 'Psychic shockwaves hurl the squad from the rift.'],
+    'Desert Battlefield' => [3, 'Scorched Oasis Redoubt', 'Shift rusted tank-tread blocks to uncover a buried ammo-cheese bunker swarming with Spiders.', [
+        ['Wasteland Buggy Zombies', 'ambush', 295, 27, 23, 'Undead scavengers charge out of the mirages with rusted blades.', 'Precision shots burst their tires mid-drift.', 'Rammed bumpers scatter the crew across the ridge.'],
+        ['Sand-Spider Broodmother', 'enrage', 355, 30, 26, 'A colossal desert Spider defends thousands of glowing Egg sacs.', 'Surviving its enraged frenzy purges the bunker.', 'Acid venom melts the crew’s forward cover.'],
     ]],
-    'City of Hearts' => [5, 'Crimson Sovereign Spire', 'Velvet masquerades hide razor-edged duelists and enchanted clockwork.', [
-        ['Crimson Masquerade Duelist', 'tactical', 365, 30, 33, 'Masked bladesmen weave hypnotic feints in the ballroom.', 'Education reads the tempo and breaks their stance.', 'Feints disarm the crew on the marble steps.'],
-        ['Queen’s Clockwork Sentinel', 'guard', 420, 33, 37, 'A heart-crested colossus guards the ruby treasury.', 'Master Weapons pierce its gilded chestplate.', 'Royal guards seal the spire gates.'],
+    'Prison Cell' => [3, 'Iron-Bar Block Nine', 'Pry loose a cell-wall block, slip through the warden’s secret shelf, and survive Block 9.', [
+        ['Riot-Shield Zombie Guards', 'guard', 295, 26, 26, 'Undead wardens advance behind thick steel riot plating.', 'Flanking angles and Weapons pry the shields out of their grip.', 'Baton strikes lock an unprepared squad back behind bars.'],
+        ['Cellblock Glyph Turret', 'tactical', 335, 29, 24, 'Swinging spotlights direct automated glyph locks across the yard.', 'Disabling the junction box ends the lockdown.', 'Crossfire traps the crew in the exercise yard.'],
+    ]],
+    'Snowy Gulag Camp' => [3, 'Frostbite Perimeter', 'Melt ice-sealed rune glyphs and descend into the frozen mine shaft past Frost-Fang Spiders.', [
+        ['Frostbite Spider Pack', 'ambush', 300, 28, 22, 'White-furred cave Spiders lunge silently from frozen Egg nests.', 'Thick endurance weathers the freezing ambush.', 'The pack drives the crew back into the blizzard.'],
+        ['Permafrost Mine Dragon', 'guard', 360, 30, 28, 'An ice-armored Dragon sleeps atop the sunken supply bunker.', 'Veterans crack its glacial plates and claim the rations.', 'Frost breath sweeps the squad off the ridge.'],
+    ]],
+    'Samurai District' => [3, 'Crimson Lantern Dojo', 'Slide shoji secret panels in sequence to unlock the Shogun’s haunted Spider-Silk Armory.', [
+        ['Ronin Zombie Duelist', 'tactical', 300, 28, 24, 'An undead samurai reads your stance beside the dojo glyph altar.', 'Disciplined counterstrikes break its dark guard.', 'Lightning iaijutsu cuts short the expedition.'],
+        ['O-Yoroi Jade Dragon', 'guard', 365, 31, 28, 'An armored Jade Dragon guards the pagoda’s secret basement.', 'Veterans split its scales with relentless Weapons skill.', 'Heavy tail sweeps guard the shrine steps.'],
     ]],
 
-    // Band 6 — Legendary Expeditions (6 worlds: Apex endgame MouseGang 3-5 mice + deep stats)
-    'Digital Grid (Tron Style)' => [6, 'Mainframe Vector Core', 'Light-cycle highways and firewall titans test apex MouseGang squads.', [
-        ['Firewall Sentinel Node', 'guard', 410, 32, 42, 'Hard-light barriers snap shut around the vector bridge.', 'Apex Weapons and Attack gear slice through the grid.', 'Light-walls trap the squad inside the sector.'],
-        ['System Kernel Sovereign', 'tactical', 450, 35, 40, 'Algorithmic strikes adapt to every previous round.', 'High Education outsmarts the kernel’s counter-routine.', 'Kernel resets wipe the squad’s momentum.'],
-        ['Overclocked Bit-Dragon', 'enrage', 485, 38, 42, 'A jagged neon serpent surges across the core.', 'Full MouseGang synergy shatters its data spine.', 'Overclocked beams derez the expedition.'],
+    // Band 4 — Elite Expeditions (8 worlds: Education + Weapons + Genetic Gear mandatory; brutal glyph/boss checks)
+    'Lab' => [4, 'Sector-X Containment Wing', 'Narrrf’s rogue Lab breach! Decode bio-glyphs, smash Spider Eggs, and contain Mutant Zombies & Drakes.', [
+        ['Mutant Lab Zombies', 'ambush', 330, 27, 26, 'Serum-soaked Zombies burst out of shattered Lab vats.', 'High Fitness and Gear deflect the toxic swarm.', 'Acidic claws force an emergency airlock seal.'],
+        ['Security Glyph Matrix', 'tactical', 360, 29, 28, 'Laser-guided Lab glyphs recalibrate around your crew’s pattern.', 'Trained Education scrambles the targeting matrix.', 'Without Education, the glyph grid shreds the squad’s approach.'],
+        ['Alpha Specimen Dragon', 'enrage', 400, 32, 32, 'A wing-clipped Lab Dragon breaks its titanium chains.', 'Combined Weapons, Education, and Genetic Gear bring it down.', 'Its enraged rampage clears the containment wing.'],
     ]],
-    'Sky Battle' => [6, 'Stratosphere Citadel', 'Gale-force cloudbanks surround floating dreadnoughts above the world.', [
-        ['Storm-Wing Interceptor', 'ambush', 415, 33, 38, 'Jet-propelled griffins dive out of thunderheads.', 'Legendary Fitness holds formation in the gale.', 'Lightning dives knock the crew off the airship deck.'],
-        ['Sky-Fortress Colossus', 'guard', 460, 36, 44, 'A brass-armored dreadnought blocks the upper dock.', 'Relentless Weapons fire ruptures its lift engines.', 'Broadside cannons sink the boarding skiff.'],
-        ['Tempest Archon', 'enrage', 495, 39, 42, 'The storm lord unleashes roaring cyclones.', 'Final rally breaks the archon above the clouds.', 'Hurricane force scatters the crew.'],
+    'Comic-style Cheese Lab' => [4, 'Halftone Reactor Core', 'Giant comic-panel blocks must be pushed into place while Zap-Spiders short-circuit the Fondue Core.', [
+        ['Zap-Glyph Spider Bot', 'tactical', 335, 28, 28, 'Speech-bubble alarms blare as electric Spider legs spin glyphs.', 'Smart Education counters redirect the arc cleanly.', 'Chain lightning jolts unprepared crews off the catwalk.'],
+        ['Mega-Fondue Dragon', 'guard', 395, 31, 34, 'A bubbling molten-cheese Dragon guards the reactor vault.', 'Weapons mastery cracks its pressurized boiler scales.', 'Superheated cheese seals the vault exit.'],
     ]],
-    'Viking Ragnarok' => [6, 'Frozen Bifrost Hall', 'Shattered frost bridges lead straight to immortal giant warbands.', [
-        ['Frost-Giant Berserker', 'ambush', 420, 34, 40, 'A towering frost axe cleaves the Bifrost ice.', 'Endurance and defense gear withstand the first blow.', 'Glacial cleaves shatter the squad’s shields.'],
-        ['Runic Valkyrie Guard', 'tactical', 465, 36, 42, 'Spear-maidens weave rune-wards above the hall.', 'Education breaks the wards before blades collide.', 'Runic spears pin the vanguard on the bridge.'],
-        ['World-Serpent Avatar', 'enrage', 510, 40, 45, 'Venomous coils surge beneath the cracking ice.', 'Apex synergy drives the serpent into the abyss.', 'The serpent’s fury claims the frozen hall.'],
+    'Cannabis Lab' => [4, 'Botanical Bio-Dome', 'Navigate spore-choked caves, solve UV light-glyphs, and clear Bio-Silk Spider Eggs from the elixir vat.', [
+        ['Bio-Dome Spider Clutch', 'ambush', 340, 28, 27, 'Neon-green Spider Eggs burst across glowing hydroponic shelves.', 'Endurance and antidote gear keep the crew sharp.', 'Drowsy spores stall the squad in the mist.'],
+        ['Hydroponic Glyph Warden', 'tactical', 395, 31, 30, 'UV emitters flare while arcane plant-glyphs lock the airlock.', 'Tactical Education overrides shut down the UV grid.', 'Searing beams force a retreat through the glass dome.'],
     ]],
-    'Time-Travel Tunnel' => [6, 'Chronos Paradox Nexus', 'Fractured centuries collide inside swirling wormholes of brass and starlight.', [
-        ['Paradox Hound Pack', 'ambush', 425, 34, 40, 'Temporal hounds blink ahead of your first step.', 'Master Fitness survives the out-of-time ambush.', 'Time-loops undo the crew’s opening strike.'],
-        ['Epoch Clockwork Warden', 'tactical', 475, 37, 44, 'A four-armed chronomancer bends every round’s timing.', 'Education mastery anchors the timeline cleanly.', 'Temporal stasis locks the crew in amber.'],
-        ['Singularity Core', 'enrage', 515, 41, 46, 'Collapsing timelines surge with raw gravity.', 'Legendary gear and traits stabilize the vault.', 'Gravity tears the expedition out of the tunnel.'],
+    'Dark City' => [4, 'Midnight Spire Overpass', 'Chase through secret elevator shafts into zombie-patrolled sewers and the Shadow-Spider spire.', [
+        ['Sewer Horde Zombies', 'ambush', 345, 29, 27, 'Glowing-eyed alley Zombies surge out of the hidden manhole.', 'Alert veterans parry the opening ambush and push upward.', 'Swarming claws force the squad off the rooftops.'],
+        ['Obsidian Gargoyle Dragon', 'guard', 405, 32, 34, 'Stealth-scaled Dragon wings block the spire’s secret roof vault.', 'High Weapons penetration cracks its obsidian core.', 'Rail-claws shatter the overpass railing.'],
     ]],
-    'Alien Planet' => [6, 'Curds Beyond the Stars', 'Low-gravity crystal craters hide cosmic leviathans and alien monoliths.', [
-        ['Xenomorph Carapace Stalker', 'ambush', 430, 35, 42, 'Chitinous hunters drop from purple crystal spires.', 'Legendary Fitness and gear blunt the ambush.', 'Acid blood forces an immediate suit seal.'],
-        ['Gravity Monolith Node', 'tactical', 480, 38, 45, 'Alien glyphs warp weight and trajectory mid-fight.', 'Deep Education decodes the monolith harmonics.', 'Crushing gravity pins the crew to the crater floor.'],
-        ['Star-Cheese Leviathan', 'enrage', 525, 42, 48, 'An ancient cosmic titan rises from the lunar rind.', 'Apex MouseGang firepower brings down the leviathan.', 'Cosmic plasma forces a shuttle evacuation.'],
+    'Dark Mansion' => [4, 'Candlelit Parlour Crypt', 'Pull the candlestick secret shelf in the library, solve the crest glyph, and purge Crypt Zombies.', [
+        ['Crypt Zombie Knights', 'guard', 345, 28, 33, 'Risen skeletons and armored Zombies guard the cellar staircase.', 'Flanking precision and Weapons unpin their ancient armor.', 'Greatsword arcs drive weak crews back up the stairs.'],
+        ['Chandelier Glyph Wraith', 'tactical', 400, 31, 30, 'Cursed mansion glyphs flare around an attic Spider-Egg shrine.', 'Education counters shatter its binding sigil.', 'Hexed flames chase the expedition out the foyer.'],
     ]],
-    'Narrrfs World Portal Cheese Gate' => [6, 'Apex Gate of the Mouseverse', 'The final dimensional threshold where every Genesis trait, ability, and relic is tested.', [
-        ['Gatekeeper Rind Titan', 'guard', 440, 36, 46, 'Ancient cheese-gold armor gleams before the portal.', 'Apex Weapons and Genetic Gear crack the titan’s crest.', 'Titan shields seal the dimensional archway.'],
-        ['Arch-Strategist Shade', 'tactical', 490, 39, 46, 'A mirror of every MouseGang tactic stands in your path.', 'Supreme Education turns its own stratagems against it.', 'Counter-tactics dismantle the squad’s formation.'],
-        ['Eternal Cheese Sovereign', 'enrage', 540, 44, 50, 'The apex sovereign awakens inside the portal heart.', 'All three trees, specialty traits, and mythic gear triumph.', 'The sovereign banishes the expedition back to reality.'],
+    'Haunted Castle' => [4, 'Gargoyle Keep Battlements', 'Move gargoyle stone blocks to drop the drawbridge, then face Spectral Zombies and the Keep Dragon.', [
+        ['Spectral Castle Zombies', 'guard', 350, 29, 34, 'Ghost-armored Zombies rattle behind the dungeon portcullis.', 'Weapons and Genetic Gear cut cleanly through spectral mail.', 'The undead guard holds the narrow stone arch.'],
+        ['Necro-Glyph Spider Queen', 'tactical', 405, 32, 31, 'Arcane Spider Eggs glow around the keep’s cursed belltower.', 'Education breaks the ritual before the brood hatches.', 'Cursed bolts drain the crew’s remaining resolve.'],
+    ]],
+    'Mystical Forest' => [4, 'Starlight Elder Grove', 'Floating runestone glyphs only open for trained Education or Accessories gear inside the Hollow Cavern.', [
+        ['Runestone Glyph Weaver', 'tactical', 350, 29, 30, 'Floating rune-blocks weave illusions between ancient oaks.', 'Education pierces the illusions and opens the secret cave.', 'Entangling roots trap the lost expedition.'],
+        ['Emerald Elder Dragon', 'enrage', 415, 33, 32, 'A crystal-antlered Forest Dragon defends the heart-shrine.', 'Relentless focus breaks its enraged starlight charge.', 'Blinding breath drives the crew from the grove.'],
+    ]],
+    'Mushroom Magic' => [4, 'Mycelium Spore Sanctum', 'Bounce across glowing spore ledges to decode the fungal glyph altar past Spore-Weaver Spiders.', [
+        ['Fungal Glyph Spiders', 'tactical', 355, 29, 30, 'Glowing mushroom-capped Spiders chant harmonic spore-glyphs.', 'Counter-spells disrupt the fungal choir cleanly.', 'Arcane spores scatter the crew’s formation.'],
+        ['Morel Scale-Dragon', 'guard', 420, 33, 35, 'A dense spore-armored Dragon blocks the inner treasure ring.', 'Heavy Weapons and attack gear cleave its armored cap.', 'Regenerating scales wall off the sanctuary.'],
+    ]],
+
+    // Band 5 — Master Expeditions (7 worlds: All 3 ability trees + high Genetic Gear mandatory)
+    'Burning Warcamp' => [5, 'Ashen Siege Bastion', 'Push obsidian magma-blocks over lava moats, purge Cinder Spider Eggs, and slay the Pyro-Dragon.', [
+        ['Cinder-Shell Spider Herd', 'guard', 395, 32, 38, 'Molten-shelled Spiders and glowing Eggs seal the siege gate.', 'Master Weapons fire shatters the magma carapace.', 'Seething flames push under-geared crews back.'],
+        ['Ashen Siege Dragon', 'enrage', 455, 36, 36, 'A towering magma Dragon coils around the warlord’s secret vault.', 'Sustained fury breaks the beast below forty percent HP.', 'Its enraged firestorm clears the ash courtyard.'],
+    ]],
+    'Medieval Warfield' => [5, 'Iron Crown Siege Line', 'Breach the castle catacombs, rotate heraldic glyph shields, and topple the Royal Wyrm.', [
+        ['Catacomb Zombie Cavalry', 'ambush', 400, 33, 36, 'Barded undead war-steeds thunder out of the smoke.', 'Elite Fitness and defense gear absorb the brutal impact.', 'The undead charge splits the crew apart.'],
+        ['Bastion Dragon Guard', 'guard', 455, 35, 40, 'Plate-armored siege knights defend the heraldic secret block.', 'Coordinated flanking cracks the iron line.', 'Crossbow volleys pin the mice behind broken shields.'],
+        ['Royal Crown Dragon', 'tactical', 480, 37, 38, 'The crown-wearing Dragon directs shifting glyph formations.', 'Education mastery predicts every feint and claims the crown.', 'The dragon’s counter-formation breaks the assault.'],
+    ]],
+    'Execution Chamber' => [5, 'The Pendulum Vault', 'Jam swinging iron blades with secret stone blocks while surviving the Grand Inquisitor’s crypt.', [
+        ['Iron-Maiden Spider', 'guard', 405, 33, 39, 'Spiked bronze Spider-constructs snap shut along the corridor.', 'Sharp Weapons wedge the hinges wide open.', 'Hydraulic fangs clamp down on the vanguard.'],
+        ['Inquisitor Glyph Lich', 'tactical', 470, 37, 37, 'Arcane chains and dungeon Zombies silence untrained casters.', 'Deep Education counters turn his chains aside.', 'Runic shackles force a desperate escape.'],
+    ]],
+    'Futuristic City' => [5, 'Orbital Skyway Citadel', 'Hack laser-grid glyphs to drop forcefields and battle Cyber-Spiders & the Chrome Dragon.', [
+        ['Cyber-Glyph Spider Swarm', 'tactical', 410, 34, 37, 'Hovering cyber-Arachnids weave adaptive laser glyphs.', 'Education disrupts the shield modulation frequency.', 'Plasma sweeps overheat unprepared gear.'],
+        ['Titan Chrome Dragon', 'guard', 480, 37, 42, 'A skyscraper-tall Cyber-Dragon locks the orbital lift.', 'Heavy Weapons and Attack items melt its knee servos.', 'Railgun fire seals the skyway vault.'],
+    ]],
+    'Post-Apocalyptic' => [5, 'Wasteland Reactor Ruins', 'Descend into irradiated metro caves, shove lead shield-blocks, and purge Mutant Zombies & Wyrms.', [
+        ['Rad-Zombie Pack', 'ambush', 410, 35, 35, 'Mutated glowing Zombies drop from rusted highway overpasses.', 'Master Fitness shrugs off the brutal opening strike.', 'Jagged scrap nets trap the forward scouts.'],
+        ['Reactor Core Dragon', 'enrage', 485, 38, 39, 'A two-headed mutant Dragon nests atop pulsing Spider Eggs.', 'Unbroken focus survives its meltdown rage.', 'Radiation surges force the squad out of the crater.'],
+    ]],
+    'Psychodelic Mushrooms' => [5, 'Kaleidoscope Dream Rift', 'Gravity-warped cave where color-glyph mirrors reveal hidden blocks leading to the Astral Dragon.', [
+        ['Prismatic Mirror Spiders', 'tactical', 415, 35, 36, 'Fractured Spider reflections strike from impossible angles.', 'High Education anchors reality and lands true blows.', 'Mirages turn the crew’s strikes against thin air.'],
+        ['Astral Cap Dragon', 'enrage', 490, 38, 39, 'A colossal glowing Dragon pulses with psychic shockwaves.', 'Combined Mousepower shatters its crystal scales.', 'Psychic waves hurl the squad from the rift.'],
+    ]],
+    'City of Hearts' => [5, 'Crimson Sovereign Spire', 'Rotate heart-vault secret shelves, decode royal card glyphs, and defeat the Queen’s Ruby Dragon.', [
+        ['Masquerade Zombie Duelists', 'tactical', 410, 34, 37, 'Masked undead bladesmen weave hypnotic glyph feints.', 'Education reads the tempo and breaks their stance.', 'Feints disarm the crew on the marble steps.'],
+        ['Queen’s Ruby Dragon', 'guard', 480, 37, 41, 'A heart-crested Dragon coils around the crimson treasure safe.', 'Master Weapons pierce its gilded breastplate.', 'Royal guards seal the spire gates.'],
+    ]],
+
+    // Band 6 — Legendary Expeditions (6 worlds: Apex 3D Cheese Temple precursors; brutal multi-try bosses)
+    'Digital Grid (Tron Style)' => [6, 'Mainframe Vector Core', 'Recompile vector glyph bridges mid-fight, shatter Cyber-Spider Eggs, and derez the Bit-Dragon.', [
+        ['Firewall Spider Node', 'guard', 465, 36, 46, 'Hard-light Spiders and glowing Data-Eggs seal the vector bridge.', 'Apex Weapons and Attack gear slice through the grid.', 'Light-walls trap under-geared squads inside the sector.'],
+        ['Kernel Glyph Sovereign', 'tactical', 510, 39, 45, 'Algorithmic glyphs adapt to every previous round.', 'High Education outsmarts the kernel’s counter-routine.', 'Kernel resets wipe the squad’s momentum.'],
+        ['Overclocked Bit-Dragon', 'enrage', 550, 42, 48, 'A jagged neon Dragon surges across the mainframe core.', 'Full MouseGang synergy shatters its data spine.', 'Overclocked beams derez the expedition.'],
+    ]],
+    'Sky Battle' => [6, 'Stratosphere Citadel', 'Leap across floating ruin blocks, unlock the Storm Wind-Glyph, and slay the Tempest Dragon.', [
+        ['Cloud-Web Sky Spiders', 'ambush', 470, 37, 44, 'Wind-borne Spiders descend from thunderhead Egg pods.', 'Legendary Fitness holds formation in the gale.', 'Lightning dives knock the crew off the airship deck.'],
+        ['Sky-Fortress Zombie Crew', 'guard', 520, 40, 48, 'Armored undead sky-pirates defend the upper dock’s secret block.', 'Relentless Weapons fire ruptures their iron shields.', 'Broadside cannons sink the boarding skiff.'],
+        ['Tempest Archon Dragon', 'enrage', 560, 43, 48, 'The storm Dragon unleashes roaring sky-cyclones.', 'Final rally breaks the Dragon above the clouds.', 'Hurricane force scatters the crew.'],
+    ]],
+    'Viking Ragnarok' => [6, 'Frozen Bifrost Hall', 'Push giant frost-rune blocks to bridge the Bifrost, purge Frost Spider Eggs, and face Nidhogg.', [
+        ['Frost-Giant Zombies', 'ambush', 475, 38, 45, 'Towering frozen Zombies cleave the Bifrost ice bridge.', 'Endurance and defense gear withstand the first blow.', 'Glacial cleaves shatter the squad’s shields.'],
+        ['Runic Valkyrie Glyphs', 'tactical', 525, 40, 47, 'Floating Norse rune-glyphs rain frost spears above the hall.', 'Education breaks the wards before blades collide.', 'Runic spears pin the vanguard on the bridge.'],
+        ['World-Serpent Dragon', 'enrage', 575, 44, 50, 'An immortal Frost Dragon surges beneath the cracking ice.', 'Apex synergy drives the Dragon into the abyss.', 'The serpent’s fury claims the frozen hall.'],
+    ]],
+    'Time-Travel Tunnel' => [6, 'Chronos Paradox Nexus', 'Sync past and future glyph locks across shifting dungeons before the Chronos Dragon resets time.', [
+        ['Paradox Spider Clutch', 'ambush', 480, 38, 45, 'Temporal Spiders hatch out of blinking Egg sacs ahead of your step.', 'Master Fitness survives the out-of-time ambush.', 'Time-loops undo the crew’s opening strike.'],
+        ['Epoch Zombie Warden', 'tactical', 535, 41, 48, 'A four-armed undead chronomancer bends every round’s timing.', 'Education mastery anchors the timeline cleanly.', 'Temporal stasis locks the crew in amber.'],
+        ['Singularity Time Dragon', 'enrage', 580, 45, 51, 'A collapsing-star Dragon surges with raw gravity.', 'Legendary gear and traits stabilize the vault.', 'Gravity tears the expedition out of the tunnel.'],
+    ]],
+    'Alien Planet' => [6, 'Curds Beyond the Stars', 'Low-gravity crystal caverns hide alien monolith glyphs, Xenomorph Spider Eggs, and a Cosmic Dragon.', [
+        ['Xenomorph Spider Eggs', 'ambush', 485, 39, 46, 'Chitinous Spiders burst from glowing purple Egg spires.', 'Legendary Fitness and gear blunt the ambush.', 'Acid blood forces an immediate suit seal.'],
+        ['Monolith Glyph Node', 'tactical', 540, 42, 49, 'Alien glyphs warp weight and trajectory mid-fight.', 'Deep Education decodes the monolith harmonics.', 'Crushing gravity pins the crew to the crater floor.'],
+        ['Star-Cheese Void Dragon', 'enrage', 590, 46, 52, 'An ancient cosmic Dragon rises from the lunar cheese rind.', 'Apex MouseGang firepower brings down the leviathan.', 'Cosmic plasma forces a shuttle evacuation.'],
+    ]],
+    'Narrrfs World Portal Cheese Gate' => [6, 'Apex Gate of the Mouseverse', 'Brain’s ultimate blueprint: secret Lab shelves, multi-glyph Portal locks, and the 3D Cheese Temple Boss.', [
+        ['Portal Spider Matriarch', 'guard', 495, 40, 50, 'An armor-plated Spider Queen guards thousands of Portal Eggs.', 'Apex Weapons and Genetic Gear crack her carapace.', 'Matriarch webs seal the dimensional archway.'],
+        ['Arch-Glyph Zombie Lich', 'tactical', 550, 43, 50, 'An undead mastermind mirrors every MouseGang stratagem.', 'Supreme Education turns its own glyphs against it.', 'Counter-tactics dismantle the squad’s formation.'],
+        ['Eternal Cheese Dragon', 'enrage', 610, 48, 54, 'The apex Golden Cheese Dragon awakens inside the 3D Temple Gate.', 'All three trees, specialty traits, and mythic gear triumph.', 'The Dragon banishes the expedition back to reality.'],
     ]],
 ];
 
@@ -295,26 +297,26 @@ foreach ($rows as $row) {
     }
 
     $cfg = array_merge($old, $preset, [
-        'active'             => true,
-        'title'              => $title,
-        'intro'              => $intro,
-        'image_path'         => (string)($old['image_path'] ?? ''),
-        'tier'               => $band,
-        'band'               => $band,
-        'min_mice'           => $econ['min_m'],
-        'max_mice'           => 5,
-        'entry_cost'         => $econ['entry'],
-        'recall_cost'        => $econ['recall'],
-        'reward_min'         => $econ['rmin'],
-        'reward_max'         => $econ['rmax'],
-        'budget_dspoinc'     => $econ['budget'],
-        'days'               => $econ['days'],
-        'encounters'         => $encounters,
-        'loot'               => is_array($old['loot'] ?? null) ? $old['loot'] : [],
-        'max_departures'     => (int)($old['max_departures'] ?? 0),
+        'active'                => true,
+        'title'                 => $title,
+        'intro'                 => $intro,
+        'image_path'            => (string)($old['image_path'] ?? ''),
+        'tier'                  => $band,
+        'band'                  => $band,
+        'min_mice'              => $econ['min_m'],
+        'max_mice'              => 5,
+        'entry_cost'            => $econ['entry'],
+        'recall_cost'           => $econ['recall'],
+        'reward_min'            => $econ['rmin'],
+        'reward_max'            => $econ['rmax'],
+        'budget_dspoinc'        => $econ['budget'],
+        'days'                  => $econ['days'],
+        'encounters'            => $encounters,
+        'loot'                  => is_array($old['loot'] ?? null) ? $old['loot'] : [],
+        'max_departures'        => (int)($old['max_departures'] ?? 0),
         'max_active_per_player' => (int)($old['max_active_per_player'] ?? 3),
-        'equipment_limit'    => (int)($old['equipment_limit'] ?? 5),
-        'background_bonus_pct' => (int)($old['background_bonus_pct'] ?? 15),
+        'equipment_limit'       => (int)($old['equipment_limit'] ?? 5),
+        'background_bonus_pct'  => (int)($old['background_bonus_pct'] ?? 15),
     ]);
 
     $validated = mm_validate_level($db, $cfg);
@@ -325,10 +327,9 @@ foreach ($rows as $row) {
     }
     $updated++;
 
-    // Sample simulation for Band representative report (first world of each band)
     if (!isset($summary[$band])) {
         $summary[$band] = [
-            'bg' => $bg,
+            'bg'   => $bg,
             'sims' => mm_simulate_level($db, $validated, $bg),
         ];
     }
@@ -338,13 +339,13 @@ if (!$dryRun) {
     $db->commit();
 }
 
-echo ($dryRun ? "[DRY-RUN] " : "") . "Calibrated {$updated}/47 backgrounds across Bands 1-6.\n\n";
+echo ($dryRun ? "[DRY-RUN] " : "") . "Calibrated {$updated}/47 backgrounds across Bands 1-6 (Pinky & Brain + 3D GLB Props).\n\n";
 foreach ($summary as $band => $info) {
     echo "=== Band {$band} Sample ({$info['bg']}) ===\n";
     foreach ($info['sims'] as $s) {
         $status = $s['eligible'] ? 'READY' : 'BLOCKED';
         $outcome = $s['won'] ? 'WIN' : 'DEFEAT';
-        echo sprintf("  %-42s | Power %4d / %4d | %-7s | %s (%d/%d)\n",
+        echo sprintf("  %-42s | Power %5d / %5d | %-7s | %s (%d/%d)\n",
             $s['label'], $s['crew_power'], $s['recommended_power'], $status, $outcome, $s['chapters_won'], $s['chapters_total']);
     }
     echo "\n";

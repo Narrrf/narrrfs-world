@@ -407,9 +407,16 @@ function mm_compose_chapter_story(array $crew,array $gear,array $enemy,string $b
         $gearHook="Relying purely on natural {$bestSpec} Trait Lv{$bestLvl} mastery, {$leadName} ({$leadBg}) leads the squad into {$background} with zero extra gear.";
     }
 
+    $puzzleHooks=[
+        'solving the glowing rune glyphs on the dungeon wall',
+        'sliding open a dust-covered secret shelf to bypass the pitfall',
+        'shoving a heavy cheese-stone block onto the pressure plate',
+        'cracking open a cluster of pulsing Spider Eggs blocking the shaft',
+    ];
+    $puzzleBeat=$puzzleHooks[($chapterIdx+$edu)%count($puzzleHooks)];
     $guideBeat=$matched
-        ? "Home Terrain guide {$guideName} spots hidden cheese-vault fissures through {$background}, granting the crew a tactical edge."
-        : "{$leadName} charts an unfamiliar path across {$background} without a native guide.";
+        ? "Home Terrain guide {$guideName} spots hidden cheese-vault fissures in {$background}, leading the squad while {$puzzleBeat}."
+        : "{$leadName} charts a treacherous dungeon corridor in {$background}, {$puzzleBeat}.";
 
     $rallied=false;
     foreach($rounds as $rd){ if(($rd['stance']??'')==='rally'){ $rallied=true; break; } }
@@ -419,20 +426,20 @@ function mm_compose_chapter_story(array $crew,array $gear,array $enemy,string $b
             ? "{$enemy['name']} springs a blindside ambush, but {$topFit['custom_name']} absorbs the shock with Fitness ({$fit}) and clears a counter-lane."
             : "{$enemy['name']} strikes hard from cover; light Fitness ({$fit}) forces the squad to scramble before regrouping.",
         'guard'=>$wep>=20
-            ? "{$topWep['custom_name']} drives Weapons ({$wep}) straight through {$enemy['name']}'s armored cheese-crust shell."
-            : "{$enemy['name']}'s heavy armor deflects glancing blows until the crew forces flanks under pressure (Weapons {$wep}).",
+            ? "{$topWep['custom_name']} drives Weapons ({$wep}) straight through {$enemy['name']}'s armored scales."
+            : "{$enemy['name']}'s thick armor shrugs off weak strikes—without stronger Weapons ({$wep}), every blow barely chips the shell.",
         'tactical'=>$edu>=15
-            ? "{$topEdu['custom_name']} decodes {$enemy['name']}'s arcane pattern via Education ({$edu}), turning the trap back on its caster."
-            : "{$enemy['name']} weaves shifting feints; untrained Education ({$edu}) leaves the crew guessing mid-fight.",
+            ? "{$topEdu['custom_name']} decodes {$enemy['name']}'s glyph sequence via Education ({$edu}), turning the trap back on its caster."
+            : "{$enemy['name']} triggers a cursed glyph trap; untrained Education ({$edu}) leaves the crew exposed to backfire!",
         default=>$won
             ? "Below 40% HP, {$enemy['name']} enters an enraged frenzy—yet {$power} combined Mousepower holds the line."
-            : "{$enemy['name']} erupts in an enraged surge that breaks the crew's remaining guard.",
+            : "{$enemy['name']} erupts in an enraged fury that overwhelms the crew's remaining guard.",
     };
-    $rallyBeat=$rallied ? " Down below 30% HP, the mice trigger a desperate Last-Stand Rally!" : "";
+    $rallyBeat=$rallied ? " Down below 30% HP, the mice trigger a desperate Pinky-and-Brain Last-Stand Rally!" : "";
 
     $hook3d=$won
-        ? "After ".count($rounds)." rounds, {$enemy['name']} yields—Lab sensors log the cheese-core telemetry for future 3D Mouseverse raids."
-        : "After ".count($rounds)." rounds, {$leadName} orders a disciplined smoke-bomb retreat to preserve the squad's Genesis gear for the Lab.";
+        ? "After ".count($rounds)." rounds, {$enemy['name']} falls—the Lab logs the cleared 3D dungeon sector, secret blocks, and cheese-core telemetry."
+        : "After ".count($rounds)." rounds, {$leadName} orders a tactical retreat—the squad needs stronger Weapons, Education, or Genetic Gear before retrying this sector.";
 
     return "{$guideBeat} {$gearHook} {$clashBeat}{$rallyBeat} {$hook3d}";
 }
@@ -465,14 +472,15 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
         for($round=1;$round<=20 && $hp>0 && $enemyHp>0;$round++){
             $stance=$hp<$maxHp*.3?'rally':($tactic==='guard'?'flank':($tactic==='tactical'?'counter':'strike'));
             $rawCrewDmg=(int)floor(($power/6)*mm_roll($seed,"crew-$i-$round",80,120)/100);
-            $effectiveDef=$enemy['defense'];
+            $effectiveDef=(int)floor($enemy['defense']*(0.75+0.35*$c['tier']));
             if($tactic==='guard'){
-                $penetration=(int)floor($weaponsTotal*0.45)+$gearAttack;
-                $effectiveDef=max(0,(int)floor($effectiveDef*1.4)-$penetration);
+                $penetration=(int)floor($weaponsTotal*0.55)+$gearAttack;
+                $effectiveDef=max(0,(int)floor($effectiveDef*1.45)-$penetration);
+                if($c['tier']>=3 && $weaponsTotal<max(15,(int)($c['min_weapons']??0))) $effectiveDef+=35*($c['tier']-2);
             }
             $damage=max(1,$rawCrewDmg-$effectiveDef);
             if($stance==='flank') $damage+=(int)floor(($weaponsTotal+$abilityTotal)/10);
-            if($stance==='counter') $damage+=(int)floor($educationTotal*0.65);
+            if($stance==='counter') $damage+=(int)floor($educationTotal*0.7);
             $enemyHp=max(0,$enemyHp-$damage);
             $taken=0;
             if($enemyHp>0){
@@ -481,10 +489,14 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
                     $ambushMitigation=min(0.45,$fitnessTotal/240);
                     $attack=(int)ceil($attack*1.5*(1.0-$ambushMitigation));
                 }
-                if($tactic==='enrage'&&$enemyHp<$enemyMax*.4) $attack=(int)ceil($attack*1.6);
+                if($tactic==='enrage'&&$enemyHp<$enemyMax*.4) $attack=(int)ceil($attack*1.65);
                 if($tactic==='tactical'){
-                    $eduCounter=min(0.40,$educationTotal/180);
-                    $attack=(int)ceil($attack*(1.0-$eduCounter));
+                    if($c['tier']>=3 && $educationTotal<max(12,(int)($c['min_education']??0))){
+                        $attack=(int)ceil($attack*1.35);
+                    }else{
+                        $eduCounter=min(0.45,$educationTotal/170);
+                        $attack=(int)ceil($attack*(1.0-$eduCounter));
+                    }
                 }
                 $armorMitigation=min(120,(int)floor(($fitnessTotal*0.25)+($abilityTotal/18)+($gearDefense*0.6)));
                 $taken=max(1,(int)floor($attack*mm_roll($seed,"enemy-$i-$round",80,120)/100)-$armorMitigation);
