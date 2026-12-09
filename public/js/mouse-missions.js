@@ -58,7 +58,11 @@
       if(c.min_fitness>0)gates.push(`Fit ${c.min_fitness}+`);
       if(c.min_weapons>0)gates.push(`Wep ${c.min_weapons}+`);
       if(c.min_education>0)gates.push(`Edu ${c.min_education}+`);
-      return `<article class="destination"><div class="location-mark">${missionArt(l.background, c.image_path)}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')}) · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges"><span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span><span class="badge">Entry ${number(c.min_crew_power||0)} · Rec ${number(c.recommended_power||0)}</span>${gates.length?`<span class="badge">${esc(gates.join(' · '))}${c.qualified_mice_required>1?` (${c.qualified_mice_required} mice)`:''}</span>`:''}${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`;
+      const activeRuns=(state.data.runs||[]).filter(r=>r.background===l.background&&!['claimed','recalled','failed_transfer'].includes(r.state));
+      const readyRuns=activeRuns.filter(r=>r.ready);
+      const travellingRuns=activeRuns.filter(r=>!r.ready);
+      const activeCrew=activeRuns.flatMap(r=>(r.crew||[]).map(m=>m.name)).slice(0,4).join(', ');
+      return `<article class="destination ${activeRuns.length?'active-run':''}"><div class="location-mark">${missionArt(l.background, c.image_path)}</div><div class="copy"><p class="eyebrow">${esc(l.background)} · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')}) · TIER ${c.tier}</p><h3>${esc(c.title)}</h3><div class="badges">${travellingRuns.length?`<span class="badge active-glow">🧭 ${travellingRuns.length} crew${travellingRuns.length>1?'s':''} travelling${activeCrew?` (${esc(activeCrew)})`:''}</span>`:''}${readyRuns.length?`<span class="badge gold">🎁 ${readyRuns.length} crew${readyRuns.length>1?'s':''} returned · Ready to claim</span>`:''}<span class="badge">${c.days.join(' / ')} days</span><span class="badge">${c.min_mice}–${c.max_mice} mice</span><span class="badge">Entry ${number(c.min_crew_power||0)} · Rec ${number(c.recommended_power||0)}</span>${gates.length?`<span class="badge">${esc(gates.join(' · '))}${c.qualified_mice_required>1?` (${c.qualified_mice_required} mice)`:''}</span>`:''}${helpers.length?`<span class="badge gold">Home terrain · +${c.background_bonus_pct}% crew power</span>`:''}${!c.active?'<span class="badge danger">Draft destination</span>':''}</div><p>${esc(c.intro)}</p><p><strong>${number(c.entry_cost)} dSPOINC entry</strong> · ${number(c.reward_min)}–${number(c.reward_max)} dSPOINC on victory</p><button class="primary" data-select="${l.level_id}" ${c.active?'':'disabled'}>Assemble crew →</button></div></article>`;
     }).join('') || '<p class="empty">No active destinations yet. Configure and activate a location in the Mission Foundry.</p>';
   }
   async function loadCommunity() {
@@ -168,7 +172,27 @@
       return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report"><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
     }).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
   }
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false }) {
+    return new Promise(resolve => {
+      const box = $('#confirmModal');
+      if (!box) { resolve(window.confirm(`${title}\n\n${details}`)); return; }
+      box.innerHTML = `<div class="confirm-shell ${danger ? 'danger' : ''}">
+        <p class="eyebrow">${esc(eyebrow)}</p>
+        <h3 id="confirmModalTitle">${esc(title)}</h3>
+        <div class="confirm-details">${esc(details)}</div>
+        <div class="controls" style="justify-content:flex-end;margin-top:14px">
+          <button id="confirmCancel" type="button">Cancel</button>
+          <button id="confirmAccept" type="button" class="${danger ? 'danger-button' : 'primary'}">${esc(confirmLabel)}</button>
+        </div>
+      </div>`;
+      box.classList.remove('hidden');
+      const done = ok => { box.classList.add('hidden'); box.innerHTML = ''; resolve(ok); };
+      $('#confirmAccept').onclick = () => done(true);
+      $('#confirmCancel').onclick = () => done(false);
+      box.onclick = ev => { if (ev.target === box) done(false); };
+    });
+  }
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#confirmModal')&&!$('#confirmModal').classList.contains('hidden')){$('#confirmCancel')?.click();return;}closeModal();}});
   document.addEventListener('change',e=>{
     if(e.target.id==='backgroundFilter'||e.target.id==='bandFilter')destinations();
     if((e.target.name==='mouse'||e.target.name==='gear'||e.target.id==='days')&&state.level)updateReadiness();
@@ -183,9 +207,27 @@
       const c=state.level.config,tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value),equipment=[...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).map(g=>({kind:g.kind,id:g.id}));
       if(tokens.length<c.min_mice||tokens.length>c.max_mice){status(`Select ${c.min_mice}–${c.max_mice} mice.`,true);return;}
       if(equipment.length>c.equipment_limit){status(`Select up to ${c.equipment_limit} equipment items.`,true);return;}
-      if(confirm(`Send ${tokens.length} mice for ${$('#days').value} days? Entry: ${number(c.entry_cost)} dSPOINC from the sandbox balance. Mice and equipment stay reserved until recall or claim.`)){await write({action:'depart',level_id:state.level.level_id,version:state.level.version,days:Number($('#days').value),tokens,equipment});closeModal();}
+      const ok = await mmConfirm({
+        eyebrow: `${state.level.background} · Band ${c.band||c.tier||1}`,
+        title: `Launch ${tokens.length} ${tokens.length===1?'mouse':'mice'} for ${$('#days').value} day${$('#days').value==='1'?'':'s'}?`,
+        details: `Entry fee: ${number(c.entry_cost)} dSPOINC from your sandbox balance. Selected mice and gear stay reserved until claim or recall.`,
+        confirmLabel: `Confirm Launch · ${number(c.entry_cost)} dSPOINC`
+      });
+      if(ok){await write({action:'depart',level_id:state.level.level_id,version:state.level.version,days:Number($('#days').value),tokens,equipment});closeModal();}
     }
-    if(b.dataset.run){if(b.dataset.action==='recall'&&!confirm('Pay the displayed recall price and return without rewards?'))return;await write({action:b.dataset.action,run_id:b.dataset.run});}
+    if(b.dataset.run){
+      if(b.dataset.action==='recall'){
+        const ok = await mmConfirm({
+          eyebrow: 'ABORT EXPEDITION',
+          title: 'Recall expedition early?',
+          details: 'You will pay the displayed recall price and return immediately with zero rewards.',
+          confirmLabel: 'Confirm Recall',
+          danger: true
+        });
+        if(!ok) return;
+      }
+      await write({action:b.dataset.action,run_id:b.dataset.run});
+    }
   });
   load().catch(e=>{status(e.message.replaceAll('_',' '),true);if(e.message==='authentication_required')$('#destinations').innerHTML=`<div class="empty"><p>Sign in with Discord to load your own crew.</p><a href="/api/discord-login.php">Discord login →</a><p>Or explore the isolated <a href="?demo=1">practice crew preview</a>.</p></div>`;void loadCommunity();});
 })();
