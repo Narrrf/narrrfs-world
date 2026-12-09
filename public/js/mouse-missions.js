@@ -11,7 +11,9 @@
   const publicRoot = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/public/' : '/';
   const image = value => {
     let raw = String(value || '').trim();
-    if (raw.startsWith('ipfs://')) raw = 'https://ipfs.io/ipfs/' + raw.slice(7);
+    if (raw.startsWith('ipfs://')) raw = 'https://gensuki.4everland.link/ipfs/' + raw.slice(7);
+    const w3s = raw.match(/^https?:\/\/([^.]+)\.ipfs\.w3s\.link\/(.+)$/i);
+    if (w3s) raw = `https://gensuki.4everland.link/ipfs/${w3s[1]}/${w3s[2]}`;
     try { const u = new URL(raw || publicRoot + 'favicon.png', location.origin); return ['http:', 'https:'].includes(u.protocol) ? u.href : publicRoot + 'favicon.png'; } catch { return publicRoot + 'favicon.png'; }
   };
   // Owner artwork overrides the bundled default. Defaults are explicitly mapped
@@ -31,10 +33,10 @@
       return;
     }
     if (img.classList.contains('card-portrait')) {
-      if (!img.dataset.ipfsFallback && img.src.includes('.ipfs.w3s.link/')) {
+      if (!img.dataset.ipfsFallback && img.src.includes('gensuki.4everland.link/ipfs/')) {
         img.dataset.ipfsFallback = '1';
-        const m = img.src.match(/^https?:\/\/([^.]+)\.ipfs\.w3s\.link\/(.+)$/);
-        if (m) { img.src = `https://ipfs.io/ipfs/${m[1]}/${m[2]}`; return; }
+        img.src = img.src.replace('https://gensuki.4everland.link/ipfs/', 'https://ipfs.io/ipfs/');
+        return;
       }
       if (!img.src.endsWith('/favicon.png')) img.src = publicRoot + 'favicon.png';
     }
