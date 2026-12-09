@@ -54,7 +54,10 @@ try{
     mm_rows($db,'UPDATE tbl_store_items SET is_active=0 WHERE item_id=?',[$store['item_id']]);$total=mm_balance($db,$user)['total'];
     rejects(fn()=>mm_finish($db,$user,$claim,$now+86401),'reward_catalog_unavailable');verify(mm_balance($db,$user)['total']===$total,'unavailable catalog rollback');verify(count(mm_rows($db,'SELECT * FROM tbl_mouse_mission_mouse_locks'))===1,'failed claim keeps reservation for retry');
     mm_rows($db,'UPDATE tbl_store_items SET is_active=1 WHERE item_id=?',[$store['item_id']]);mm_finish($db,$user,$claim,$now+86401);verify(mm_balance($db,$user)['total']===$total+1000,'failed claim retry safe');
-    reset_fixture();$gear=mm_equipment($db,$user);$g=array_values(array_filter($gear,fn($x)=>$x['kind']==='genetic'))[0];$s=array_values(array_filter($gear,fn($x)=>$x['kind']==='store'))[0];
+    reset_fixture();
+    mm_rows($db,'INSERT INTO tbl_user_inventory(user_id,item_id,quantity) VALUES(?,33,2)',[$user]);
+    $gear=mm_equipment($db,$user);$g=array_values(array_filter($gear,fn($x)=>$x['kind']==='genetic'))[0];$s=array_values(array_filter($gear,fn($x)=>$x['kind']==='store'))[0];
+    verify(count(array_filter($gear,fn($x)=>$x['kind']==='store'&&!in_array(strtolower(trim($x['title'])),['green elixir','blue elixir','red elixir'],true)))===0,'non-elixir store items excluded from mission equipment');
     $start=mm_depart($db,$user,request_data(['version'=>2,'equipment'=>[['kind'=>'genetic','id'=>$g['id']],['kind'=>'store','id'=>$s['id']]]]),$now);
     verify(mouse_missions_filter_support($db,[['genetic_item_id'=>$g['id']]])===[],'profile excludes mission-reserved support');
     rejects(fn()=>mm_depart($db,$user,request_data(['version'=>2,'tokens'=>['preview-mouse-2'],'equipment'=>[['kind'=>'genetic','id'=>$g['id']]]]),$now),'equipment_unavailable');
@@ -98,8 +101,7 @@ try{
     verify($m1['weighted_trait_power']>0 && $m1['mousepower']>0,'weighted traits and mousepower populated');
     verify(mm_trait_multiplier('Special')===2.2 && mm_trait_multiplier('Accessories')===2.0 && mm_trait_multiplier('Outfit')===1.8 && mm_trait_multiplier('Background')===1.6,'specialty trait multipliers match');
     $eqAll=mm_equipment($db,$user);
-    $nonCombatStore=array_values(array_filter($eqAll,fn($x)=>$x['kind']==='store' && $x['role']==='non_combat'));
-    if($nonCombatStore)verify((int)$nonCombatStore[0]['level']===0,'non-combat store items give zero combat power');
+    verify(count(array_filter($eqAll,fn($x)=>$x['kind']==='store'&&$x['role']!=='elixir_boost'))===0,'only combat elixirs appear in store equipment');
     $cGate=$c;$cGate['band']=4;$cGate['min_weapons']=50;$cGate['qualified_mice_required']=2;$cGate['entry_cost']=500;
     mm_rows($db,'UPDATE tbl_mouse_mission_levels SET config_json=? WHERE level_id=1',[mm_json($cGate)]);
     $balBeforeGate=mm_balance($db,$user)['total'];

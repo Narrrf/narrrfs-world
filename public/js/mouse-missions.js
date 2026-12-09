@@ -149,7 +149,7 @@
     <p class="muted">Choose ${c.min_mice}–${c.max_mice} mice. Genesis Specialty Traits (Special 2.2x, Accessories 2.0x, Outfit 1.8x, Background 1.6x) weigh heaviest. No entry fee is charged if eligibility fails.</p>
     <div class="discord-grid">${miceHtml}</div>
     <h3 style="margin-top:20px">Squad equipment &amp; inventory (max ${c.equipment_limit})</h3>
-    <p class="muted">Genetic Gear &amp; Combat Elixirs add combat power; general store items give 0 combat power.</p>
+    <p class="muted">Select from your Genetic Items and Combat Elixirs (Green, Blue, Red).</p>
     <div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · ${g.level>0?'Lv '+g.level+' ('+esc(g.role||'support')+')':'0 combat power'} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div>
     <div class="modal-sticky-footer">
       <div id="crewPreview" class="readiness-box" style="margin-top:0"></div>

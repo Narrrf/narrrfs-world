@@ -266,14 +266,15 @@ function mm_equipment(PDO $db,string $user): array {
         $snapshot=json_decode($p['snapshot_json']??'',true);
         foreach(($snapshot['mouseProfile']['geneticSupport']['items']??[]) as $item)$combatItems[(int)($item['geneticItemId']??$item['genetic_item_id']??0)]=true;
     }
-    $elixirPower=[33=>10,34=>18,35=>28];
-    foreach(mm_rows($db,'SELECT i.inventory_id,i.item_id,i.quantity,c.item_name FROM tbl_user_inventory i JOIN tbl_store_items c ON c.item_id=i.item_id WHERE i.user_id=? AND c.is_active=1 AND i.quantity>0 ORDER BY c.item_name LIMIT 300',[$user]) as $r){
+    $elixirPower=['green elixir'=>10,'blue elixir'=>18,'red elixir'=>28];
+    foreach(mm_rows($db,"SELECT i.inventory_id,i.item_id,i.quantity,c.item_name FROM tbl_user_inventory i JOIN tbl_store_items c ON c.item_id=i.item_id WHERE i.user_id=? AND c.is_active=1 AND i.quantity>0 AND LOWER(TRIM(c.item_name)) IN ('green elixir','blue elixir','red elixir') ORDER BY c.item_name LIMIT 300",[$user]) as $r){
         $locked=(int)mm_one($db,"SELECT COALESCE(SUM(quantity),0) AS n FROM tbl_mouse_mission_item_locks WHERE kind='store' AND resource_id=?",[$r['inventory_id']])['n'];
-        $itemId=(int)$r['item_id'];
-        $combatLevel=$elixirPower[$itemId]??0;
+        $nameKey=strtolower(trim((string)$r['item_name']));
+        $combatLevel=$elixirPower[$nameKey]??0;
+        if($combatLevel<=0) continue;
         $out[]=[
             'kind'=>'store','id'=>(int)$r['inventory_id'],'title'=>$r['item_name'],
-            'level'=>$combatLevel,'role'=>$combatLevel>0?'elixir_boost':'non_combat',
+            'level'=>$combatLevel,'role'=>'elixir_boost',
             'available'=>max(0,(int)$r['quantity']-$locked),
         ];
     }
