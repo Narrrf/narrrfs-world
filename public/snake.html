@@ -270,19 +270,32 @@
       }
 
       body.narrrfs-game-locked #snake-boss-hud-container {
-        top: 6px !important;
+        position: relative !important;
+        top: auto !important;
         bottom: auto !important;
-        margin-bottom: 0 !important;
-        width: calc(100% - 12px) !important;
-        z-index: 15 !important;
+        left: auto !important;
+        transform: none !important;
+        box-sizing: border-box !important;
+        margin: 0 0 0.25rem !important;
+        padding: 0 !important;
+        width: 100% !important;
+        z-index: auto !important;
         pointer-events: none !important;
+      }
+
+      body.narrrfs-game-locked #snake-boss-hud-container > * + * {
+        margin-top: 2px !important;
       }
 
       body.narrrfs-game-locked #snake-boss-hp-bar,
       body.narrrfs-game-locked #snake-boss-apples-counter,
       body.narrrfs-game-locked #snake-boss-timer-bonus {
-        padding: 4px 8px !important;
-        font-size: 0.74rem !important;
+        padding: 3px 6px !important;
+        font-size: 0.7rem !important;
+      }
+
+      body.narrrfs-game-locked #snake-boss-hp-fill {
+        height: 8px !important;
       }
 
       body.narrrfs-game-locked #snake-play-stage .flex.justify-center.items-center.mb-4 {
@@ -295,6 +308,13 @@
         width: auto !important;
         max-width: min(88vw, 248px) !important;
         aspect-ratio: 1 / 2 !important;
+      }
+
+      /* Reserve boss HUD in flow and shrink mobile canvas while visible so no
+         playable tile is ever hidden behind the boss bars. */
+      body.narrrfs-game-locked #snake-boss-hud-container:not(.hidden) + #snake-canvas {
+        height: clamp(210px, calc(100dvh - 356px), 390px) !important;
+        max-height: clamp(210px, calc(100dvh - 356px), 390px) !important;
       }
 
       body.narrrfs-game-locked #snake-mobile-controls {

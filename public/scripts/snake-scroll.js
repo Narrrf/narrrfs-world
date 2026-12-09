@@ -1478,7 +1478,7 @@ function initSnake() {
     bossTimer++;
     
     // Check time limit
-    if (bossTimer >= giantSnakeBossConfig.bossTimeLimit) {
+    if (bossTimer >= (giantSnakeBossConfig.timeLimit || 150)) {
       console.log('⏰ Boss battle time limit reached! Game Over!');
       onGameOver(); // 🔧 FIX: Snake uses onGameOver() not gameOver()
     }
@@ -1785,7 +1785,8 @@ function initSnake() {
     }
     
     // 3. Update Timer + Bonus
-    const timeLeft = giantSnakeBossConfig.bossTimeLimit - bossTimer;
+    const timeLimit = giantSnakeBossConfig.timeLimit || 150;
+    const timeLeft = Math.max(0, timeLimit - bossTimer);
     const seconds = Math.ceil(timeLeft * 0.4);
     const timerText = document.getElementById('snake-boss-timer-text');
     const bonusText = document.getElementById('snake-boss-bonus-text');
