@@ -9,7 +9,11 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number = n => new Intl.NumberFormat('en-US').format(n);
   const publicRoot = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/public/' : '/';
-  const image = value => { try { const u = new URL(value || publicRoot + 'favicon.png', location.origin); return ['http:', 'https:'].includes(u.protocol) ? u.href : publicRoot + 'favicon.png'; } catch { return publicRoot + 'favicon.png'; } };
+  const image = value => {
+    let raw = String(value || '').trim();
+    if (raw.startsWith('ipfs://')) raw = 'https://ipfs.io/ipfs/' + raw.slice(7);
+    try { const u = new URL(raw || publicRoot + 'favicon.png', location.origin); return ['http:', 'https:'].includes(u.protocol) ? u.href : publicRoot + 'favicon.png'; } catch { return publicRoot + 'favicon.png'; }
+  };
   // Owner artwork overrides the bundled default. Defaults are explicitly mapped
   // to verified trait names; loading art never changes stored mission settings.
   const missionArt = (background, custom) => {
@@ -21,8 +25,18 @@
   };
   document.addEventListener('error', event => {
     const img = event.target;
-    if (img instanceof HTMLImageElement && img.parentElement?.classList.contains('location-mark')) {
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.parentElement?.classList.contains('location-mark')) {
       img.replaceWith(document.createTextNode('✦'));
+      return;
+    }
+    if (img.classList.contains('card-portrait')) {
+      if (!img.dataset.ipfsFallback && img.src.includes('.ipfs.w3s.link/')) {
+        img.dataset.ipfsFallback = '1';
+        const m = img.src.match(/^https?:\/\/([^.]+)\.ipfs\.w3s\.link\/(.+)$/);
+        if (m) { img.src = `https://ipfs.io/ipfs/${m[1]}/${m[2]}`; return; }
+      }
+      if (!img.src.endsWith('/favicon.png')) img.src = publicRoot + 'favicon.png';
     }
   }, true);
   const status = (text, error = false) => { $('#status').textContent = text; $('#status').classList.toggle('error', error); };
