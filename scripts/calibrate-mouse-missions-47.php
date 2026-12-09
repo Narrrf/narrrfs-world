@@ -266,18 +266,28 @@ $bandCosts = [
 
 $updated = 0;
 $summary = [];
+$bandStep = [];
+$bandOrder = array_keys($catalog);
 
 if (!$dryRun) {
     $db->beginTransaction();
 }
 
-foreach ($rows as $row) {
-    $bg = (string)$row['background'];
-    if (!isset($catalog[$bg])) {
-        fwrite(STDERR, "Missing background in catalog: {$bg}\n");
+// Iterate in curated Band progression order so each world inside a Band ramps smoothly
+$rowsByBg = [];
+foreach ($rows as $r) {
+    $rowsByBg[(string)$r['background']] = $r;
+}
+
+foreach ($bandOrder as $bg) {
+    $row = $rowsByBg[$bg] ?? null;
+    if (!$row) {
+        fwrite(STDERR, "Missing DB row for background: {$bg}\n");
         exit(1);
     }
     [$band, $title, $intro, $encSpecs] = $catalog[$bg];
+    $step = $bandStep[$band] ?? 0;
+    $bandStep[$band] = $step + 1;
     $old = json_decode((string)$row['config_json'], true) ?: [];
     $preset = $presets[$band];
     $econ = $bandCosts[$band];
@@ -296,6 +306,22 @@ foreach ($rows as $row) {
         ];
     }
 
+    // Smooth per-world progression inside each Band
+    $powStep   = [1 => 15, 2 => 30, 3 => 75, 4 => 140, 5 => 220, 6 => 320][$band];
+    $costStep  = [1 => 30, 2 => 60, 3 => 120, 4 => 220, 5 => 350, 6 => 500][$band];
+    $rwdStep   = [1 => 70, 2 => 150, 3 => 300, 4 => 550, 5 => 950, 6 => 1600][$band];
+
+    $minCrewPow = (int)$preset['min_crew_power'] + $step * (int)round($powStep * 0.65);
+    $recCrewPow = (int)$preset['recommended_power'] + $step * $powStep;
+    $entryCost  = (int)$econ['entry'] + $step * $costStep;
+    $recallCost = (int)round($entryCost * 3.8);
+    $rewardMin  = (int)$econ['rmin'] + $step * $rwdStep;
+    $rewardMax  = (int)$econ['rmax'] + $step * (int)round($rwdStep * 1.8);
+
+    $minFit = (int)$preset['min_fitness'] + ($band >= 2 ? $step * 2 : 0);
+    $minWep = (int)$preset['min_weapons'] + ($band >= 3 ? $step * 2 : 0);
+    $minEdu = (int)$preset['min_education'] + ($band >= 4 ? $step * 2 : 0);
+
     $cfg = array_merge($old, $preset, [
         'active'                => true,
         'title'                 => $title,
@@ -305,10 +331,15 @@ foreach ($rows as $row) {
         'band'                  => $band,
         'min_mice'              => $econ['min_m'],
         'max_mice'              => (int)($preset['max_mice'] ?? 5),
-        'entry_cost'            => $econ['entry'],
-        'recall_cost'           => $econ['recall'],
-        'reward_min'            => $econ['rmin'],
-        'reward_max'            => $econ['rmax'],
+        'min_fitness'           => $minFit,
+        'min_weapons'           => $minWep,
+        'min_education'         => $minEdu,
+        'min_crew_power'        => $minCrewPow,
+        'recommended_power'     => $recCrewPow,
+        'entry_cost'            => $entryCost,
+        'recall_cost'           => $recallCost,
+        'reward_min'            => $rewardMin,
+        'reward_max'            => $rewardMax,
         'budget_dspoinc'        => $econ['budget'],
         'days'                  => $econ['days'],
         'encounters'            => $encounters,

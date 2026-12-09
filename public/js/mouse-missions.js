@@ -95,7 +95,7 @@
     const bandSel = $('#bandFilter') ? $('#bandFilter').value : '';
     const levels = state.data.levels
       .filter(l=>(!selected || String(l.level_id) === selected) && (!bandSel || String(l.config.band || l.config.tier || 1) === bandSel) && (l.config.active || selected))
-      .sort((a,b)=>(Number(a.config.band||a.config.tier||1)-Number(b.config.band||b.config.tier||1))||(Number(a.config.tier||1)-Number(b.config.tier||1))||a.background.localeCompare(b.background));
+      .sort((a,b)=>(Number(a.config.band||a.config.tier||1)-Number(b.config.band||b.config.tier||1))||(Number(a.config.recommended_power||0)-Number(b.config.recommended_power||0))||a.background.localeCompare(b.background));
     $('#destinations').innerHTML = levels.map(l=>{
       const c=l.config, helpers=state.data.mice.filter(m=>m.background===l.background);
       const activeRuns=(state.data.runs||[]).filter(r=>r.background===l.background&&!['claimed','recalled','failed_transfer'].includes(r.state));
