@@ -448,31 +448,98 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
     return ['won'=>$won,'power'=>$power,'max_hp'=>$maxHp,'background_helpers'=>$matched,'power_breakdown'=>$elig['breakdown'],'chapters'=>$chapters,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
 }
 
+/** Daily 1-hour free warm-up Mystery Quest, rotating deterministically each UTC day.
+ * Drops low dSPOINC plus a rare chance for Green, Blue, or Red Elixir.
+ */
+function mm_daily_mystery(int $now): array {
+    $dayKey=gmdate('Y-m-d',$now);
+    $nextReset=strtotime($dayKey.' 00:00:00 UTC')+86400;
+    $pool=[
+        ['Lost Cheddar Caravan','Dark Forest','A stray supply cart tipped near the mossy crossroads before dawn.',['Pilfering Crow','ambush',135,16,5,'A sharp-beaked crow dives for the spilled cheese wheels.','The crew scares the crow off and recovers the cart.','The crow snatches the satchel and flaps into the pines.']],
+        ['Moonlit Cellar Sweep','Underground Club','Rumors say an unguarded cellar hatch opens for one hour after midnight.',['Cellar Sump Rat','guard',145,17,7,'A brass-buckled sump rat blocks the stone stairwell.','Quick flanking clears the steps to the reserve cask.','The sump rat bars the heavy oak door.']],
+        ['Clockwork Trap Patrol','Music Lab','Loose wind-up mice are rattling around the tuning-fork corridor.',['Wind-Up Metronome','tactical',140,16,6,'A ticking brass pendulum swings across the hallway.','Timing the beat disarms the trap cleanly.','An off-beat swing clips the vanguard.']],
+        ['Driftwood Tide Run','Beach','Low tide briefly uncovers a barnacle chest along the rocky cove.',['Reef Nipper Crab','ambush',140,17,5,'A crimson crab snaps out from beneath wet kelp.','Swift footwork tips the crab back into the surf.','Pincers force a quick retreat up the sand.']],
+        ['Bunker Vault Whisper','Golf Course','Groundskeepers spotted something glinting inside the 9th-hole bunker.',['Fairway Gopher','enrage',150,18,6,'A grumpy gopher pops up swinging a rusty wedge.','The squad outlasts its flurry and grabs the pouch.','Sand sprays everywhere as the gopher seals the hole.']],
+        ['Neon Patio Recon','Retro Miami Backyard','Synth music fades for an hour while the pool patio cools down.',['Solar Flamingo Bot','guard',145,17,7,'A plastic lawn sentry locks onto your movement.','A clean strike pops its solar battery latch.','Floodlights chase the scouts off the deck.']],
+        ['Velvet Table Courier','Poker Lounge','A coded envelope was left behind under the backroom baize table.',['Card-Sharp Ferret','tactical',145,18,6,'A slick ferret flicks razor-edged cards across the felt.','The crew reads the feint and pockets the envelope.','Marked cards force an early fold.']],
+        ['Pitlane Oil Check','Racetrack','Before qualifying starts, mechanics need the back chicane cleared.',['Grease-Slick Hound','enrage',155,19,6,'A noisy pit hound charges out from behind tire stacks.','Tight teamwork pens the hound inside the pit box.','Oil slicks send the scouts sliding back.']],
+    ];
+    $idx=(int)(hexdec(substr(hash('sha256','mm-daily-mystery-'.$dayKey),0,8))%count($pool));
+    [$title,$bg,$intro,$enc]=$pool[$idx];
+    return [
+        'day_key'=>$dayKey,
+        'next_reset_at'=>$nextReset,
+        'duration_seconds'=>3600,
+        'background'=>$bg,
+        'config'=>[
+            'active'=>true,'band'=>1,'band_name'=>'Daily Mystery','tier'=>1,
+            'title'=>$title,'intro'=>$intro,'image_path'=>'',
+            'entry_cost'=>0,'recall_cost'=>0,'min_mice'=>1,'max_mice'=>3,
+            'min_trait_level'=>1,'min_fitness'=>0,'min_weapons'=>0,'min_education'=>0,
+            'qualified_mice_required'=>1,'min_crew_power'=>0,'recommended_power'=>220,
+            'max_active_per_player'=>99,'equipment_limit'=>2,'background_bonus_pct'=>15,
+            'trait_weight'=>5,'ability_weight'=>3,'equipment_weight'=>10,
+            'reward_min'=>50,'reward_max'=>150,'defeat_reward_pct'=>25,
+            'budget_dspoinc'=>10000000,'max_departures'=>0,'days'=>[1],
+            'encounters'=>[[
+                'name'=>$enc[0],'tactic'=>$enc[1],'hp'=>$enc[2],'attack'=>$enc[3],'defense'=>$enc[4],
+                'intro'=>$enc[5],'victory'=>$enc[6],'defeat'=>$enc[7],
+            ]],
+            'loot'=>[
+                ['kind'=>'store','id'=>33,'title'=>'Green Elixir','quantity'=>1,'chance_pct'=>8],
+                ['kind'=>'store','id'=>34,'title'=>'Blue Elixir','quantity'=>1,'chance_pct'=>4],
+                ['kind'=>'store','id'=>35,'title'=>'Red Elixir','quantity'=>1,'chance_pct'=>2],
+            ],
+        ],
+    ];
+}
+
 /** Persist a departure, charges and reservations together; reject duplicate resources. */
 function mm_depart(PDO $db,string $user,array $in,int $now): array {
     return mm_write($db,$user,$in,function()use($db,$user,$in,$now){
-        $level=mm_one($db,'SELECT * FROM tbl_mouse_mission_levels WHERE level_id=?',[$in['level_id']??0]);if(!$level)throw new MouseMissionError('level_not_found',404);
-        $c=json_decode($level['config_json'],true,512,JSON_THROW_ON_ERROR);if(!$c['active'])throw new MouseMissionError('level_inactive');
-        if((int)($in['version']??0)!==(int)$level['version'])throw new MouseMissionError('level_changed_refresh');
-        $days=mm_int($in['days']??null,'days',1,5);if(!in_array($days,$c['days'],true))throw new MouseMissionError('duration_not_available');
+        $isDaily=!empty($in['daily_mystery']);
+        if($isDaily){
+            $m=mm_daily_mystery($now);
+            $c=$m['config'];
+            $background=$m['background'];
+            $levelId=(int)(mm_one($db,'SELECT level_id FROM tbl_mouse_mission_levels ORDER BY level_id LIMIT 1')['level_id']??1);
+            $version=1;
+            $durationSec=$m['duration_seconds'];
+            $dailyLockKey='daily-mystery-'.$m['day_key'];
+            if(mm_one($db,'SELECT 1 FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key=?',[$user,$dailyLockKey])){
+                throw new MouseMissionError('daily_mystery_already_used');
+            }
+            mm_rows($db,"INSERT INTO tbl_mouse_mission_receipts(actor,request_key,request_hash,response_json) VALUES(?,?,'daily_lock','{}')",[$user,$dailyLockKey]);
+        }else{
+            $level=mm_one($db,'SELECT * FROM tbl_mouse_mission_levels WHERE level_id=?',[$in['level_id']??0]);if(!$level)throw new MouseMissionError('level_not_found',404);
+            $c=json_decode($level['config_json'],true,512,JSON_THROW_ON_ERROR);if(!$c['active'])throw new MouseMissionError('level_inactive');
+            if((int)($in['version']??0)!==(int)$level['version'])throw new MouseMissionError('level_changed_refresh');
+            $days=mm_int($in['days']??null,'days',1,5);if(!in_array($days,$c['days'],true))throw new MouseMissionError('duration_not_available');
+            $active=(int)mm_one($db,"SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE user_id=? AND state IN ('travelling','won','defeated')",[$user])['n'];if($active>=$c['max_active_per_player'])throw new MouseMissionError('active_mission_limit');
+            $total=(int)mm_one($db,'SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE level_id=?',[$level['level_id']])['n'];if($total>=$c['max_departures'])throw new MouseMissionError('departure_limit');
+            $background=$level['background'];
+            $levelId=(int)$level['level_id'];
+            $version=(int)$level['version'];
+            $durationSec=$days*86400;
+        }
         $tokens=$in['tokens']??[];if(!is_array($tokens)||count($tokens)<$c['min_mice']||count($tokens)>$c['max_mice']||count(array_unique($tokens))!==count($tokens))throw new MouseMissionError('invalid_squad');
-        $active=(int)mm_one($db,"SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE user_id=? AND state IN ('travelling','won','defeated')",[$user])['n'];if($active>=$c['max_active_per_player'])throw new MouseMissionError('active_mission_limit');
-        $total=(int)mm_one($db,'SELECT COUNT(*) AS n FROM tbl_mouse_mission_runs WHERE level_id=?',[$level['level_id']])['n'];if($total>=$c['max_departures'])throw new MouseMissionError('departure_limit');
         $crew=[];foreach($tokens as $token){if(!is_string($token)||strlen($token)>128)throw new MouseMissionError('invalid_token');$mouse=mm_mouse($db,$user,$token);if($mouse['busy'])throw new MouseMissionError('mouse_unavailable');$crew[]=$mouse;}
         $inputGear=$in['equipment']??[];if(!is_array($inputGear)||count($inputGear)>$c['equipment_limit'])throw new MouseMissionError('equipment_limit');
         $owned=mm_equipment($db,$user);$gear=[];$seen=[];foreach($inputGear as $item){$kind=$item['kind']??'';$id=mm_int($item['id']??null,'equipment_id',1,PHP_INT_MAX);$key=$kind.':'.$id;if(isset($seen[$key]))throw new MouseMissionError('duplicate_equipment');$seen[$key]=true;$found=null;foreach($owned as $o){if($o['kind']===$kind&&$o['id']===$id&&$o['available']>0)$found=$o;}if(!$found)throw new MouseMissionError('equipment_unavailable');$gear[]=$found;}
-        $elig=mm_check_eligibility($crew,$gear,$c,$level['background']);
+        $elig=mm_check_eligibility($crew,$gear,$c,$background);
         if(!$elig['eligible'])throw new MouseMissionError($elig['error_code']??'crew_requirements_not_met',409);
-        $seed=bin2hex(random_bytes(32));$result=mm_battle($crew,$gear,$c,$level['background'],$seed);$run=bin2hex(random_bytes(16));
-        $allocated=(int)mm_one($db,"SELECT COALESCE(SUM(CAST(json_extract(reward_json,'$.dspoinc') AS INTEGER)),0) AS n FROM tbl_mouse_mission_runs WHERE level_id=? AND state NOT IN ('recalled','failed_transfer')",[$level['level_id']])['n'];
-        if($allocated+$result['reward']['dspoinc']>$c['budget_dspoinc'])throw new MouseMissionError('level_reward_budget_exhausted');
-        mm_ledger($db,$user,-$c['entry_cost'],'Mouse Mission departure #'.$run);
-        $snapshot=['config'=>$c,'version'=>(int)$level['version'],'background'=>$level['background'],'crew'=>$crew,'equipment'=>$gear,'engine'=>'mission_tactics_v2'];
-        mm_rows($db,"INSERT INTO tbl_mouse_mission_runs(run_id,user_id,level_id,state,started_at,ready_at,snapshot_json,result_json,reward_json) VALUES(?,?,?,'travelling',?,?,?,?,?)",[$run,$user,$level['level_id'],$now,$now+$days*86400,mm_json($snapshot),mm_json($result),mm_json($result['reward'])]);
+        $seed=bin2hex(random_bytes(32));$result=mm_battle($crew,$gear,$c,$background,$seed);$run=bin2hex(random_bytes(16));
+        if(!$isDaily){
+            $allocated=(int)mm_one($db,"SELECT COALESCE(SUM(CAST(json_extract(reward_json,'$.dspoinc') AS INTEGER)),0) AS n FROM tbl_mouse_mission_runs WHERE level_id=? AND state NOT IN ('recalled','failed_transfer')",[$levelId])['n'];
+            if($allocated+$result['reward']['dspoinc']>$c['budget_dspoinc'])throw new MouseMissionError('level_reward_budget_exhausted');
+        }
+        if((int)$c['entry_cost']>0)mm_ledger($db,$user,-(int)$c['entry_cost'],'Mouse Mission departure #'.$run);
+        $snapshot=['config'=>$c,'version'=>$version,'background'=>$background,'crew'=>$crew,'equipment'=>$gear,'engine'=>'mission_tactics_v2','is_daily_mystery'=>$isDaily];
+        mm_rows($db,"INSERT INTO tbl_mouse_mission_runs(run_id,user_id,level_id,state,started_at,ready_at,snapshot_json,result_json,reward_json) VALUES(?,?,?,'travelling',?,?,?,?,?)",[$run,$user,$levelId,$now,$now+$durationSec,mm_json($snapshot),mm_json($result),mm_json($result['reward'])]);
         foreach($crew as $m)mm_rows($db,"INSERT INTO tbl_mouse_mission_mouse_locks VALUES(?,'genesis',?,?,?,?)",[$m['token_id'],$user,$m['wallet'],$m['ownership_id'],$run]);
         foreach($gear as $g)mm_rows($db,'INSERT INTO tbl_mouse_mission_item_locks VALUES(?,?,?,1,?)',[$g['kind'],$g['id'],$user,$run]);
-        mm_audit($db,$user,'depart',$run,['level_id'=>$level['level_id'],'crew_size'=>count($crew),'entry_cost'=>$c['entry_cost']]);
-        return ['run_id'=>$run,'state'=>'travelling','ready_at'=>$now+$days*86400];
+        mm_audit($db,$user,$isDaily?'depart_daily':'depart',$run,['level_id'=>$levelId,'crew_size'=>count($crew),'entry_cost'=>$c['entry_cost'],'daily'=>$isDaily]);
+        return ['run_id'=>$run,'state'=>'travelling','ready_at'=>$now+$durationSec,'daily_mystery'=>$isDaily];
     });
 }
 /** Remove only this run's resource reservations after a guarded transition. */
@@ -586,7 +653,9 @@ function mm_base(PDO $db,string $user,int $now): array {
             'background_helpers'=>$result['background_helpers']];
     }
     $stats=mm_stats($db,$now,$user);
-    return ['server_time'=>$now,'levels'=>$levels,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
+    $daily=mm_daily_mystery($now);
+    $daily['used_today']=(bool)mm_one($db,'SELECT 1 FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key=?',[$user,'daily-mystery-'.$daily['day_key']]);
+    return ['server_time'=>$now,'levels'=>$levels,'daily_mystery'=>$daily,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
 }
 
 /** Count only completed battle outcomes, never private rolls for travelling crews.

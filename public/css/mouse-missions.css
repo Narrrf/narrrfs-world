@@ -66,3 +66,9 @@
 .confirm-shell{width:min(480px,100%);padding:22px;border-radius:18px;background:linear-gradient(180deg,rgba(12,24,38,.98),rgba(9,16,28,.99));border:2px solid rgba(251,191,36,.45);box-shadow:0 24px 64px rgba(0,0,0,.78)}
 .confirm-shell.danger{border-color:rgba(248,113,113,.6)}
 .confirm-details{margin:12px 0;padding:10px 12px;border-radius:10px;background:rgba(2,6,23,.65);border:1px solid rgba(148,163,184,.22);font-size:.86rem;color:#cbd5e1;line-height:1.45}
+
+.daily-spotlight{margin:14px 0;padding:18px 20px;border-radius:16px;background:linear-gradient(135deg,rgba(16,32,54,.95),rgba(24,18,46,.95));border:2px solid rgba(250,204,21,.5);box-shadow:0 0 28px rgba(250,204,21,.14);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px}
+.daily-spotlight.done{border-color:rgba(148,163,184,.35);box-shadow:none}
+.daily-spotlight h2{margin:2px 0 4px}
+.daily-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+@media(max-width:720px){.daily-actions{align-items:flex-start}}

@@ -55,8 +55,35 @@
     catch (e) { try { await load(); } catch { /* Keep the original operation error visible. */ } status(e.message.replaceAll('_', ' '), true); }
     finally { state.busy = false; buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;}); }
   }
+  function renderDailyMystery() {
+    const box = $('#dailyMysterySpotlight');
+    const dm = state.data?.daily_mystery;
+    if (!box || !dm) return;
+    const c = dm.config;
+    const secLeft = Math.max(0, Number(dm.next_reset_at || 0) - Number(state.data.server_time || 0));
+    const hrs = Math.floor(secLeft / 3600), mins = Math.floor((secLeft % 3600) / 60);
+    box.classList.toggle('done', !!dm.used_today);
+    box.classList.remove('hidden');
+    box.innerHTML = `<div>
+      <p class="eyebrow">✨ DAILY MYSTERY QUEST · FREE 1-HOUR WARM-UP (${esc(dm.day_key)} UTC)</p>
+      <h2>${esc(c.title)} <span class="badge gold">${esc(dm.background)}</span></h2>
+      <p class="muted" style="margin:4px 0 8px">${esc(c.intro)}</p>
+      <div class="badges">
+        <span class="badge gold">0 dSPOINC Entry</span>
+        <span class="badge">1 Hour Duration</span>
+        <span class="badge">${c.min_mice}–${c.max_mice} Mice</span>
+        <span class="badge">${number(c.reward_min)}–${number(c.reward_max)} dSPOINC</span>
+        <span class="badge">Bonus Drops: Green (8%) · Blue (4%) · Red (2%) Elixir</span>
+      </div>
+    </div>
+    <div class="daily-actions">
+      <span class="badge ${dm.used_today ? '' : 'active-glow'}">${dm.used_today ? `Completed Today · Next in ${hrs}h ${mins}m` : 'Available Today'}</span>
+      <button id="launchDaily" class="primary" ${dm.used_today ? 'disabled' : ''}>${dm.used_today ? 'Come Back Tomorrow' : 'Launch Daily Warm-Up →'}</button>
+    </div>`;
+  }
   function render() {
     const d = state.data;
+    renderDailyMystery();
     $('#stats').innerHTML = [['Your expeditions',d.stats.expeditions],['Your victories',d.stats.victories],['Your defeats',d.stats.defeats],['Crews travelling',d.stats.active],['Rewards claimed',d.stats.claimed],['Your recalls',d.stats.recalled],['dSPOINC earned',d.stats.earned],['Available dSPOINC',d.balance.available]].map(([label,n])=>`<div class="stat"><small>${esc(label)}</small><strong>${number(n)}</strong></div>`).join('');
     const selected = $('#backgroundFilter').value;
     $('#backgroundFilter').innerHTML = '<option value="">All destinations</option>' + d.levels.map(l=>`<option value="${l.level_id}">${esc(l.background)}</option>`).join('');
@@ -141,7 +168,15 @@
     $('#crewPreview').innerHTML = `<div class="readiness-head"><strong>Crew Readiness · ${number(crewPower)} / ${number(recPow)} Recommended Power (${pct}%)</strong><span class="badge ${ready?'gold':'danger'}">${ready?'READY TO DEPART':'NOT READY · 0 FEE CHARGED'}</span></div><progress class="readiness-bar ${crewPower>=minPow?'':'low'}" value="${Math.min(recPow, crewPower)}" max="${Math.max(1, recPow)}"></progress><div class="readiness-checks">${checks.map(([ok,txt])=>`<span class="check-pill ${ok?'pass':'fail'}">${ok?'✓':'✕'} ${esc(txt)}</span>`).join('')}</div><p class="muted" style="margin:6px 0 0">${helpers.length?`✦ Home terrain boost +${c.background_bonus_pct}% active (${helpers.map(m=>esc(m.custom_name)).join(', ')}).`:'Select a matching-background mouse for +'+c.background_bonus_pct+'% Home Terrain power.'} ${gearPts===0&&gear.length?'Selected non-combat gear adds 0 combat power.':''}</p>`;
   }
   function builder(id) {
-    const level=state.data.levels.find(l=>l.level_id===id); if(!level)return;state.level=level;
+    let level;
+    if (id === 'daily') {
+      const dm = state.data.daily_mystery;
+      if (!dm) return;
+      level = { level_id: 'daily', is_daily_mystery: true, background: dm.background, version: 1, config: dm.config };
+    } else {
+      level = state.data.levels.find(l=>l.level_id===id);
+    }
+    if(!level)return;state.level=level;
     const c=level.config, order=['HP','SPEED','AIR','ATK','DEF','SPECIAL','SPELLS','CRAFTING','EXPANSION'];
     const miceHtml = state.data.mice.map(m=>{
       const ab=abilityScores(m), sp=m.specialty_traits||{}, isHome=m.background===level.background;
@@ -173,7 +208,7 @@
     <div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · ${g.level>0?'Lv '+g.level+' ('+esc(g.role||'support')+')':'0 combat power'} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div>
     <div class="modal-sticky-footer">
       <div id="crewPreview" class="readiness-box" style="margin-top:0"></div>
-      <div class="controls" style="margin-top:8px"><label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><span id="durationLootPreview" class="badge gold">${durationRewardText(c, c.days[0]||1)}</span><button id="depart" class="primary">Launch Expedition · ${number(c.entry_cost)} dSPOINC</button><button id="cancelBuilderFooter" type="button">Cancel</button></div>
+      <div class="controls" style="margin-top:8px">${level.is_daily_mystery ? '<span class="badge gold">Duration: 1 Hour Warm-Up</span><span class="badge gold">50–150 dSPOINC + Green/Blue/Red Elixir Chance</span>' : `<label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><span id="durationLootPreview" class="badge gold">${durationRewardText(c, c.days[0]||1)}</span>`}<button id="depart" class="primary">${level.is_daily_mystery ? 'Launch Daily Warm-Up · FREE' : `Launch Expedition · ${number(c.entry_cost)} dSPOINC`}</button><button id="cancelBuilderFooter" type="button">Cancel</button></div>
       <p class="muted" style="margin:6px 0 0">Defeat returns ${c.defeat_reward_pct}% of rolled dSPOINC and reduced drop chances. Recall costs ${number(c.recall_cost)} dSPOINC. Recorded NFT transfers fail the run.</p>
     </div>`;
     updateReadiness();
@@ -216,6 +251,7 @@
   document.addEventListener('click',async e=>{
     if(e.target.id==='squadModal'){closeModal();return;}
     const b=e.target.closest('button');if(!b)return;
+    if(b.id==='launchDaily')builder('daily');
     if(b.dataset.select)builder(Number(b.dataset.select));
     if(b.id==='cancelBuilder'||b.id==='cancelBuilderFooter')closeModal();
     if(b.id==='refresh'){try{await load();}catch(err){status(err.message,true);}}
@@ -223,13 +259,20 @@
       const c=state.level.config,tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value),equipment=[...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).map(g=>({kind:g.kind,id:g.id}));
       if(tokens.length<c.min_mice||tokens.length>c.max_mice){status(`Select ${c.min_mice}–${c.max_mice} mice.`,true);return;}
       if(equipment.length>c.equipment_limit){status(`Select up to ${c.equipment_limit} equipment items.`,true);return;}
+      const isDaily=!!state.level.is_daily_mystery;
+      const daysVal=isDaily?1:Number($('#days').value);
       const ok = await mmConfirm({
-        eyebrow: `${state.level.background} · Band ${c.band||c.tier||1}`,
-        title: `Launch ${tokens.length} ${tokens.length===1?'mouse':'mice'} for ${$('#days').value} day${$('#days').value==='1'?'':'s'}?`,
-        details: `Entry fee: ${number(c.entry_cost)} dSPOINC from your sandbox balance. Selected mice and gear stay reserved until claim or recall.`,
-        confirmLabel: `Confirm Launch · ${number(c.entry_cost)} dSPOINC`
+        eyebrow: isDaily ? 'DAILY MYSTERY QUEST · 1H WARM-UP' : `${state.level.background} · Band ${c.band||c.tier||1}`,
+        title: isDaily ? `Launch Daily Mystery with ${tokens.length} ${tokens.length===1?'mouse':'mice'} for 1 hour?` : `Launch ${tokens.length} ${tokens.length===1?'mouse':'mice'} for ${daysVal} day${daysVal===1?'':'s'}?`,
+        details: isDaily ? 'Free entry (0 dSPOINC). Drops 50–150 dSPOINC plus rare chances for Green, Blue, or Red Elixir. Selected mice stay reserved for 1 hour.' : `Entry fee: ${number(c.entry_cost)} dSPOINC from your sandbox balance. Selected mice and gear stay reserved until claim or recall.`,
+        confirmLabel: isDaily ? 'Confirm Daily Launch · FREE' : `Confirm Launch · ${number(c.entry_cost)} dSPOINC`
       });
-      if(ok){await write({action:'depart',level_id:state.level.level_id,version:state.level.version,days:Number($('#days').value),tokens,equipment});closeModal();}
+      if(ok){
+        const payload = isDaily
+          ? {action:'depart',daily_mystery:true,tokens,equipment}
+          : {action:'depart',level_id:state.level.level_id,version:state.level.version,days:daysVal,tokens,equipment};
+        await write(payload);closeModal();
+      }
     }
     if(b.dataset.run){
       if(b.dataset.action==='recall'){

@@ -112,5 +112,12 @@ try{
     verify(str_contains($tactBattle['chapters'][0]['crew_story']??'','Education')||str_contains($tactBattle['chapters'][0]['story']??'','tactical')||count($tactBattle['chapters'][0]['rounds'])>0,'tactical encounter resolves cleanly');
     $sims=mm_simulate_level($db,$c,'Dark Forest');
     verify(count($sims)===5 && isset($sims[0]['won'],$sims[0]['eligible'],$sims[0]['crew_power']),'simulate returns 5 calibrated archetypes');
+    reset_fixture();
+    $dm=mm_daily_mystery($now);
+    verify((int)$dm['config']['entry_cost']===0 && (int)$dm['duration_seconds']===3600 && count($dm['config']['loot'])===3,'daily mystery free 1h with all 3 elixirs');
+    $balDaily=mm_balance($db,$user)['total'];
+    $dailyRun=mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-1'],'equipment'=>[]],$now);
+    verify($dailyRun['daily_mystery']===true && $dailyRun['ready_at']===$now+3600 && mm_balance($db,$user)['total']===$balDaily,'daily mystery free 1h launch charges zero dSPOINC');
+    rejects(fn()=>mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-2'],'equipment'=>[]],$now),'daily_mystery_already_used');
     echo "PASS Mouse Missions: {$n} assertions. Disposable data only.\n";
 }finally{unset($e);$db=null;gc_collect_cycles();if(is_file($file)&&!unlink($file))throw new RuntimeException('fixture_cleanup_failed');}
