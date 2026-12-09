@@ -22,3 +22,41 @@
 .check-pill.pass{border-color:rgba(74,222,128,.55);color:#86efac}
 .check-pill.fail{border-color:rgba(248,113,113,.55);color:#fca5a5}
 .mouse-stats{color:#fde68a;font-size:.78rem}
+
+.guide-accordion{margin:14px 0}
+.guide-accordion summary{cursor:pointer;list-style:none;padding:4px 0}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+.guide-grid h4{margin:0 0 4px;color:#fde68a;font-size:.92rem}
+.guide-grid p{margin:0;color:#cbd5e1;font-size:.82rem;line-height:1.45}
+.modal-backdrop{position:fixed;inset:0;z-index:80;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-backdrop.hidden{display:none}
+.modal-shell{width:min(1120px,100%);max-height:92vh;overflow-y:auto;margin:0;border:1px solid rgba(251,191,36,.35);box-shadow:0 24px 60px rgba(0,0,0,.65);position:relative;padding:20px}
+.modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid rgba(148,163,184,.2);padding-bottom:14px;margin-bottom:14px}
+.modal-close{background:rgba(30,41,59,.9);border:1px solid rgba(148,163,184,.35);color:#f8fafc;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.encounter-strip{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.enc-pill{padding:5px 10px;border-radius:8px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.28);font-size:.8rem}
+.discord-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:14px;margin:12px 0}
+.mouse-card-discord{position:relative;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:linear-gradient(180deg,rgba(12,24,38,.96),rgba(9,16,28,.98));border:2px solid rgba(56,189,248,.45);cursor:pointer;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.mouse-card-discord:hover{transform:translateY(-2px);border-color:rgba(56,189,248,.85)}
+.mouse-card-discord.selected{border-color:#22c55e;box-shadow:0 0 18px rgba(34,197,94,.28)}
+.mouse-card-discord.busy{opacity:.55;cursor:not-allowed;border-color:rgba(148,163,184,.35)}
+.mouse-card-discord input[type="checkbox"]{position:absolute;top:12px;right:12px;width:18px;height:18px;accent-color:#22c55e}
+.card-pill-top{align-self:center;padding:3px 12px;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#0ea5e9;color:#04121f}
+.mouse-card-discord.selected .card-pill-top{background:#22c55e;color:#052e16}
+.mouse-card-discord.home .card-pill-top{background:#f59e0b;color:#271702}
+.mouse-card-discord.busy .card-pill-top{background:#64748b;color:#f8fafc}
+.card-portrait{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#020617;border:1px solid rgba(148,163,184,.25)}
+.card-title{text-align:center;font-size:1.05rem;font-weight:800;color:#f8fafc;margin:2px 0 0}
+.card-power{text-align:center;font-size:1.15rem;font-weight:900;color:#facc15;letter-spacing:.02em}
+.card-meta{text-align:center;font-size:.78rem;color:#cbd5e1;line-height:1.35}
+.trait-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.trait-chip{font-size:.7rem;padding:2px 6px;border-radius:6px;background:rgba(30,41,59,.85);border:1px solid rgba(251,191,36,.3);color:#fde68a}
+.ability-grid-title{font-size:.7rem;font-weight:800;letter-spacing:.08em;color:#94a3b8;text-transform:uppercase;margin-top:2px}
+.ability-grid-3x3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.ab-cell{padding:5px 6px;border-radius:7px;background:rgba(2,6,23,.7);border:1px solid rgba(56,189,248,.28);display:flex;flex-direction:column;gap:1px}
+.mouse-card-discord.selected .ab-cell{border-color:rgba(34,197,94,.4)}
+.ab-cell small{font-size:.63rem;color:#94a3b8;font-weight:700;text-transform:uppercase}
+.ab-cell strong{font-size:.8rem;color:#f8fafc}
+.ab-cell.trained strong{color:#86efac}
+.modal-sticky-footer{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:14px 20px;background:rgba(9,15,28,.96);border-top:1px solid rgba(251,191,36,.35);backdrop-filter:blur(8px);z-index:5}
+@media(max-width:600px){.modal-shell{padding:14px}.modal-sticky-footer{margin:12px -14px -14px;padding:12px 14px}.discord-grid{grid-template-columns:1fr}}

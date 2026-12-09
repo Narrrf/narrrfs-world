@@ -49,8 +49,9 @@
   }
   function destinations() {
     const selected = $('#backgroundFilter').value;
+    const bandSel = $('#bandFilter') ? $('#bandFilter').value : '';
     const levels = state.data.levels
-      .filter(l=>(!selected || String(l.level_id) === selected) && (l.config.active || selected))
+      .filter(l=>(!selected || String(l.level_id) === selected) && (!bandSel || String(l.config.band || l.config.tier || 1) === bandSel) && (l.config.active || selected))
       .sort((a,b)=>(Number(a.config.band||a.config.tier||1)-Number(b.config.band||b.config.tier||1))||(Number(a.config.tier||1)-Number(b.config.tier||1))||a.background.localeCompare(b.background));
     $('#destinations').innerHTML = levels.map(l=>{
       const c=l.config, helpers=state.data.mice.filter(m=>m.background===l.background), gates=[];
@@ -70,9 +71,30 @@
       $('#popularDestinations').textContent=d.destinations.length?'Most explored: '+d.destinations.map(l=>l.background+' ('+number(l.returns)+' returns)').join(' · '):'';
     }catch{ $('#returningHeroes').textContent='The community journal is temporarily unavailable.'; }
   }
+  function closeModal() {
+    const modal = $('#squadModal');
+    if (modal) modal.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+  function abilityScores(m) {
+    const map = {HP:1,SPEED:1,AIR:1,ATK:1,DEF:1,SPECIAL:1,SPELLS:1,CRAFTING:1,EXPANSION:1};
+    (m.abilities||[]).forEach(a=>{ const k=String(a.ability_key||'').toUpperCase(); if(k in map) map[k]=Math.max(1,Number(a.current_level||1)); });
+    return map;
+  }
+  function durationRewardText(c, days) {
+    const mult = 1 + (Math.max(0, Number(days||1) - 1) * 0.06);
+    const rMin = Math.round(Number(c.reward_min||0) * mult);
+    const rMax = Math.round(Number(c.reward_max||0) * mult);
+    const bonusPct = Math.max(0, Number(days||1) - 1) * 6;
+    return `${number(rMin)}–${number(rMax)} dSPOINC${bonusPct ? ` (+${bonusPct}% duration bonus)` : ' (base 1-day payout)'}`;
+  }
   function updateReadiness() {
     if (!state.level) return;
     const c = state.level.config;
+    document.querySelectorAll('.mouse-card-discord').forEach(card=>{
+      const cb = card.querySelector('input[name="mouse"]');
+      if (cb) card.classList.toggle('selected', cb.checked);
+    });
     const tokens = [...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value);
     const gear = [...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).filter(Boolean);
     const crew = state.data.mice.filter(m=>tokens.includes(m.token_id));
@@ -93,14 +115,50 @@
     ];
     const ready = checks.every(x=>x[0]);
     const pct = Math.min(100, Math.round((crewPower / Math.max(1, recPow)) * 100));
+    const daysEl = $('#days');
+    const durPreview = $('#durationLootPreview');
+    if (durPreview && daysEl) durPreview.textContent = durationRewardText(c, daysEl.value);
     $('#crewPreview').innerHTML = `<div class="readiness-head"><strong>Crew Readiness · ${number(crewPower)} / ${number(recPow)} Recommended Power (${pct}%)</strong><span class="badge ${ready?'gold':'danger'}">${ready?'READY TO DEPART':'NOT READY · 0 FEE CHARGED'}</span></div><progress class="readiness-bar ${crewPower>=minPow?'':'low'}" value="${Math.min(recPow, crewPower)}" max="${Math.max(1, recPow)}"></progress><div class="readiness-checks">${checks.map(([ok,txt])=>`<span class="check-pill ${ok?'pass':'fail'}">${ok?'✓':'✕'} ${esc(txt)}</span>`).join('')}</div><p class="muted" style="margin:6px 0 0">${helpers.length?`✦ Home terrain boost +${c.background_bonus_pct}% active (${helpers.map(m=>esc(m.custom_name)).join(', ')}).`:'Select a matching-background mouse for +'+c.background_bonus_pct+'% Home Terrain power.'} ${gearPts===0&&gear.length?'Selected non-combat gear adds 0 combat power.':''}</p>`;
   }
   function builder(id) {
     const level=state.data.levels.find(l=>l.level_id===id); if(!level)return;state.level=level;
-    const c=level.config;
-    $('#squadBuilder').innerHTML=`<p class="eyebrow">ASSEMBLE YOUR EXPEDITION · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')})</p><h2>${esc(c.title)}</h2><p class="muted">Choose ${c.min_mice}–${c.max_mice} mice. Genesis Specialty Traits (Special 2.2x, Accessories 2.0x, Outfit 1.8x, Background 1.6x) weigh heaviest. No entry fee is charged if eligibility fails.</p><div class="grid">${state.data.mice.map(m=>`<label class="mouse ${m.busy?'busy':''}"><input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''}><img src="${esc(image(m.image_url))}" alt=""><span><strong>${esc(m.custom_name)}</strong><small class="mouse-stats">⚡ Power ${number(Math.round(m.mousepower||0))} · Trait Lv ${m.highest_trait} (wt ${number(m.weighted_trait_power||0)})</small><small>Fit ${m.fitness_score||0} · Wep ${m.weapons_score||0} · Edu ${m.education_score||0}${m.busy?' · UNAVAILABLE':''}</small></span></label>`).join('')||'<p class="empty">No eligible named mice in this snapshot. Name a verified Genesis mouse in the Lab, then refresh the preview snapshot.</p>'}</div><h3 style="margin-top:24px">Squad equipment</h3><p class="muted">Up to ${c.equipment_limit} support items. Genetic Gear &amp; Combat Elixirs add combat power; general store items give 0 combat power.</p><div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · ${g.level>0?'Lv '+g.level+' ('+esc(g.role||'support')+')':'0 combat power'} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div><div id="crewPreview" class="readiness-box"></div><div class="controls"><label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><button id="depart" class="primary">Review departure · ${number(c.entry_cost)} dSPOINC</button><button id="cancelBuilder">Close</button></div><p class="muted">Defeat returns ${c.defeat_reward_pct}% of the rolled dSPOINC and reduced item chances. Recall costs ${number(c.recall_cost)} dSPOINC and awards no loot. A recorded NFT transfer fails the crew.</p>`;
+    const c=level.config, order=['HP','SPEED','AIR','ATK','DEF','SPECIAL','SPELLS','CRAFTING','EXPANSION'];
+    const miceHtml = state.data.mice.map(m=>{
+      const ab=abilityScores(m), sp=m.specialty_traits||{}, isHome=m.background===level.background;
+      const pill = m.busy ? 'UNAVAILABLE' : (isHome ? `HOME TERRAIN +${c.background_bonus_pct}%` : 'READY');
+      return `<label class="mouse-card-discord ${m.busy?'busy':''} ${isHome&&!m.busy?'home':''}">
+        <input type="checkbox" name="mouse" value="${esc(m.token_id)}" ${m.busy?'disabled':''}>
+        <span class="card-pill-top">${esc(pill)}</span>
+        <img class="card-portrait" src="${esc(image(m.image_url))}" alt="${esc(m.custom_name)}">
+        <strong class="card-title">${esc(m.custom_name)}</strong>
+        <span class="card-power">⚡ ${number(Math.round(m.mousepower||0))} POWER</span>
+        <span class="card-meta">${esc(m.background)} · Traits wt ${number(m.weighted_trait_power||0)} · Highest Lv ${m.highest_trait}</span>
+        <div class="trait-chips">
+          <span class="trait-chip">Special Lv ${sp.special||0}</span>
+          <span class="trait-chip">Acc Lv ${sp.accessories||0}</span>
+          <span class="trait-chip">Outfit Lv ${sp.outfit||0}</span>
+          <span class="trait-chip">BG Lv ${sp.background||0}</span>
+        </div>
+        <span class="ability-grid-title">9 ABILITY SCORES</span>
+        <div class="ability-grid-3x3">${order.map(k=>`<div class="ab-cell ${ab[k]>1?'trained':''}"><small>${k}</small><strong>Lv${ab[k]}</strong></div>`).join('')}</div>
+      </label>`;
+    }).join('') || '<p class="empty">No eligible named mice in this snapshot. Name a verified Genesis mouse in the Lab, then refresh the preview snapshot.</p>';
+
+    $('#squadBuilder').innerHTML=`<div class="modal-header"><div><p class="eyebrow">ASSEMBLE YOUR EXPEDITION · ${esc(level.background)} · BAND ${c.band||c.tier||1} (${esc(c.band_name||'Expedition')})</p><h2 id="modalMissionTitle">${esc(c.title)}</h2><p class="muted">${esc(c.intro)}</p></div><button id="cancelBuilder" class="modal-close" type="button" aria-label="Close selector">✕ Close</button></div>
+    <div class="encounter-strip">${(c.encounters||[]).map((en,idx)=>`<span class="enc-pill">Ch.${idx+1}: <strong>${esc(en.name)}</strong> (${esc(en.tactic)})</span>`).join('')}</div>
+    <p class="muted">Choose ${c.min_mice}–${c.max_mice} mice. Genesis Specialty Traits (Special 2.2x, Accessories 2.0x, Outfit 1.8x, Background 1.6x) weigh heaviest. No entry fee is charged if eligibility fails.</p>
+    <div class="discord-grid">${miceHtml}</div>
+    <h3 style="margin-top:20px">Squad equipment &amp; inventory (max ${c.equipment_limit})</h3>
+    <p class="muted">Genetic Gear &amp; Combat Elixirs add combat power; general store items give 0 combat power.</p>
+    <div class="grid">${state.data.equipment.map((g,i)=>`<label class="mouse ${g.available?'':'busy'}"><input type="checkbox" name="gear" value="${i}" ${g.available?'':'disabled'}><span>${esc(g.title)}<small>${esc(g.kind)} · ${g.level>0?'Lv '+g.level+' ('+esc(g.role||'support')+')':'0 combat power'} · ${g.available} available</small></span></label>`).join('')||'<p class="muted">No available support items.</p>'}</div>
+    <div class="modal-sticky-footer">
+      <div id="crewPreview" class="readiness-box" style="margin-top:0"></div>
+      <div class="controls" style="margin-top:8px"><label>Travel duration<select id="days">${c.days.map(n=>`<option value="${n}">${n} day${n===1?'':'s'}</option>`).join('')}</select></label><span id="durationLootPreview" class="badge gold">${durationRewardText(c, c.days[0]||1)}</span><button id="depart" class="primary">Launch Expedition · ${number(c.entry_cost)} dSPOINC</button><button id="cancelBuilderFooter" type="button">Cancel</button></div>
+      <p class="muted" style="margin:6px 0 0">Defeat returns ${c.defeat_reward_pct}% of rolled dSPOINC and reduced drop chances. Recall costs ${number(c.recall_cost)} dSPOINC. Recorded NFT transfers fail the run.</p>
+    </div>`;
     updateReadiness();
-    $('#squadBuilder').classList.remove('hidden'); $('#squadBuilder').scrollIntoView({ behavior:'smooth', block:'start' });
+    $('#squadModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
   }
   function journal() {
     $('#journal').innerHTML=state.data.runs.map(r=>{
@@ -110,20 +168,22 @@
       return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report"><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
     }).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
   }
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
   document.addEventListener('change',e=>{
-    if(e.target.id==='backgroundFilter')destinations();
-    if((e.target.name==='mouse'||e.target.name==='gear')&&state.level)updateReadiness();
+    if(e.target.id==='backgroundFilter'||e.target.id==='bandFilter')destinations();
+    if((e.target.name==='mouse'||e.target.name==='gear'||e.target.id==='days')&&state.level)updateReadiness();
   });
   document.addEventListener('click',async e=>{
+    if(e.target.id==='squadModal'){closeModal();return;}
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.select)builder(Number(b.dataset.select));
-    if(b.id==='cancelBuilder')$('#squadBuilder').classList.add('hidden');
+    if(b.id==='cancelBuilder'||b.id==='cancelBuilderFooter')closeModal();
     if(b.id==='refresh'){try{await load();}catch(err){status(err.message,true);}}
     if(b.id==='depart'){
       const c=state.level.config,tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value),equipment=[...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).map(g=>({kind:g.kind,id:g.id}));
       if(tokens.length<c.min_mice||tokens.length>c.max_mice){status(`Select ${c.min_mice}–${c.max_mice} mice.`,true);return;}
       if(equipment.length>c.equipment_limit){status(`Select up to ${c.equipment_limit} equipment items.`,true);return;}
-      if(confirm(`Send ${tokens.length} mice for ${$('#days').value} days? Entry: ${number(c.entry_cost)} dSPOINC from the sandbox balance. Mice and equipment stay reserved until recall or claim.`))await write({action:'depart',level_id:state.level.level_id,version:state.level.version,days:Number($('#days').value),tokens,equipment});
+      if(confirm(`Send ${tokens.length} mice for ${$('#days').value} days? Entry: ${number(c.entry_cost)} dSPOINC from the sandbox balance. Mice and equipment stay reserved until recall or claim.`)){await write({action:'depart',level_id:state.level.level_id,version:state.level.version,days:Number($('#days').value),tokens,equipment});closeModal();}
     }
     if(b.dataset.run){if(b.dataset.action==='recall'&&!confirm('Pay the displayed recall price and return without rewards?'))return;await write({action:b.dataset.action,run_id:b.dataset.run});}
   });
