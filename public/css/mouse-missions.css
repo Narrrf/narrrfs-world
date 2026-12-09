@@ -75,3 +75,5 @@
 
 .active-expeditions{margin:14px 0;border:2px solid rgba(34,197,94,.45);background:linear-gradient(180deg,rgba(10,24,38,.95),rgba(9,16,28,.98))}
 .active-expeditions-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:10px}
+
+.confirm-details{white-space:pre-line}

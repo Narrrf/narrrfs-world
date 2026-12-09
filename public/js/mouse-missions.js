@@ -236,23 +236,23 @@
     }
     $('#journal').innerHTML=state.data.runs.map(runCardHtml).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
   }
-  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false }) {
+  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false, infoOnly = false }) {
     return new Promise(resolve => {
       const box = $('#confirmModal');
-      if (!box) { resolve(window.confirm(`${title}\n\n${details}`)); return; }
+      if (!box) { resolve(infoOnly ? (window.alert(`${title}\n\n${details}`), false) : window.confirm(`${title}\n\n${details}`)); return; }
       box.innerHTML = `<div class="confirm-shell ${danger ? 'danger' : ''}">
         <p class="eyebrow">${esc(eyebrow)}</p>
         <h3 id="confirmModalTitle">${esc(title)}</h3>
         <div class="confirm-details">${esc(details)}</div>
         <div class="controls" style="justify-content:flex-end;margin-top:14px">
-          <button id="confirmCancel" type="button">Cancel</button>
+          ${infoOnly ? '' : '<button id="confirmCancel" type="button">Cancel</button>'}
           <button id="confirmAccept" type="button" class="${danger ? 'danger-button' : 'primary'}">${esc(confirmLabel)}</button>
         </div>
       </div>`;
       box.classList.remove('hidden');
       const done = ok => { box.classList.add('hidden'); box.innerHTML = ''; resolve(ok); };
       $('#confirmAccept').onclick = () => done(true);
-      $('#confirmCancel').onclick = () => done(false);
+      if ($('#confirmCancel')) $('#confirmCancel').onclick = () => done(false);
       box.onclick = ev => { if (ev.target === box) done(false); };
     });
   }
@@ -269,9 +269,39 @@
     if(b.id==='cancelBuilder'||b.id==='cancelBuilderFooter')closeModal();
     if(b.id==='refresh'){try{await load();}catch(err){status(err.message,true);}}
     if(b.id==='depart'){
-      const c=state.level.config,tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value),equipment=[...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).map(g=>({kind:g.kind,id:g.id}));
-      if(tokens.length<c.min_mice||tokens.length>c.max_mice){status(`Select ${c.min_mice}–${c.max_mice} mice.`,true);return;}
-      if(equipment.length>c.equipment_limit){status(`Select up to ${c.equipment_limit} equipment items.`,true);return;}
+      const c=state.level.config,tokens=[...document.querySelectorAll('[name="mouse"]:checked')].map(e=>e.value),gearItems=[...document.querySelectorAll('[name="gear"]:checked')].map(e=>state.data.equipment[Number(e.value)]).filter(Boolean),equipment=gearItems.map(g=>({kind:g.kind,id:g.id}));
+      const crew=state.data.mice.filter(m=>tokens.includes(m.token_id));
+      const helpers=crew.filter(m=>m.background===state.level.background);
+      const traitPts=crew.reduce((s,m)=>s+Number(m.weighted_trait_power||0)*Number(c.trait_weight||5),0);
+      const abilityPts=crew.reduce((s,m)=>s+Number(m.ability_power||0)*Number(c.ability_weight||3),0);
+      const gearPts=gearItems.reduce((s,g)=>s+Number(g.level||0)*Number(c.equipment_weight||6),0);
+      const mult=helpers.length?1+(Number(c.background_bonus_pct||0)/100):1;
+      const crewPower=crew.length?Math.round((100*crew.length+traitPts+abilityPts+gearPts)*mult):0;
+      const qualReq=Math.max(1,Number(c.qualified_mice_required||1));
+      const qualified=crew.filter(m=>Number(m.highest_trait||0)>=Number(c.min_trait_level||1)&&Number(m.fitness_score||0)>=Number(c.min_fitness||0)&&Number(m.weapons_score||0)>=Number(c.min_weapons||0)&&Number(m.education_score||0)>=Number(c.min_education||0));
+      const missing=[];
+      if(crew.length<c.min_mice||crew.length>c.max_mice) missing.push(`• Crew Size: Select ${c.min_mice}–${c.max_mice} mice (currently ${crew.length}).`);
+      if(crewPower<Number(c.min_crew_power||0)) missing.push(`• Crew Power: Need at least ${number(c.min_crew_power||0)} Mousepower (currently ${number(crewPower)}). Add stronger mice, Genetic Gear, or a Home Terrain match (+${c.background_bonus_pct}%).`);
+      if(qualified.length<Math.min(qualReq,c.max_mice)){
+        const reqs=[];
+        if(c.min_trait_level>1)reqs.push(`Trait Lv ${c.min_trait_level}+`);
+        if(c.min_fitness>0)reqs.push(`Fitness ${c.min_fitness}+`);
+        if(c.min_weapons>0)reqs.push(`Weapons ${c.min_weapons}+`);
+        if(c.min_education>0)reqs.push(`Education ${c.min_education}+`);
+        missing.push(`• Qualified Mice: Need ${qualReq} mice meeting ${reqs.join(', ')} (currently ${qualified.length} qualified). Train your mice in the Genesis Lab first.`);
+      }
+      if(equipment.length>c.equipment_limit) missing.push(`• Gear Limit: Maximum ${c.equipment_limit} items allowed (currently ${equipment.length}).`);
+      if(missing.length){
+        await mmConfirm({
+          eyebrow:'CREW NOT READY · 0 dSPOINC CHARGED',
+          title:'Missing Requirements for This Expedition',
+          details:missing.join('\n')+'\n\nAdjust your squad or close this window to train in the Genesis Lab.',
+          confirmLabel:'Adjust Squad',
+          danger:true,
+          infoOnly:true
+        });
+        return;
+      }
       const isDaily=!!state.level.is_daily_mystery;
       const daysVal=isDaily?1:Number($('#days').value);
       const ok = await mmConfirm({
@@ -284,7 +314,9 @@
         const payload = isDaily
           ? {action:'depart',daily_mystery:true,tokens,equipment}
           : {action:'depart',level_id:state.level.level_id,version:state.level.version,days:daysVal,tokens,equipment};
-        await write(payload);closeModal();
+        const res = await write(payload);
+        if(res) closeModal();
+        else await mmConfirm({eyebrow:'EXPEDITION BLOCKED · 0 FEE CHARGED',title:'Could Not Launch Expedition',details:$('#status').textContent||'Please adjust your selection and try again.',confirmLabel:'Back to Squad',danger:true,infoOnly:true});
       }
     }
     if(b.dataset.run){
