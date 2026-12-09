@@ -94,7 +94,7 @@ function mm_band_presets(): array {
             'band' => 6, 'name' => 'Legendary Expeditions', 'tier' => 6,
             'summary' => 'Long-term apex goals for deeply upgraded MouseGang squads.',
             'entry_cost' => 20000, 'recall_cost' => 75000, 'min_mice' => 3, 'max_mice' => 5,
-            'min_trait_level' => 22, 'min_fitness' => 130, 'min_weapons' => 65, 'min_education' => 40,
+            'min_trait_level' => 20, 'min_fitness' => 115, 'min_weapons' => 55, 'min_education' => 35,
             'qualified_mice_required' => 3, 'min_crew_power' => 4200, 'recommended_power' => 6500,
             'trait_weight' => 6, 'ability_weight' => 4, 'equipment_weight' => 15, 'background_bonus_pct' => 20,
             'reward_min' => 30000, 'reward_max' => 65000, 'defeat_reward_pct' => 10,
