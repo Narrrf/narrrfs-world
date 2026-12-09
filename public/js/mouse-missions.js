@@ -50,9 +50,9 @@
     status(demo ? 'Practice crew ready. Every cost and reward stays in the local sandbox.' : 'Your sandbox journal is ready. This is a separate copy of your holder account.');
   }
   async function write(payload) {
-    if (state.busy) return; state.busy = true; const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]); buttons.forEach(([b])=>b.disabled=true);
-    try { await request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: key() }) }); await load(); $('#squadBuilder').classList.add('hidden'); }
-    catch (e) { try { await load(); } catch { /* Keep the original operation error visible. */ } status(e.message.replaceAll('_', ' '), true); }
+    if (state.busy) return null; state.busy = true; const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]); buttons.forEach(([b])=>b.disabled=true);
+    try { const res = await request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: key() }) }); await load(); $('#squadBuilder').classList.add('hidden'); return res; }
+    catch (e) { try { await load(); } catch { /* Keep the original operation error visible. */ } status(e.message.replaceAll('_', ' '), true); return null; }
     finally { state.busy = false; buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;}); }
   }
   function renderDailyMystery() {
@@ -215,13 +215,25 @@
     $('#squadModal').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
   }
+  function runCardHtml(r) {
+    const progress=Math.max(0,Math.min(1,(state.data.server_time-r.started_at)/Math.max(1,r.ready_at-r.started_at)));
+    const closed=['claimed','recalled','failed_transfer'].includes(r.state);
+    const stateLabel=r.state==='travelling'&&r.ready?(r.won?'Returned victorious':'Returned after defeat'):r.state.replaceAll('_',' ');
+    return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report" ${r.ready&&!closed?'open':''}><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
+  }
   function journal() {
-    $('#journal').innerHTML=state.data.runs.map(r=>{
-      const progress=Math.max(0,Math.min(1,(state.data.server_time-r.started_at)/Math.max(1,r.ready_at-r.started_at)));
-      const closed=['claimed','recalled','failed_transfer'].includes(r.state);
-      const stateLabel=r.state==='travelling'&&r.ready?(r.won?'Returned victorious':'Returned after defeat'):r.state.replaceAll('_',' ');
-      return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report"><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
-    }).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
+    const activeRuns=(state.data.runs||[]).filter(r=>!['claimed','recalled','failed_transfer'].includes(r.state));
+    const topBox=$('#activeExpeditions');
+    if(topBox){
+      if(activeRuns.length){
+        topBox.classList.remove('hidden');
+        topBox.innerHTML=`<div class="section-title" style="margin:0"><div><p class="eyebrow">ACTIVE &amp; RETURNING CREWS (${activeRuns.length})</p><h3>Track, Test Complete &amp; Claim Without Scrolling</h3></div><a href="#journal" class="badge gold">Full History ↓</a></div><div class="active-expeditions-grid">${activeRuns.map(runCardHtml).join('')}</div>`;
+      }else{
+        topBox.classList.add('hidden');
+        topBox.innerHTML='';
+      }
+    }
+    $('#journal').innerHTML=state.data.runs.map(runCardHtml).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
   }
   function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false }) {
     return new Promise(resolve => {
@@ -285,7 +297,17 @@
         });
         if(!ok) return;
       }
-      await write({action:b.dataset.action,run_id:b.dataset.run});
+      const res = await write({action:b.dataset.action,run_id:b.dataset.run});
+      if(b.dataset.action==='claim' && res?.result?.reward){
+        const rw = res.result.reward;
+        const lootTxt = (rw.loot||[]).length ? ' · Drops: ' + rw.loot.map(l=>`${l.quantity}× ${l.title}`).join(', ') : '';
+        await mmConfirm({
+          eyebrow: 'EXPEDITION RETURNED & CLAIMED',
+          title: `+${number(rw.dspoinc||0)} dSPOINC Credited!`,
+          details: `Your crew returned safely and all mouse & gear reservations have been released.${lootTxt}`,
+          confirmLabel: 'Awesome!'
+        });
+      }
     }
   });
   load().catch(e=>{status(e.message.replaceAll('_',' '),true);if(e.message==='authentication_required')$('#destinations').innerHTML=`<div class="empty"><p>Sign in with Discord to load your own crew.</p><a href="/api/discord-login.php">Discord login →</a><p>Or explore the isolated <a href="?demo=1">practice crew preview</a>.</p></div>`;void loadCommunity();});

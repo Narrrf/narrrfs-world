@@ -370,6 +370,73 @@ function mm_check_eligibility(array $crew,array $gear,array $c,string $backgroun
 }
 
 /** Resolve a shared crew through configured tactical enemies. Reports follow facts. */
+/** Build a deterministic 3-beat Cheese/Lab/3D storyboard starring the actual selected mice, traits, and gear. */
+function mm_compose_chapter_story(array $crew,array $gear,array $enemy,string $background,array $matched,array $rounds,bool $won,int $power,int $fit,int $wep,int $edu,string $seed,int $chapterIdx): string {
+    $lead=$crew[$chapterIdx%count($crew)];
+    $leadName=$lead['custom_name'];
+    $leadBg=$lead['background']??'Unknown';
+    $guideName=$matched?$matched[0]:$leadName;
+
+    // Pick top specialized crew member & gear item dynamically from the DB snapshot
+    $topFit=$crew[0]; $topWep=$crew[0]; $topEdu=$crew[0];
+    foreach($crew as $m){
+        if(($m['fitness_score']??0)>($topFit['fitness_score']??0)) $topFit=$m;
+        if(($m['weapons_score']??0)>($topWep['weapons_score']??0)) $topWep=$m;
+        if(($m['education_score']??0)>($topEdu['education_score']??0)) $topEdu=$m;
+    }
+
+    $gearHook='';
+    if($gear){
+        $g=$gear[$chapterIdx%count($gear)];
+        $gTitle=$g['title']??'Lab Relic';
+        $gLvl=(int)($g['level']??1);
+        $gRole=$g['role']??'support';
+        if($gRole==='elixir_boost'){
+            $gearHook="{$leadName} uncorks a shimmering {$gTitle} (+{$gLvl} Lab surge) as the squad enters {$background}, amplifying their Genesis resonance.";
+        }elseif($gRole==='defense'){
+            $gearHook="{$leadName} locks {$gTitle} (Outfit Lv{$gLvl}) into place—Lab-forged rind-plating hums against the air of {$background}.";
+        }else{
+            $gearHook="{$topWep['custom_name']} draws {$gTitle} (Accessories Lv{$gLvl}), calibrating its cheese-crystal edge for {$background}.";
+        }
+    }else{
+        $spec=$lead['specialty_traits']??[];
+        $bestSpec='Genesis'; $bestLvl=(int)($lead['highest_trait']??1);
+        foreach(['special'=>'Special','accessories'=>'Accessories','outfit'=>'Outfit','background'=>'Background'] as $sk=>$sLabel){
+            if(($spec[$sk]??0)>0 && ($spec[$sk]??0)>=$bestLvl){ $bestSpec=$sLabel; $bestLvl=(int)$spec[$sk]; }
+        }
+        $gearHook="Relying purely on natural {$bestSpec} Trait Lv{$bestLvl} mastery, {$leadName} ({$leadBg}) leads the squad into {$background} with zero extra gear.";
+    }
+
+    $guideBeat=$matched
+        ? "Home Terrain guide {$guideName} spots hidden cheese-vault fissures through {$background}, granting the crew a tactical edge."
+        : "{$leadName} charts an unfamiliar path across {$background} without a native guide.";
+
+    $rallied=false;
+    foreach($rounds as $rd){ if(($rd['stance']??'')==='rally'){ $rallied=true; break; } }
+    $tactic=(string)($enemy['tactic']??'guard');
+    $clashBeat=match($tactic){
+        'ambush'=>$fit>=40
+            ? "{$enemy['name']} springs a blindside ambush, but {$topFit['custom_name']} absorbs the shock with Fitness ({$fit}) and clears a counter-lane."
+            : "{$enemy['name']} strikes hard from cover; light Fitness ({$fit}) forces the squad to scramble before regrouping.",
+        'guard'=>$wep>=20
+            ? "{$topWep['custom_name']} drives Weapons ({$wep}) straight through {$enemy['name']}'s armored cheese-crust shell."
+            : "{$enemy['name']}'s heavy armor deflects glancing blows until the crew forces flanks under pressure (Weapons {$wep}).",
+        'tactical'=>$edu>=15
+            ? "{$topEdu['custom_name']} decodes {$enemy['name']}'s arcane pattern via Education ({$edu}), turning the trap back on its caster."
+            : "{$enemy['name']} weaves shifting feints; untrained Education ({$edu}) leaves the crew guessing mid-fight.",
+        default=>$won
+            ? "Below 40% HP, {$enemy['name']} enters an enraged frenzy—yet {$power} combined Mousepower holds the line."
+            : "{$enemy['name']} erupts in an enraged surge that breaks the crew's remaining guard.",
+    };
+    $rallyBeat=$rallied ? " Down below 30% HP, the mice trigger a desperate Last-Stand Rally!" : "";
+
+    $hook3d=$won
+        ? "After ".count($rounds)." rounds, {$enemy['name']} yields—Lab sensors log the cheese-core telemetry for future 3D Mouseverse raids."
+        : "After ".count($rounds)." rounds, {$leadName} orders a disciplined smoke-bomb retreat to preserve the squad's Genesis gear for the Lab.";
+
+    return "{$guideBeat} {$gearHook} {$clashBeat}{$rallyBeat} {$hook3d}";
+}
+
 function mm_battle(array $crew,array $gear,array $c,string $background,string $seed): array {
     $elig=mm_check_eligibility($crew,$gear,$c,$background);
     $power=$elig['crew_power'];
@@ -427,15 +494,7 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
             $rounds[]=['round'=>$round,'lead_mouse'=>$crew[($i+$round-1)%count($crew)]['custom_name'],'stance'=>$stance,'crew_damage'=>$damage,'enemy_damage'=>$taken,'crew_hp'=>$hp,'enemy_hp'=>$enemyHp];
         }
         $won=$enemyHp===0; if($won)$wins++; else $hp=0;
-        $lead=$crew[$i%count($crew)]['custom_name'];
-        $support=$gear?' Shared support: '.implode(', ',array_column($gear,'title')).'.':'';
-        $tacticFact=match($tactic){
-            'ambush'=>$fitnessTotal>=40?"Fitness ({$fitnessTotal}) blunts the opening ambush.":"Low Fitness ({$fitnessTotal}) leaves the crew exposed to the round-1 ambush.",
-            'guard'=>$weaponsTotal>=20?"Weapons ({$weaponsTotal}) pierce the guardian's rind armour.":"Light Weapons ({$weaponsTotal}) struggle against heavy guard armour.",
-            'tactical'=>$educationTotal>=15?"Education ({$educationTotal}) reads enemy feints and counters.":"Untrained Education ({$educationTotal}) misses tactical counters.",
-            default=>$won?"Combined Mousepower ({$power}) breaks the enraged phase.":"The enraged strike overwhelms remaining crew HP.",
-        };
-        $crewStory=$lead.' leads against '.$enemy['name'].'.'.$support.' '.$tacticFact.' After '.count($rounds).' rounds, '.($won?'the crew prevails.':'the crew retreats.');
+        $crewStory=mm_compose_chapter_story($crew,$gear,$enemy,$background,$matched,$rounds,$won,$power,$fitnessTotal,$weaponsTotal,$educationTotal,$seed,$i);
         $chapters[]=['enemy'=>$enemy['name'],'tactic'=>$tactic,'intro'=>$enemy['intro'],'crew_story'=>$crewStory,'won'=>$won,'story'=>$won?$enemy['victory']:$enemy['defeat'],'rounds'=>$rounds];
     }
     $won=$wins===count($c['encounters']); $amount=mm_roll($seed,'dspoinc',$c['reward_min'],$c['reward_max']);
