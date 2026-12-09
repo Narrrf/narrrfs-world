@@ -2171,9 +2171,10 @@
     }
 
     function roundScoreTieNotice(round) {
-      if (!String(round?.event_text || '').includes('Score Tie:')) return '';
+      const text = String(round?.event_text || '');
+      if (!text.includes('Score Tie:') || text.includes('Final Showdown:')) return '';
       const attackerName = mouseName(round.attacker || {});
-      return `⚖️ Score Tie: ${number(round.attacker_score)}–${number(round.defender_score)}. Current tie rule: ${attackerName} wins as the round attacker.`;
+      return `⚖️ Legacy Score Tie: ${number(round.attacker_score)}–${number(round.defender_score)}. Legacy tie rule: ${attackerName} won as the round attacker.`;
     }
 
     async function openFight(fightId) {
