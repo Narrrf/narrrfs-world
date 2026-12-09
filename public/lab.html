@@ -14673,9 +14673,16 @@ async function startGenesisAbilityUpgrade(tokenId, category, abilityKey) {
     return false;
   }
 
+  const savedScrollY = window.scrollY;
+  const abilityCardsEl = document.getElementById('genesisAbilityCards');
+  if (abilityCardsEl && abilityCardsEl.offsetHeight > 0) {
+    abilityCardsEl.style.minHeight = `${abilityCardsEl.offsetHeight}px`;
+  }
+
   try {
     genesisAbilityState.loading = true;
     renderGenesisAbilityMatrix();
+    window.scrollTo(0, savedScrollY);
 
     logLab(`Starting ${safeAbilityKey} research for ${safeCategory}...`, 'info');
 
@@ -14728,21 +14735,21 @@ throw new Error(
       renderSelectedNftPanel(state.selectedNft);
     }
 
+    if (abilityCardsEl) {
+      abilityCardsEl.style.minHeight = '';
+    }
+    window.scrollTo(0, savedScrollY);
+    requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+
     if (typeof startGenesisAbilityPollingIfNeeded === 'function') {
       startGenesisAbilityPollingIfNeeded();
     }
 
-    await showLabMessageModal({
-      eyebrow: 'Genesis Ability Research',
-      title: `${safeAbilityKey} Research Started`,
-      icon: '🚀',
-      message: `${safeAbilityKey} is now upgrading on the selected Genesis mouse.`,
-      note: 'The timer and Ability state are NFT-bound and verified by the backend.',
-      confirmText: 'Nice'
-    });
-
     return true;
   } catch (error) {
+    if (abilityCardsEl) {
+      abilityCardsEl.style.minHeight = '';
+    }
     const message = String(error?.message || 'Failed to start Genesis ability upgrade.').trim();
 
     console.error('startGenesisAbilityUpgrade error:', error);
