@@ -1902,21 +1902,24 @@ function initSnake() {
   }
 
   function showMadModeNotification() {
+    const existing = document.getElementById('mad-mode-notification');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
     const notification = document.createElement('div');
     notification.id = 'mad-mode-notification';
+    notification.style.pointerEvents = 'none';
     notification.innerHTML = `
-      <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
-                  background: linear-gradient(45deg, #ff6b6b, #ffa500, #ff6b6b); 
-                  color: white; padding: 20px; border-radius: 15px; font-weight: bold; 
-                  font-size: 24px; z-index: 10000; text-align: center; box-shadow: 0 0 30px #ff6b6b;
-                  animation: madModePulse 0.5s ease-in-out infinite alternate;">
+      <div style="position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%); pointer-events: none;
+                  background: linear-gradient(45deg, rgba(255,107,107,0.52), rgba(255,165,0,0.52));
+                  color: white; padding: 10px 16px; border-radius: 12px; font-weight: bold;
+                  font-size: 18px; z-index: 10000; text-align: center; box-shadow: 0 0 18px rgba(255,107,107,0.4);
+                  opacity: 0.52; animation: madModePulse 0.4s ease-in-out infinite alternate;">
         🔥 MAD MODE! 🔥<br>
-        <span style="font-size: 16px;">Snake is glowing and faster!</span>
+        <span style="font-size: 12px;">Snake is glowing and faster!</span>
       </div>
       <style>
         @keyframes madModePulse {
           0% { transform: translate(-50%, -50%) scale(1); }
-          100% { transform: translate(-50%, -50%) scale(1.1); }
+          100% { transform: translate(-50%, -50%) scale(1.05); }
         }
         .mad-mode {
           filter: hue-rotate(180deg) brightness(1.2);
@@ -1925,34 +1928,37 @@ function initSnake() {
     `;
     document.body.appendChild(notification);
     
-    // Remove notification after 3 seconds
+    // Remove notification quickly so it never blocks the field
     setTimeout(() => {
       if (notification.parentNode) {
         notification.parentNode.removeChild(notification);
       }
-    }, 3000);
+    }, 1100);
   }
 
   function showMadModeEndNotification() {
+    const existing = document.getElementById('mad-mode-end-notification');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
     const notification = document.createElement('div');
     notification.id = 'mad-mode-end-notification';
+    notification.style.pointerEvents = 'none';
     notification.innerHTML = `
-      <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
-                  background: linear-gradient(45deg, #4ecdc4, #44a08d); 
-                  color: white; padding: 15px; border-radius: 10px; font-weight: bold; 
-                  font-size: 18px; z-index: 10000; text-align: center;">
+      <div style="position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%); pointer-events: none;
+                  background: linear-gradient(45deg, rgba(78,205,196,0.5), rgba(68,160,141,0.5));
+                  color: white; padding: 8px 14px; border-radius: 10px; font-weight: bold;
+                  font-size: 15px; z-index: 10000; text-align: center; opacity: 0.5;">
         Mad Mode Ended<br>
-        <span style="font-size: 14px;">Back to normal speed</span>
+        <span style="font-size: 12px;">Back to normal speed</span>
       </div>
     `;
     document.body.appendChild(notification);
     
-    // Remove notification after 2 seconds
+    // Remove notification quickly so it never blocks the field
     setTimeout(() => {
       if (notification.parentNode) {
         notification.parentNode.removeChild(notification);
       }
-    }, 2000);
+    }, 900);
   }
 
   function updateScore() {
