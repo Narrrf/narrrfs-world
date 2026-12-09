@@ -5,7 +5,9 @@ require_once __DIR__.'/../../lib/mouse-missions-media.php';
 try{
     $settings=mm_preview_settings();putenv('NARRRFS_OWNER_MOUSE_MISSIONS_ENABLED=1');
     require_once __DIR__.'/../../config/admin-authorization.php';
-    $mode=$_GET['mode']??'read';$route=$mode==='csrf'?'csrf':($mode==='save'?'write':($mode==='upload'?'upload':'read'));
+    // Simulation is read-only internally, but accepts a configuration POST:
+    // reuse the existing owner-only JSON/Origin/CSRF boundary before computing.
+    $mode=$_GET['mode']??'read';$route=$mode==='csrf'?'csrf':(in_array($mode,['save','simulate'],true)?'write':($mode==='upload'?'upload':'read'));
     $actor=narrrfs_require_admin_request('owner_control.mouse_missions.'.$route.'.v1');
     header('Content-Type: application/json');header('Cache-Control: no-store');
     if($route==='csrf'){

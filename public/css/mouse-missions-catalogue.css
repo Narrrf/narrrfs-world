@@ -22,3 +22,26 @@
 .mission-catalogue .preview p{margin:8px 0 0}
 @media(max-width:650px){.catalogue-filters{width:100%;flex-direction:column;align-items:stretch;gap:0}.catalogue-filters label{width:100%}.mission-catalogue .section-title{align-items:flex-start;flex-direction:column}.mission-catalogue .destination .copy{padding:18px}}
 @media(max-width:650px){.mission-catalogue.winter-theme .hero{padding:24px 18px;margin:20px 0;flex-direction:column;align-items:flex-start}.mission-hero-art{flex:none;align-self:center;width:260px;max-width:100%}}
+
+/* Public configuration and return receipts stay visually separate from gameplay. */
+.catalogue-main{min-width:0}
+.mission-band{color:var(--winter-gold);font-size:.85rem;font-weight:700;margin:14px 0 10px}
+.mission-preview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.mission-preview-metrics>div{background:#071321a6;border:1px solid #7dd3fc20;border-radius:8px;padding:10px;min-width:0}
+.mission-preview-metrics dt{font-size:.68rem;color:var(--muted);margin-bottom:5px}
+.mission-preview-metrics dd{margin:0;color:#e5f4ff;font-size:.83rem;font-weight:700;overflow-wrap:anywhere}
+.mission-requirements{margin:12px 0 18px;font-size:.8rem}
+.mission-requirements summary{color:var(--winter-ice);cursor:pointer;padding:7px 0}
+.mission-requirements ul{padding-left:18px;line-height:1.6}
+.mission-detail-note{font-size:.76rem;color:var(--muted);line-height:1.6}
+.mission-activity{align-self:start;min-width:0;padding:22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#102638,#071321);margin:24px 0}
+.mission-activity h2{margin:8px 0 12px;font-size:1.35rem}
+#missionActivityList{list-style:none;padding:0;margin:16px 0 0;max-height:620px;overflow-y:auto;overscroll-behavior:contain}
+.mission-return{padding:15px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.mission-return strong{font-size:.85rem;color:#f8efd4}
+.mission-return p{font-size:.8rem;margin:6px 0}
+.mission-return time{display:block;color:var(--muted);font-size:.68rem;margin-top:8px}
+.mission-return-reward{color:var(--winter-gold);font-size:.8rem}
+.mission-activity-empty{font-size:.85rem;color:var(--muted);line-height:1.7}
+@media(min-width:1200px){.mission-catalogue main{max-width:1480px}.catalogue-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px}.mission-activity{position:sticky;top:20px;margin-top:24px}.catalogue-main .section-title{flex-wrap:wrap}.catalogue-main .catalogue-filters{margin-bottom:12px}.catalogue-main .destination .copy{padding:20px}}
+@media(max-width:1199px){.catalogue-layout{display:flex;flex-direction:column}.mission-activity{order:-1;width:100%;box-sizing:border-box}#missionActivityList{max-height:240px}}

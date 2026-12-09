@@ -32,11 +32,18 @@ with tempfile.TemporaryDirectory(prefix='mouse-missions-http-') as temporary:
     temp = Path(temporary)
     dbfile = temp / 'sandbox.sqlite'
     shutil.copyfile(SOURCE, dbfile)
+    # The source may have a calibrated Band-6 first world. HTTP authorization,
+    # replay and race tests need one explicit starter fixture, not live tuning.
+    seed_config = subprocess.run([str(PHP), '-r',
+        "require $argv[1];$c=mm_default_level('Alien Planet');$c['active']=true;echo mm_json($c);",
+        str(ROOT / 'api/lib/mouse-missions-v1.php')], check=True, capture_output=True, text=True)
+    starter_config = json.loads(seed_config.stdout)
     with closing(sqlite3.connect(dbfile)) as fixture:
         fixture.execute('DELETE FROM tbl_mouse_mission_outbox')
         fixture.executescript('DELETE FROM tbl_mouse_mission_mouse_locks; DELETE FROM tbl_mouse_mission_item_locks; DELETE FROM tbl_mouse_mission_receipts; DELETE FROM tbl_mouse_mission_runs; DELETE FROM tbl_mouse_mission_audit;')
         fixture.execute("DELETE FROM tbl_user_scores WHERE user_id=? AND game='mouse_missions'", (OWNER,))
         fixture.execute("DELETE FROM tbl_score_adjustments WHERE user_id=? AND reason LIKE 'Mouse Mission%'", (OWNER,))
+        fixture.execute("UPDATE tbl_mouse_mission_levels SET config_json=? WHERE background='Alien Planet'", (json.dumps(starter_config),))
         fixture.commit()
     config = temp / 'config.php'
     config.write_text("<?php return ['enabled'=>true,'db_path'=>'" + dbfile.as_posix() + "'];", encoding='utf-8')
@@ -140,6 +147,14 @@ with tempfile.TemporaryDirectory(prefix='mouse-missions-http-') as temporary:
         verify(status == 200 and len(own['levels']) == 47, 'owner reads configuration')
         level = own['levels'][0]
         config_data = json.loads(level['config_json'])
+        verify(http(owner+'?mode=simulate','POST',dict(config=config_data,background='Alien Planet'),owner_session)[0] == 403, 'simulation requires csrf')
+        token = http(owner+'?mode=csrf','POST',dict(action='simulate'),owner_session)[1]['csrf_token']
+        with closing(sqlite3.connect(dbfile)) as fixture:
+            before_simulation = fixture.execute('SELECT COUNT(*) FROM tbl_mouse_mission_audit').fetchone()[0]
+        status, simulation = http(owner+'?mode=simulate','POST',dict(config=config_data,background='Alien Planet'),owner_session,token)
+        verify(status == 200 and len(simulation.get('simulations', [])) == 5, 'owner simulation reaches five archetypes')
+        with closing(sqlite3.connect(dbfile)) as fixture:
+            verify(fixture.execute('SELECT COUNT(*) FROM tbl_mouse_mission_audit').fetchone()[0] == before_simulation, 'simulation creates no mutation audit')
         config_data['recall_cost'] = 5500
         save = dict(action='save_level', level_id=level['level_id'], version=level['version'], config=config_data, idempotency_key=uuid.uuid4().hex)
         verify(http(owner+'?mode=save','POST',save,owner_session)[0] == 403, 'owner writes require csrf')

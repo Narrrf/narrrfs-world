@@ -12,11 +12,20 @@ assert.doesNotMatch(page,/js\/mouse-missions\.js|id="journal"|id="squadBuilder"|
 assert.match(fs.readFileSync('public/mouse-missions-sandbox.html','utf8'),/js\/mouse-missions\.js/);
 assert.match(fs.readFileSync('api/lib/mouse-missions-http.php','utf8'),/PHP_OS_FAMILY!=='Windows'/);
 const cards=names.map(name=>({dataset:{background:name},textContent:name,hidden:false}));
-const inputs={destinationSearch:{value:'',addEventListener(e,fn){this.update=fn}},backgroundFilter:{value:'',addEventListener(e,fn){this.update=fn}},catalogueCount:{textContent:''},catalogueEmpty:{hidden:true}};
-vm.runInNewContext(fs.readFileSync('public/js/mouse-missions-catalogue.js','utf8'),{document:{getElementById:id=>inputs[id],querySelectorAll:()=>cards},fetch:()=>{throw Error('Catalogue must not call APIs')}});
+const inputs={destinationSearch:{value:'',addEventListener(e,fn){this.update=fn}},backgroundFilter:{value:'',addEventListener(e,fn){this.update=fn}},bandFilter:{value:'',addEventListener(e,fn){this.update=fn}},catalogueCount:{textContent:''},catalogueEmpty:{hidden:true}};
+const events={};
+vm.runInNewContext(fs.readFileSync('public/js/mouse-missions-catalogue.js','utf8'),{document:{getElementById:id=>inputs[id],querySelectorAll:()=>cards,addEventListener:(name,fn)=>{events[name]=fn;}},fetch:()=>{throw Error('Catalogue filter must not call APIs')}});
 assert.equal(cards.filter(c=>!c.hidden).length,47);
 inputs.destinationSearch.value='FOREST';inputs.destinationSearch.update();assert.equal(cards.filter(c=>!c.hidden).length,2);
 inputs.backgroundFilter.value='Dark Forest';inputs.backgroundFilter.update();assert.equal(cards.filter(c=>!c.hidden).length,1);
 inputs.destinationSearch.value='no-match-xyz';inputs.destinationSearch.update();assert.ok(inputs.catalogueEmpty.hidden===false);assert.equal(cards.filter(c=>!c.hidden).length,0);
 inputs.destinationSearch.value='';inputs.backgroundFilter.value='';inputs.backgroundFilter.update();assert.equal(cards.filter(c=>!c.hidden).length,47);assert.ok(inputs.catalogueEmpty.hidden);
-console.log('PASS public catalogue: 47 exact backgrounds, 94 assets, disabled buttons, search/filter/empty/reset, no API calls and preserved sandbox guard.');
+// Select a band before the asynchronous preview arrives; loading must re-filter.
+inputs.bandFilter.value='2';inputs.bandFilter.update();assert.equal(cards.filter(c=>!c.hidden).length,0);
+cards.forEach((card,i)=>{card.dataset.band=String(i%6+1);});events['catalogue:bands-ready']();
+assert.equal(cards.filter(c=>!c.hidden).length,8);
+inputs.destinationSearch.value='FOREST';inputs.destinationSearch.update();
+assert.ok(cards.filter(c=>!c.hidden).every(c=>c.dataset.band==='2'&&c.textContent.toUpperCase().includes('FOREST')));
+inputs.bandFilter.value='';inputs.destinationSearch.value='';inputs.bandFilter.update();assert.equal(cards.filter(c=>!c.hidden).length,47);
+assert.match(page,/id="bandFilter"/);
+console.log('PASS public catalogue: 47 backgrounds, 94 assets, disabled entries, search/destination/Band filters, async band arrival, reset and preserved sandbox guard.');

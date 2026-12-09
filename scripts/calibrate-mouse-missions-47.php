@@ -11,6 +11,8 @@ declare(strict_types=1);
  *   php scripts/calibrate-mouse-missions-47.php <sandbox-sqlite-path> [--dry-run]
  */
 
+// Calibration is an explicit local operator action, never an HTTP endpoint.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__ . '/../api/lib/mouse-missions-v1.php';
 
 if ($argc < 2) {
