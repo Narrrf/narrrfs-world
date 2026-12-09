@@ -304,7 +304,7 @@ foreach ($rows as $row) {
         'tier'                  => $band,
         'band'                  => $band,
         'min_mice'              => $econ['min_m'],
-        'max_mice'              => 5,
+        'max_mice'              => (int)($preset['max_mice'] ?? 5),
         'entry_cost'            => $econ['entry'],
         'recall_cost'           => $econ['recall'],
         'reward_min'            => $econ['rmin'],

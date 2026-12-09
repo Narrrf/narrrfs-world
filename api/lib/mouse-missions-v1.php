@@ -43,7 +43,7 @@ function mm_band_presets(): array {
         1 => [
             'band' => 1, 'name' => 'First Expeditions', 'tier' => 1,
             'summary' => 'Starter-friendly adventures for newly named Genesis mice (1-5 mice).',
-            'entry_cost' => 500, 'recall_cost' => 2000, 'min_mice' => 1, 'max_mice' => 5,
+            'entry_cost' => 500, 'recall_cost' => 2000, 'min_mice' => 1, 'max_mice' => 2,
             'min_trait_level' => 1, 'min_fitness' => 0, 'min_weapons' => 0, 'min_education' => 0,
             'qualified_mice_required' => 1, 'min_crew_power' => 120, 'recommended_power' => 220,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
@@ -53,7 +53,7 @@ function mm_band_presets(): array {
         2 => [
             'band' => 2, 'name' => 'Trailblazers', 'tier' => 2,
             'summary' => 'Built for today\'s typical Lv 10-15 Fitness mice (~55% of population).',
-            'entry_cost' => 1000, 'recall_cost' => 5000, 'min_mice' => 1, 'max_mice' => 5,
+            'entry_cost' => 1000, 'recall_cost' => 5000, 'min_mice' => 1, 'max_mice' => 3,
             'min_trait_level' => 3, 'min_fitness' => 20, 'min_weapons' => 0, 'min_education' => 0,
             'qualified_mice_required' => 1, 'min_crew_power' => 320, 'recommended_power' => 550,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
@@ -63,9 +63,9 @@ function mm_band_presets(): array {
         3 => [
             'band' => 3, 'name' => 'Veterans', 'tier' => 3,
             'summary' => 'Strong Fitness plus first Weapons training & Genetic gear.',
-            'entry_cost' => 2500, 'recall_cost' => 10000, 'min_mice' => 1, 'max_mice' => 5,
-            'min_trait_level' => 6, 'min_fitness' => 45, 'min_weapons' => 6, 'min_education' => 0,
-            'qualified_mice_required' => 1, 'min_crew_power' => 700, 'recommended_power' => 1200,
+            'entry_cost' => 2500, 'recall_cost' => 10000, 'min_mice' => 1, 'max_mice' => 4,
+            'min_trait_level' => 5, 'min_fitness' => 35, 'min_weapons' => 3, 'min_education' => 0,
+            'qualified_mice_required' => 1, 'min_crew_power' => 650, 'recommended_power' => 1400,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
             'reward_min' => 3500, 'reward_max' => 7500, 'defeat_reward_pct' => 20,
             'enemy_scale' => 1.5,
@@ -74,8 +74,8 @@ function mm_band_presets(): array {
             'band' => 4, 'name' => 'Elite Expeditions', 'tier' => 4,
             'summary' => 'Multi-mouse tactical squads with developed Weapons and early Education.',
             'entry_cost' => 5000, 'recall_cost' => 20000, 'min_mice' => 2, 'max_mice' => 5,
-            'min_trait_level' => 10, 'min_fitness' => 70, 'min_weapons' => 20, 'min_education' => 6,
-            'qualified_mice_required' => 2, 'min_crew_power' => 1500, 'recommended_power' => 2400,
+            'min_trait_level' => 8, 'min_fitness' => 55, 'min_weapons' => 8, 'min_education' => 3,
+            'qualified_mice_required' => 2, 'min_crew_power' => 1400, 'recommended_power' => 2600,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 12, 'background_bonus_pct' => 15,
             'reward_min' => 7500, 'reward_max' => 15000, 'defeat_reward_pct' => 15,
             'enemy_scale' => 2.2,
@@ -84,8 +84,8 @@ function mm_band_presets(): array {
             'band' => 5, 'name' => 'Master Expeditions', 'tier' => 5,
             'summary' => 'Balanced RPG crews across Traits, Fitness, Weapons, Education & Genetic gear.',
             'entry_cost' => 10000, 'recall_cost' => 40000, 'min_mice' => 3, 'max_mice' => 5,
-            'min_trait_level' => 15, 'min_fitness' => 100, 'min_weapons' => 40, 'min_education' => 20,
-            'qualified_mice_required' => 2, 'min_crew_power' => 2600, 'recommended_power' => 4000,
+            'min_trait_level' => 12, 'min_fitness' => 85, 'min_weapons' => 25, 'min_education' => 12,
+            'qualified_mice_required' => 2, 'min_crew_power' => 2400, 'recommended_power' => 4200,
             'trait_weight' => 6, 'ability_weight' => 3, 'equipment_weight' => 14, 'background_bonus_pct' => 18,
             'reward_min' => 15000, 'reward_max' => 30000, 'defeat_reward_pct' => 15,
             'enemy_scale' => 3.2,
@@ -94,8 +94,8 @@ function mm_band_presets(): array {
             'band' => 6, 'name' => 'Legendary Expeditions', 'tier' => 6,
             'summary' => 'Long-term apex goals for deeply upgraded MouseGang squads.',
             'entry_cost' => 20000, 'recall_cost' => 75000, 'min_mice' => 3, 'max_mice' => 5,
-            'min_trait_level' => 20, 'min_fitness' => 115, 'min_weapons' => 55, 'min_education' => 35,
-            'qualified_mice_required' => 3, 'min_crew_power' => 4200, 'recommended_power' => 6500,
+            'min_trait_level' => 18, 'min_fitness' => 105, 'min_weapons' => 45, 'min_education' => 25,
+            'qualified_mice_required' => 3, 'min_crew_power' => 4000, 'recommended_power' => 6800,
             'trait_weight' => 6, 'ability_weight' => 4, 'equipment_weight' => 15, 'background_bonus_pct' => 20,
             'reward_min' => 30000, 'reward_max' => 65000, 'defeat_reward_pct' => 10,
             'enemy_scale' => 4.5,
@@ -465,9 +465,10 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
     $maxHp=160*count($crew)+(int)floor($traitSum*1.2)+(int)floor($fitnessTotal*2.5)+$gearDefense*3;
     $hp=$maxHp; $chapters=[]; $wins=0;
 
+    $packScale=1.0+0.20*max(0,count($crew)-1);
     foreach($c['encounters'] as $i=>$enemy){
         if($hp<=0)break;
-        $enemyHp=$enemy['hp']*$c['tier']; $enemyMax=$enemyHp; $rounds=[];
+        $enemyHp=(int)round($enemy['hp']*$c['tier']*$packScale); $enemyMax=$enemyHp; $rounds=[];
         $tactic=$enemy['tactic'];
         for($round=1;$round<=20 && $hp>0 && $enemyHp>0;$round++){
             $stance=$hp<$maxHp*.3?'rally':($tactic==='guard'?'flank':($tactic==='tactical'?'counter':'strike'));
