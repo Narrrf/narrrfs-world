@@ -188,7 +188,12 @@
           const res = await fetch(`${apiBase}?q=${encodeURIComponent(clean)}`, { credentials: 'omit', cache: 'no-store' });
           const json = await res.json();
           if (!res.ok || !json.success) {
-            throw new Error(json.error === 'mouse_not_found' ? 'No Genesis mouse found for that number or mint address.' : (json.error || 'Lookup failed'));
+            const errors = {
+              mouse_not_found: 'No Genesis mouse found for that number or mint address.',
+              lookup_provider_unavailable: 'The NFT lookup provider is temporarily unavailable. Please try again shortly.',
+              lookup_incomplete: 'The number search reached its scan limit. Please search by the NFT mint address.',
+            };
+            throw new Error(errors[json.error] || 'The mouse lookup is temporarily unavailable. Please try again.');
           }
           $('#checkerStatus').textContent = '';
           renderMouse(json.mouse);

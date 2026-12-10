@@ -241,7 +241,7 @@
         await mmConfirm({
           eyebrow: 'POST-1K GENESIS REQUIRED · BAND 2+ UNLOCK',
           title: 'Post-1K Genesis Mouse Required (Band 2+)',
-          details: 'Band 2+ expeditions require at least 1 smarter Genesis mouse born beyond the Road to 1K (1,001+) on your account. Your First-1K mice can already play Band 1 expeditions, Daily Mystery Quests, and earn exclusive dSPOINC Freezer rewards!',
+          details: 'Band 2+ expeditions require at least 1 smarter Genesis mouse minted after the Road to 1K snapshot on your account. Your First-1K mice can already play Band 1 expeditions, Daily Mystery Quests, and earn exclusive dSPOINC Freezer rewards!',
           confirmLabel: 'Close',
           actions: [
             { href: 'mint.html', label: '🧬 Mint Genesis →', primary: true },

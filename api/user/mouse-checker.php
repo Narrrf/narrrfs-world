@@ -44,7 +44,8 @@ foreach (($cohortJson['tokens'] ?? []) as $entry) {
     }
 }
 
-$isNumeric = ctype_digit($rawQuery);
+// A mint can itself contain only Base58 digits; long addresses are not NFT numbers.
+$isNumeric = ctype_digit($rawQuery) && strlen($rawQuery) < 32;
 $expectedNftName = $isNumeric ? 'NarrrfsWorldGenesis' . $rawQuery : $rawQuery;
 
 $tokenId = null;
@@ -59,8 +60,11 @@ if ($isNumeric && isset($cohortByNumber[$rawQuery])) {
 
 try {
     require_once __DIR__ . '/../config/database.php';
-    $pdo = getDatabaseConnection();
-    $pdo->exec('PRAGMA query_only=ON;');
+    $pdo = new PDO('sqlite:' . getDatabasePath(), null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
+    ]);
+    $pdo->exec('PRAGMA query_only=ON; PRAGMA busy_timeout=1500;');
 
     $ownership = null;
     if ($tokenId !== null) {
@@ -78,6 +82,9 @@ try {
     }
 
     $onChainFallback = null;
+    $providerFailed = false;
+    $providerAvailable = false;
+    $lookupIncomplete = false;
     if ($tokenId === null) {
         $heliusKey = getenv('HELIUS_API_KEY');
         if (!is_string($heliusKey) || $heliusKey === '') {
@@ -85,8 +92,9 @@ try {
             if (is_file($kf)) { require $kf; $heliusKey = $HELIUS_API_KEY ?? ''; }
         }
         if (is_string($heliusKey) && $heliusKey !== '' && $heliusKey !== 'YOUR_HELIUS_API_KEY_HERE' && function_exists('curl_init')) {
+            $providerAvailable = true;
             $collectionAddr = 'AtJCkW4as31C7cF4zQbZdvTt488ejUuacgynZpohVmML';
-            $rpcCall = static function (string $method, array $params) use ($heliusKey): ?array {
+            $rpcCall = static function (string $method, array $params) use ($heliusKey, &$providerFailed): ?array {
                 $ch = curl_init('https://mainnet.helius-rpc.com/?api-key=' . rawurlencode($heliusKey));
                 curl_setopt_array($ch, [
                     CURLOPT_POST => true,
@@ -100,15 +108,16 @@ try {
                 $raw = curl_exec($ch);
                 $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
                 curl_close($ch);
-                if (!is_string($raw) || $code !== 200) return null;
+                if (!is_string($raw) || $code !== 200) { $providerFailed = true; return null; }
                 $j = json_decode($raw, true);
-                return is_array($j['result'] ?? null) ? $j['result'] : null;
+                if (!is_array($j['result'] ?? null)) { $providerFailed = true; return null; }
+                return $j['result'];
             };
 
             $asset = null;
             if (!$isNumeric && strlen($rawQuery) >= 32) {
                 $res = $rpcCall('getAsset', ['id' => $rawQuery]);
-                if ($res && empty($res['burnt'])) {
+                if ($res && ($res['id'] ?? '') === $rawQuery && empty($res['burnt'])) {
                     foreach (($res['grouping'] ?? []) as $grp) {
                         if (($grp['group_key'] ?? '') === 'collection' && ($grp['group_value'] ?? '') === $collectionAddr) {
                             $asset = $res;
@@ -127,8 +136,15 @@ try {
                         'displayOptions' => ['showUnverifiedCollections' => false],
                     ]);
                     $items = $res['items'] ?? [];
+                    if ($providerFailed) break;
+                    if (!is_array($items) || !array_is_list($items) || count($items) > 1000) { $providerFailed = true; break; }
                     foreach ($items as $item) {
                         if (!empty($item['burnt'])) continue;
+                        $inGenesis = false;
+                        foreach (($item['grouping'] ?? []) as $group) {
+                            if (($group['group_key'] ?? '') === 'collection' && ($group['group_value'] ?? '') === $collectionAddr) { $inGenesis = true; break; }
+                        }
+                        if (!$inGenesis) continue;
                         $nm = trim((string)($item['content']['metadata']['name'] ?? ''));
                         if (strcasecmp($nm, $expectedNftName) === 0 || ($isNumeric && preg_match('/(?:^|#|Genesis)' . preg_quote($rawQuery, '/') . '\z/i', $nm))) {
                             $asset = $item;
@@ -136,6 +152,7 @@ try {
                         }
                     }
                     if (count($items) < 1000) break;
+                    if ($pg === 3 && !$asset) $lookupIncomplete = true;
                 }
             }
 
@@ -148,6 +165,16 @@ try {
     }
 
     if ($tokenId === null) {
+        if ($lookupIncomplete) {
+            http_response_code(503);
+            echo json_encode(['success' => false, 'error' => 'lookup_incomplete']);
+            exit;
+        }
+        if (!$providerAvailable || $providerFailed) {
+            http_response_code(503);
+            echo json_encode(['success' => false, 'error' => 'lookup_provider_unavailable']);
+            exit;
+        }
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'mouse_not_found']);
         exit;

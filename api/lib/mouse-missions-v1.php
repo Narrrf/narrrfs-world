@@ -258,6 +258,9 @@ function mm_mouse(PDO $db,string $user,string $token): array {
     return $o;
 }
 
+/** Use immutable mint membership, never NFT display numbers. Missing source is
+ * unknown, not proof that every mouse qualifies for Post-1K mission access.
+ */
 function mm_is_first_1k_token(string $tokenId): bool {
     static $map = null;
     if (in_array($tokenId, ['preview-mouse-1', 'preview-mouse-2', 'preview-mouse-3', 'preview-mouse-4'], true)) {
@@ -267,19 +270,20 @@ function mm_is_first_1k_token(string $tokenId): bool {
         return false;
     }
     if ($map === null) {
-        $map = [];
         $cohortFile = __DIR__ . '/../config/genesis-first-1k-cohort.php';
-        if (is_file($cohortFile)) {
-            $cohort = require $cohortFile;
-            if (is_array($cohort) && !empty($cohort['tokens']) && is_array($cohort['tokens'])) {
-                foreach ($cohort['tokens'] as $row) {
-                    $tid = trim((string)($row['token_id'] ?? ''));
-                    if ($tid !== '') {
-                        $map[$tid] = true;
-                    }
-                }
-            }
+        if (!is_file($cohortFile)) throw new MouseMissionError('cohort_unavailable',503);
+        $cohort = require $cohortFile;
+        if (!is_array($cohort) || ($cohort['cohort']??'')!=='first_1k' || !is_array($cohort['tokens']??null)
+            || count($cohort['tokens'])!==($cohort['count']??0) || empty($cohort['tokens'])) {
+            throw new MouseMissionError('cohort_unavailable',503);
         }
+        $loaded=[];
+        foreach ($cohort['tokens'] as $row) {
+            $tid=trim((string)($row['token_id']??''));
+            if (!preg_match('/\A[1-9A-HJ-NP-Za-km-z]{32,44}\z/',$tid) || isset($loaded[$tid])) throw new MouseMissionError('cohort_unavailable',503);
+            $loaded[$tid]=true;
+        }
+        $map=$loaded;
     }
     return isset($map[$tokenId]);
 }

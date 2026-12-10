@@ -114,6 +114,13 @@ with tempfile.TemporaryDirectory(prefix='mouse-missions-http-') as temporary:
         verify(status==200 and community['data']['stats']['expeditions']==0,'public aggregate endpoint is read-only and available without login')
         verify(http('/api/discord/mouse-missions-outbox.php','POST',dict(action='lease'))[0]==401,'bot outbox requires bearer credential')
         verify(http('/api/discord/mouse-missions-outbox.php','POST',dict(action='lease'),authorization='Bearer '+'x'*32)[0]==401,'wrong bot credential rejected')
+        # Exercise the new one-hour token lifetime without starting a mission.
+        age_csrf = "session_save_path($argv[1]);session_id($argv[2]);session_start();$_SESSION['mouse_missions_csrf_holder']['at']=time()-(int)$argv[3];session_write_close();"
+        for token_age, expected in [(600, 422), (3601, 403)]:
+            issued = http(player, session=owner_session)[1]
+            subprocess.run([str(PHP), '-r', age_csrf, str(sessions), owner_session, str(token_age)], check=True, capture_output=True)
+            status, _ = http(player, 'POST', dict(action='invalid_fixture_action'), owner_session, issued['csrf_token'])
+            verify(status == expected, f'CSRF age {token_age}: valid token reaches input validation; expired token rejected')
         status, loaded = http(player, session=owner_session)
         verify(status == 200 and len(loaded['data']['mice']) == 5, 'session holder owns five named mice')
         verify(len(loaded['data']['levels']) == 47, 'background catalog from snapshot')
