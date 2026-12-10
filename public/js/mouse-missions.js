@@ -219,11 +219,14 @@
       if (!dm) return;
       level = { level_id: 'daily', is_daily_mystery: true, background: dm.background, version: 1, config: dm.config };
     } else {
-      if (!state.data?.has_post_1k) {
+      level = state.data.levels.find(l=>l.level_id===id);
+      if (!level) return;
+      const band = Number(level.config?.band || level.config?.tier || 1);
+      if (band >= 2 && !state.data?.has_post_1k) {
         await mmConfirm({
-          eyebrow: 'POST-1K GENESIS REQUIRED · ROAD TO 1K+ UNLOCK',
-          title: 'Post-1K Genesis Mouse Required',
-          details: 'To play Mouse Missions, you need at least 1 Genesis mouse minted beyond the Road to 1K (1,001+). First-1K mice already unlock exclusive dSPOINC Freezer earnings!',
+          eyebrow: 'POST-1K GENESIS REQUIRED · BAND 2+ UNLOCK',
+          title: 'Post-1K Genesis Mouse Required (Band 2+)',
+          details: 'Band 2+ expeditions require at least 1 smarter Genesis mouse born beyond the Road to 1K (1,001+) on your account. Your First-1K mice can already play Band 1 expeditions, Daily Mystery Quests, and earn exclusive dSPOINC Freezer rewards!',
           confirmLabel: 'Close',
           actions: [
             { href: 'mint.html', label: '🧬 Mint Genesis →', primary: true },
@@ -233,7 +236,6 @@
         });
         return;
       }
-      level = state.data.levels.find(l=>l.level_id===id);
     }
     if(!level)return;state.level=level;
     const c=level.config, order=['HP','SPEED','AIR','ATK','DEF','SPECIAL','SPELLS','CRAFTING','EXPANSION'];

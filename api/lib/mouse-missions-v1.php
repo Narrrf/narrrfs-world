@@ -694,7 +694,8 @@ function mm_depart(PDO $db,string $user,array $in,int $now): array {
         }
         $tokens=$in['tokens']??[];if(!is_array($tokens)||count($tokens)<$c['min_mice']||count($tokens)>$c['max_mice']||count(array_unique($tokens))!==count($tokens))throw new MouseMissionError('invalid_squad');
         $crew=[];foreach($tokens as $token){if(!is_string($token)||strlen($token)>128)throw new MouseMissionError('invalid_token');$mouse=mm_mouse($db,$user,$token);if($mouse['busy'])throw new MouseMissionError('mouse_unavailable');$crew[]=$mouse;}
-        if(!$isDaily && !mm_account_has_post_1k($db,$user))throw new MouseMissionError('post_1k_genesis_required',403);
+        $missionBand=(int)($c['band']??$c['tier']??1);
+        if(!$isDaily && $missionBand>=2 && !mm_account_has_post_1k($db,$user))throw new MouseMissionError('post_1k_genesis_required',403);
         $inputGear=$in['equipment']??[];if(!is_array($inputGear)||count($inputGear)>$c['equipment_limit'])throw new MouseMissionError('equipment_limit');
         $owned=mm_equipment($db,$user);$gear=[];$seen=[];foreach($inputGear as $item){$kind=$item['kind']??'';$id=mm_int($item['id']??null,'equipment_id',1,PHP_INT_MAX);$key=$kind.':'.$id;if(isset($seen[$key]))throw new MouseMissionError('duplicate_equipment');$seen[$key]=true;$found=null;foreach($owned as $o){if($o['kind']===$kind&&$o['id']===$id&&$o['available']>0)$found=$o;}if(!$found)throw new MouseMissionError('equipment_unavailable');$gear[]=$found;}
         $elig=mm_check_eligibility($crew,$gear,$c,$background);

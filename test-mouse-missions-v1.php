@@ -123,8 +123,14 @@ try{
     mm_rows($db,"UPDATE tbl_nft_ownership SET is_verified=0 WHERE user_id=? AND token_id='preview-mouse-5'",[$user]);
     mm_rows($db,"DELETE FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key LIKE 'daily-mystery-%'",[$user]);
     verify(mm_base($db,$user,$now)['has_post_1k']===false,'first-1k-only account reports has_post_1k false');
-    rejects(fn()=>mm_depart($db,$user,request_data(['version'=>2,'tokens'=>['preview-mouse-2']]),$now),'post_1k_genesis_required');
-    $first1kDaily=mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-2'],'equipment'=>[]],$now);
+    $cBand1=$c;$cBand1['band']=1;
+    mm_rows($db,'UPDATE tbl_mouse_mission_levels SET version=2,config_json=? WHERE level_id=1',[mm_json($cBand1)]);
+    $first1kBand1=mm_depart($db,$user,request_data(['version'=>2,'tokens'=>['preview-mouse-2']]),$now);
+    verify(($first1kBand1['state']??'')==='travelling','first-1k-only account can launch Band 1');
+    $cBand2=$c;$cBand2['band']=2;
+    mm_rows($db,'UPDATE tbl_mouse_mission_levels SET version=3,config_json=? WHERE level_id=1',[mm_json($cBand2)]);
+    rejects(fn()=>mm_depart($db,$user,request_data(['version'=>3,'tokens'=>['preview-mouse-3']]),$now),'post_1k_genesis_required');
+    $first1kDaily=mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-3'],'equipment'=>[]],$now);
     verify($first1kDaily['daily_mystery']===true,'first-1k-only account can still play Daily Mystery');
     echo "PASS Mouse Missions: {$n} assertions. Disposable data only.\n";
 }finally{unset($e);$db=null;gc_collect_cycles();if(is_file($file)&&!unlink($file))throw new RuntimeException('fixture_cleanup_failed');}
