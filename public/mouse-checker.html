@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Genesis Mouse Checker · Narrrfs World</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="winter-theme.css?v=20261126-winter-v3" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at top, #13233b 0%, #09111e 60%, #050912 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .discord-card {
+      background: linear-gradient(180deg, rgba(12, 24, 38, .97), rgba(8, 15, 28, .99));
+      border: 2px solid rgba(56, 189, 248, .55);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .65);
+    }
+    .discord-card.first1k {
+      border-color: #22c55e;
+      box-shadow: 0 0 28px rgba(34, 197, 94, .22), 0 24px 60px rgba(0, 0, 0, .65);
+    }
+    .ab-cell {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(2, 6, 23, .72);
+      border: 1px solid rgba(56, 189, 248, .3);
+    }
+    .ab-cell.trained {
+      border-color: rgba(74, 222, 128, .55);
+    }
+    .trait-row {
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, .8);
+      border: 1px solid rgba(148, 163, 184, .22);
+    }
+    .trait-row.specialty {
+      border-color: rgba(251, 191, 36, .5);
+      background: rgba(30, 41, 59, .85);
+    }
+    @media (max-width: 640px) {
+      input, button { font-size: 16px; min-height: 44px; }
+    }
+  </style>
+</head>
+<body class="winter-theme">
+  <header class="border-b border-yellow-400/20 bg-slate-950/75 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <a href="index.html" class="text-yellow-300 font-black text-lg tracking-wide flex items-center gap-2">
+        <span>🔍</span><span>Narrrfs Mouse Checker</span>
+      </a>
+      <nav class="flex flex-wrap gap-3 text-sm font-semibold text-slate-200">
+        <a href="index.html" class="hover:text-yellow-300">🏠 Home</a>
+        <a href="profile.html" class="hover:text-yellow-300">👤 Profile</a>
+        <a href="lab.html" class="hover:text-yellow-300">🧬 Genesis Lab</a>
+        <a href="stake-lab.html" class="hover:text-yellow-300">🧊 Stake Lab</a>
+        <a href="mouse-missions.html" class="hover:text-yellow-300">🗺️ Missions</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-8">
+    <section class="text-center mb-8">
+      <p class="text-xs uppercase tracking-[0.22em] text-yellow-300 font-bold mb-2">GENESIS COLLECTION VERIFIER · ROAD TO 1K</p>
+      <h1 class="text-3xl md:text-5xl font-black text-white mb-3">Genesis Mouse Checker</h1>
+      <p class="text-slate-300 max-w-2xl mx-auto text-sm md:text-base">
+        Enter any Genesis NFT number (e.g. <code>900</code> or <code>1443</code>) or Mint Address to inspect its
+        <strong>Road to 1K Freezer Eligibility</strong>, <strong>Genesis Traits</strong>, <strong>HP</strong>, and <strong>9 Ability Scores</strong>.
+      </p>
+    </section>
+
+    <form id="checkerForm" class="bg-slate-900/80 border border-yellow-400/30 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row gap-3">
+      <input id="queryInput" type="text" placeholder="Enter NFT # (e.g. 900) or Solana Mint Address…" required
+             class="flex-1 rounded-xl bg-slate-950/90 border border-slate-700 px-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-yellow-400" />
+      <button type="submit" class="rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black px-6 py-3 transition">
+        Check Mouse →
+      </button>
+    </form>
+
+    <div id="checkerStatus" class="text-center text-sm text-slate-300 mb-6" role="status"></div>
+    <section id="resultContainer" class="hidden"></section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = s => document.querySelector(s);
+      const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const num = v => new Intl.NumberFormat('en-US').format(Number(v || 0));
+
+      function resolveImage(url) {
+        let raw = String(url || '').trim();
+        if (raw.startsWith('ipfs://')) raw = 'https://gensuki.4everland.link/ipfs/' + raw.slice(7);
+        const w3s = raw.match(/^https?:\/\/([^.]+)\.ipfs\.w3s\.link\/(.+)$/i);
+        if (w3s) raw = `https://gensuki.4everland.link/ipfs/${w3s[1]}/${w3s[2]}`;
+        return raw || 'favicon.png';
+      }
+
+      function renderMouse(m) {
+        const order = ['HP', 'SPEED', 'AIR', 'ATK', 'DEF', 'SPECIAL', 'SPELLS', 'CRAFTING', 'EXPANSION'];
+        const ab = m.abilities || {};
+        const specialtyKeys = new Set(['special', 'accessories', 'outfit', 'background']);
+        const imgSrc = resolveImage(m.image_url);
+        const displayTitle = m.custom_name ? `${m.custom_name} (${m.nft_name})` : m.nft_name;
+
+        $('#resultContainer').classList.remove('hidden');
+        $('#resultContainer').innerHTML = `
+          <article class="discord-card ${m.is_first_1k ? 'first1k' : ''} p-5 md:p-6">
+            <div class="flex flex-wrap justify-center gap-2 mb-5">
+              <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_first_1k ? 'bg-emerald-400 text-slate-950' : 'bg-rose-500/20 border border-rose-400/50 text-rose-200'}">
+                ${m.is_first_1k ? '❄️ ROAD TO 1K · FREEZER ELIGIBLE' : '✕ POST-1K · NOT FREEZER ELIGIBLE'}
+              </span>
+              <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_frozen ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 border border-slate-600 text-slate-200'}">
+                ${m.is_frozen ? '🧊 CURRENTLY FROZEN IN FREEZER' : '✓ NOT CURRENTLY FROZEN'}
+              </span>
+            </div>
+
+            <div class="grid md:grid-cols-[240px_1fr] gap-6 items-start">
+              <div class="text-center">
+                <img id="mousePortrait" src="${esc(imgSrc)}" alt="${esc(displayTitle)}"
+                     class="w-56 h-56 mx-auto object-cover rounded-2xl border border-slate-700 bg-slate-950 mb-3" />
+                <h2 class="text-xl font-black text-white">${esc(displayTitle)}</h2>
+                <p class="text-yellow-300 font-black text-xl mt-1">⚡ ${num(m.mousepower)} POWER</p>
+                <p class="text-xs text-slate-300 mt-1">❤️ HP: <strong>Lv ${m.hp_level}</strong> · Highest Trait: <strong>Lv ${m.highest_trait}</strong></p>
+                <p class="text-xs text-slate-400 mt-1">Background: <strong>${esc(m.background)}</strong></p>
+                <p class="text-[11px] text-slate-500 break-all mt-2">Mint: ${esc(m.token_id)}</p>
+              </div>
+
+              <div class="space-y-5">
+                <div>
+                  <h3 class="text-xs uppercase tracking-[0.15em] text-slate-400 font-bold mb-2">9 Ability Scores (Total +${num(m.ability_total)} above Lv1)</h3>
+                  <div class="grid grid-cols-3 gap-2">
+                    ${order.map(k => {
+                      const lv = Number(ab[k] || 1);
+                      return `<div class="ab-cell ${lv > 1 ? 'trained' : ''}"><small class="block text-[11px] text-slate-400 font-bold">${k}</small><strong class="text-base ${lv > 1 ? 'text-emerald-300' : 'text-white'}">Lv${lv}</strong></div>`;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 class="text-xs uppercase tracking-[0.15em] text-slate-400 font-bold mb-2">
+                    Genesis Traits &amp; Levels (Weighted Trait Score: ${num(m.weighted_trait_power)})
+                  </h3>
+                  <div class="grid sm:grid-cols-2 gap-2">
+                    ${(m.traits && m.traits.length)
+                      ? m.traits.map(t => {
+                          const isSpec = specialtyKeys.has(String(t.trait_type || '').toLowerCase());
+                          return `<div class="trait-row ${isSpec ? 'specialty' : ''} flex items-center justify-between gap-2 text-xs">
+                            <span class="truncate"><strong class="${isSpec ? 'text-yellow-300' : 'text-slate-200'}">${esc(t.trait_type)}:</strong> <span class="text-slate-300">${esc(t.trait_value)}</span></span>
+                            <span class="shrink-0 font-black px-2 py-0.5 rounded bg-slate-950 text-yellow-200">Lv${t.current_level}</span>
+                          </div>`;
+                        }).join('')
+                      : `<p class="text-xs text-slate-400 col-span-2">${m.in_local_db ? 'No trait metadata stored yet.' : 'This First-1K mint has not synced into the Lab database yet (base Lv 1 stats apply until first holder verification).'}</p>`}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>`;
+
+        const portrait = $('#mousePortrait');
+        if (portrait) {
+          portrait.addEventListener('error', () => {
+            if (!portrait.dataset.fb && portrait.src.includes('gensuki.4everland.link/ipfs/')) {
+              portrait.dataset.fb = '1';
+              portrait.src = portrait.src.replace('https://gensuki.4everland.link/ipfs/', 'https://ipfs.io/ipfs/');
+            } else if (!portrait.src.endsWith('/favicon.png')) {
+              portrait.src = 'favicon.png';
+            }
+          });
+        }
+      }
+
+      async function lookup(q) {
+        const clean = String(q || '').trim();
+        if (!clean) return;
+        $('#checkerStatus').textContent = 'Checking Genesis snapshot & Lab database…';
+        try {
+          const url = new URL(location.href);
+          url.searchParams.set('q', clean);
+          history.replaceState(null, '', url);
+          const apiBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/api/user/mouse-checker.php' : '/api/user/mouse-checker.php';
+          const res = await fetch(`${apiBase}?q=${encodeURIComponent(clean)}`, { credentials: 'omit', cache: 'no-store' });
+          const json = await res.json();
+          if (!res.ok || !json.success) {
+            throw new Error(json.error === 'mouse_not_found' ? 'No Genesis mouse found for that number or mint address.' : (json.error || 'Lookup failed'));
+          }
+          $('#checkerStatus').textContent = '';
+          renderMouse(json.mouse);
+        } catch (err) {
+          $('#resultContainer').classList.add('hidden');
+          $('#checkerStatus').textContent = err.message;
+        }
+      }
+
+      $('#checkerForm').addEventListener('submit', e => {
+        e.preventDefault();
+        lookup($('#queryInput').value);
+      });
+
+      const initial = new URLSearchParams(location.search).get('q');
+      if (initial) {
+        $('#queryInput').value = initial;
+        lookup(initial);
+      }
+    })();
+  </script>
+</body>
+</html>
