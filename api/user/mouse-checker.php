@@ -77,6 +77,76 @@ try {
         }
     }
 
+    $onChainFallback = null;
+    if ($tokenId === null) {
+        $heliusKey = getenv('HELIUS_API_KEY');
+        if (!is_string($heliusKey) || $heliusKey === '') {
+            $kf = __DIR__ . '/../config/helius-api-key.php';
+            if (is_file($kf)) { require $kf; $heliusKey = $HELIUS_API_KEY ?? ''; }
+        }
+        if (is_string($heliusKey) && $heliusKey !== '' && $heliusKey !== 'YOUR_HELIUS_API_KEY_HERE' && function_exists('curl_init')) {
+            $collectionAddr = 'AtJCkW4as31C7cF4zQbZdvTt488ejUuacgynZpohVmML';
+            $rpcCall = static function (string $method, array $params) use ($heliusKey): ?array {
+                $ch = curl_init('https://mainnet.helius-rpc.com/?api-key=' . rawurlencode($heliusKey));
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => json_encode(['jsonrpc' => '2.0', 'id' => 'mc-1', 'method' => $method, 'params' => $params]),
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_CONNECTTIMEOUT => 5,
+                    CURLOPT_TIMEOUT => 12,
+                ]);
+                $raw = curl_exec($ch);
+                $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                curl_close($ch);
+                if (!is_string($raw) || $code !== 200) return null;
+                $j = json_decode($raw, true);
+                return is_array($j['result'] ?? null) ? $j['result'] : null;
+            };
+
+            $asset = null;
+            if (!$isNumeric && strlen($rawQuery) >= 32) {
+                $res = $rpcCall('getAsset', ['id' => $rawQuery]);
+                if ($res && empty($res['burnt'])) {
+                    foreach (($res['grouping'] ?? []) as $grp) {
+                        if (($grp['group_key'] ?? '') === 'collection' && ($grp['group_value'] ?? '') === $collectionAddr) {
+                            $asset = $res;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                // Scan newest page(s) via getAssetsByGroup for newly minted #number
+                for ($pg = 1; $pg <= 3 && !$asset; $pg++) {
+                    $res = $rpcCall('getAssetsByGroup', [
+                        'groupKey' => 'collection',
+                        'groupValue' => $collectionAddr,
+                        'page' => $pg,
+                        'limit' => 1000,
+                        'displayOptions' => ['showUnverifiedCollections' => false],
+                    ]);
+                    $items = $res['items'] ?? [];
+                    foreach ($items as $item) {
+                        if (!empty($item['burnt'])) continue;
+                        $nm = trim((string)($item['content']['metadata']['name'] ?? ''));
+                        if (strcasecmp($nm, $expectedNftName) === 0 || ($isNumeric && preg_match('/(?:^|#|Genesis)' . preg_quote($rawQuery, '/') . '\z/i', $nm))) {
+                            $asset = $item;
+                            break;
+                        }
+                    }
+                    if (count($items) < 1000) break;
+                }
+            }
+
+            if ($asset) {
+                $tokenId = (string)$asset['id'];
+                $cohortEntry = $cohortByToken[$tokenId] ?? null;
+                $onChainFallback = $asset;
+            }
+        }
+    }
+
     if ($tokenId === null) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'mouse_not_found']);
@@ -84,8 +154,8 @@ try {
     }
 
     $isFirst1k = $cohortEntry !== null;
-    $nftName = (string)($ownership['nft_name'] ?? $cohortEntry['name'] ?? $expectedNftName);
-    $imageUrl = (string)($ownership['image_url'] ?? '');
+    $nftName = (string)($ownership['nft_name'] ?? $cohortEntry['name'] ?? ($onChainFallback['content']['metadata']['name'] ?? $expectedNftName));
+    $imageUrl = (string)($ownership['image_url'] ?? ($onChainFallback['content']['links']['image'] ?? ($onChainFallback['content']['files'][0]['uri'] ?? '')));
 
     // Custom name (if any holder named it)
     $nameStmt = $pdo->prepare("SELECT custom_name FROM tbl_nft_custom_names WHERE token_id = ? AND LOWER(collection) = 'genesis' AND TRIM(custom_name) <> '' ORDER BY rowid DESC LIMIT 1");
@@ -103,6 +173,14 @@ try {
         $tStmt = $pdo->prepare("SELECT t.trait_type, t.trait_value, COALESCE(u.current_level, 1) AS current_level FROM tbl_nft_traits t LEFT JOIN tbl_nft_trait_upgrades u ON u.token_id = t.token_id AND LOWER(u.collection) = 'genesis' AND u.trait_type = t.trait_type AND u.trait_value = t.trait_value WHERE t.ownership_id = ?");
         $tStmt->execute([(int)$ownership['ownership_id']]);
         $traits = $tStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } elseif ($onChainFallback && is_array($onChainFallback['content']['metadata']['attributes'] ?? null)) {
+        foreach ($onChainFallback['content']['metadata']['attributes'] as $attr) {
+            $tt = trim((string)($attr['trait_type'] ?? ''));
+            $tv = trim((string)($attr['value'] ?? ''));
+            if ($tt !== '' && $tv !== '') {
+                $traits[] = ['trait_type' => $tt, 'trait_value' => $tv, 'current_level' => 1];
+            }
+        }
     }
 
     $multipliers = ['special' => 2.2, 'accessories' => 2.0, 'outfit' => 1.8, 'background' => 1.6];
