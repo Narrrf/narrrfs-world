@@ -52,7 +52,20 @@
   }
   async function write(payload) {
     if (state.busy) return null; state.busy = true; const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]); buttons.forEach(([b])=>b.disabled=true);
-    try { const res = await request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: key() }) }); await load(); closeModal(); return res; }
+    const idemp = key();
+    const postWithToken = () => request({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.token }, body: JSON.stringify({ ...payload, idempotency_key: idemp }) });
+    try {
+      let res;
+      try { res = await postWithToken(); }
+      catch (err) {
+        if (err && err.message === 'csrf_rejected') {
+          const fresh = await request();
+          state.token = fresh.csrf_token;
+          res = await postWithToken();
+        } else { throw err; }
+      }
+      await load(); closeModal(); return res;
+    }
     catch (e) { try { await load(); } catch { /* Keep the original operation error visible. */ } status(e.message.replaceAll('_', ' '), true); return null; }
     finally { state.busy = false; buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;}); }
   }

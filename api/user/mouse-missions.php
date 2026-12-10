@@ -14,7 +14,7 @@ try{
         header('Content-Type: application/json');header('Cache-Control: no-store');echo mm_json(['success'=>true,'preview'=>true,'demo'=>$demo,'csrf_token'=>$token,'data'=>$data]);exit;
     }
     mm_http_post();$csrf=$_SESSION[$tokenKey]??[];
-    if(!is_string($csrf['token']??null)||time()-($csrf['at']??0)>300||!hash_equals($csrf['token'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??'')))throw new MouseMissionError('csrf_rejected',403);
+    if(!is_string($csrf['token']??null)||time()-($csrf['at']??0)>3600||!hash_equals($csrf['token'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??'')))throw new MouseMissionError('csrf_rejected',403);
     unset($_SESSION[$tokenKey]);session_write_close();$in=mm_http_input();$now=time();
     if(($in['action']??'')==='depart')$result=mm_depart($db,$user,$in,$now);
     elseif(in_array($in['action']??'',['claim','recall'],true))$result=mm_finish($db,$user,$in,$now);
