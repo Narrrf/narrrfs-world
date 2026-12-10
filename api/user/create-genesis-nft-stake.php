@@ -322,6 +322,13 @@ try {
     $wallet = (string)$challenge['wallet'];
     $tokenId = (string)$challenge['token_id'];
 
+    if (!genesis_nft_is_first_1k_eligible($tokenId)) {
+        json_response([
+            'success' => false,
+            'error' => 'Only First-1K Genesis NFTs are eligible for dSPOINC Freezer earnings.'
+        ], 403);
+    }
+
     $ownership = load_exact_verified_genesis_ownership($pdo, $userId, $wallet, $tokenId);
 
     if (!$ownership) {

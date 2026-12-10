@@ -326,6 +326,13 @@ try {
         ], 404);
     }
 
+    if (!genesis_nft_is_first_1k_eligible($tokenId)) {
+        json_response([
+            'success' => false,
+            'error' => 'Only First-1K Genesis NFTs are eligible for dSPOINC Freezer earnings.'
+        ], 403);
+    }
+
     if (has_active_genesis_nft_stake($pdo, $tokenId)) {
         json_response([
             'success' => false,

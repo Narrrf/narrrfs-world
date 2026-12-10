@@ -284,8 +284,32 @@ function genesis_nft_staking_load_active_stakes(PDO $pdo, string $userId): array
         ORDER BY frozen_at ASC, id ASC
     ");
     $stmt->execute([$userId]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$r) {
+        $r['first_1k_eligible'] = genesis_nft_is_first_1k_eligible((string)($r['token_id'] ?? ''));
+    }
+    unset($r);
+    return $rows;
+}
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+/** Return true only if the mint token_id belongs to the immutable First-1K Genesis snapshot. */
+function genesis_nft_is_first_1k_eligible(string $tokenId): bool
+{
+    static $cohortMap = null;
+    if ($cohortMap === null) {
+        $cohortMap = [];
+        $file = __DIR__ . '/../config/genesis-first-1k-cohort.php';
+        if (is_file($file)) {
+            $data = require $file;
+            foreach (($data['tokens'] ?? []) as $entry) {
+                $tid = (string)($entry['token_id'] ?? '');
+                if ($tid !== '') {
+                    $cohortMap[$tid] = true;
+                }
+            }
+        }
+    }
+    return isset($cohortMap[$tokenId]);
 }
 
 /**
@@ -338,5 +362,30 @@ function genesis_nft_staking_load_available_genesis(PDO $pdo, string $userId): a
     ");
     $stmt->execute([GENESIS_NFT_COLLECTION_KEY, $userId]);
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+/** Return true only if the mint token_id belongs to the immutable First-1K Genesis snapshot. */
+function genesis_nft_is_first_1k_eligible(string $tokenId): bool
+{
+    static $cohortMap = null;
+    if ($cohortMap === null) {
+        $cohortMap = [];
+        $file = __DIR__ . '/../config/genesis-first-1k-cohort.php';
+        if (is_file($file)) {
+            $data = require $file;
+            foreach (($data['tokens'] ?? []) as $entry) {
+                $tid = (string)($entry['token_id'] ?? '');
+                if ($tid !== '') {
+                    $cohortMap[$tid] = true;
+                }
+            }
+        }
+    }
+    return isset($cohortMap[$tokenId]);
+}
+
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$r) {
+        $r['first_1k_eligible'] = genesis_nft_is_first_1k_eligible((string)($r['token_id'] ?? ''));
+    }
+    unset($r);
+    return $rows;
 }
