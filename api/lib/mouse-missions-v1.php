@@ -565,17 +565,80 @@ function mm_daily_mystery(int $now): array {
     $dayKey=gmdate('Y-m-d',$now);
     $nextReset=strtotime($dayKey.' 00:00:00 UTC')+86400;
     $pool=[
-        ['Lost Cheddar Caravan','Dark Forest','A stray supply cart tipped near the mossy crossroads before dawn.',['Pilfering Crow','ambush',135,16,5,'A sharp-beaked crow dives for the spilled cheese wheels.','The crew scares the crow off and recovers the cart.','The crow snatches the satchel and flaps into the pines.']],
-        ['Moonlit Cellar Sweep','Underground Club','Rumors say an unguarded cellar hatch opens for one hour after midnight.',['Cellar Sump Rat','guard',145,17,7,'A brass-buckled sump rat blocks the stone stairwell.','Quick flanking clears the steps to the reserve cask.','The sump rat bars the heavy oak door.']],
-        ['Clockwork Trap Patrol','Music Lab','Loose wind-up mice are rattling around the tuning-fork corridor.',['Wind-Up Metronome','tactical',140,16,6,'A ticking brass pendulum swings across the hallway.','Timing the beat disarms the trap cleanly.','An off-beat swing clips the vanguard.']],
-        ['Driftwood Tide Run','Beach','Low tide briefly uncovers a barnacle chest along the rocky cove.',['Reef Nipper Crab','ambush',140,17,5,'A crimson crab snaps out from beneath wet kelp.','Swift footwork tips the crab back into the surf.','Pincers force a quick retreat up the sand.']],
-        ['Bunker Vault Whisper','Golf Course','Groundskeepers spotted something glinting inside the 9th-hole bunker.',['Fairway Gopher','enrage',150,18,6,'A grumpy gopher pops up swinging a rusty wedge.','The squad outlasts its flurry and grabs the pouch.','Sand sprays everywhere as the gopher seals the hole.']],
-        ['Neon Patio Recon','Retro Miami Backyard','Synth music fades for an hour while the pool patio cools down.',['Solar Flamingo Bot','guard',145,17,7,'A plastic lawn sentry locks onto your movement.','A clean strike pops its solar battery latch.','Floodlights chase the scouts off the deck.']],
-        ['Velvet Table Courier','Poker Lounge','A coded envelope was left behind under the backroom baize table.',['Card-Sharp Ferret','tactical',145,18,6,'A slick ferret flicks razor-edged cards across the felt.','The crew reads the feint and pockets the envelope.','Marked cards force an early fold.']],
-        ['Pitlane Oil Check','Racetrack','Before qualifying starts, mechanics need the back chicane cleared.',['Grease-Slick Hound','enrage',155,19,6,'A noisy pit hound charges out from behind tire stacks.','Tight teamwork pens the hound inside the pit box.','Oil slicks send the scouts sliding back.']],
+        ['Lost Cheddar Caravan','Dark Forest','A stray cheese supply cart tipped near the mossy crossroads while Pinky’s lantern flickers.',[
+            ['Spider Egg Clutch','ambush',95,12,3,'Sticky webbing shrouds the wheel spokes as glowing spider eggs tremble.','Your crew slices the silk and clears the cart before the clutch hatches.','Tiny cave spiders burst from the webbing and scatter the scouts.'],
+            ['Pilfering Dread-Crow','enrage',125,15,4,'A scarred, sharp-beaked crow dives furiously for the spilled aged cheddar.','A coordinated strike sends the crow squawking into the pines.','The crow snatches the cheddar satchel and vanishes above the canopy.'],
+        ]],
+        ['Moonlit Cellar Sweep','Underground Club','Rumors say an unguarded cellar hatch opens for one hour after midnight beneath the club.',[
+            ['Squeaking Glyph Lock','tactical',95,12,4,'A rotating cheese-wheel cipher guards the damp limestone hatch.','Sharp wits align the glyphs and click the heavy latch open.','The lock snaps shut with a sour chime, jamming the hatch.'],
+            ['Cellar Sump Champion','guard',130,15,6,'A brass-buckled sump rat blocks the stone stairwell with a barrel lid.','Quick flanking tips the rat aside and opens the reserve cask.','The sump rat bars the heavy oak door and sounds the cellar bell.'],
+        ]],
+        ['Clockwork Trap Patrol','Music Lab','Loose wind-up mice and rogue metronomes are rattling around the tuning-fork corridor.',[
+            ['Ticking Metronome Trap','tactical',100,12,4,'A giant brass pendulum sweeps across the sheet-music floor.','Timing the beat disarms the spring-loaded floor tiles cleanly.','An off-beat swing clips the vanguard and resets the corridor lock.'],
+            ['Maestro Robo-Rat','guard',125,15,5,'A bronze-plated conductor mouse raises twin tuning-fork blades.','A crisp counter-strike shorts out its wind-up key.','Resonating shockwaves force the squad back out the doors.'],
+        ]],
+        ['Driftwood Tide Run','Beach','Low tide briefly uncovers a barnacle-encrusted cheese chest along the rocky cove.',[
+            ['Kelp-Tangled Zombie Crab','ambush',100,13,3,'A glowing-eyed undead crab lunges out from beneath wet seaweed.','Swift footwork flips the crab onto its shell in the surf.','Snapper pincers force a quick retreat up the wet sand.'],
+            ['Barnacle Mimic Chest','enrage',130,15,5,'The treasure chest snaps open to reveal rows of cheddar-stained teeth.','Prying the hinge with team synergy pops the hidden loot tray free.','The mimic slams shut and drags itself back under the tide.'],
+        ]],
+        ['Bunker Vault Whisper','Golf Course','Groundskeepers spotted a glowing secret shelf inside the 9th-hole sand bunker.',[
+            ['Sand-Trap Glyph Stones','tactical',95,12,4,'Three buried flagstones hum with faint Cheese Temple runes.','Reading the wind patterns shifts the secret shelf open.','Shifting sand buries the runes before the shelf unlocks.'],
+            ['Fairway Rage-Gopher','enrage',130,16,5,'A grumpy gopher bursts out swinging a dented titanium wedge.','The squad outlasts its flurry and grabs the hidden pouch.','Sand sprays everywhere as the gopher seals the bunker tunnel.'],
+        ]],
+        ['Neon Patio Recon','Retro Miami Backyard','Synthwave speakers cool down for an hour, leaving the poolside vault unguarded.',[
+            ['Laser Flamingo Sentry','guard',100,13,5,'A neon-pink lawn sentry locks onto your squad with twin beams.','A clean flank strike pops its solar battery latch open.','Sweep-lights trap the scouts on the diving board.'],
+            ['Chrome Pool-Shark','ambush',125,15,4,'A clockwork shark glides out of the glowing turquoise pool.','Dodging the lunge leaves its gears jammed in the skimmer.','A splash wave knocks the crew back onto the patio tiles.'],
+        ]],
+        ['Velvet Table Courier','Poker Lounge','A coded ledger and elixir pouch were left behind under the backroom baize table.',[
+            ['Sleeve-Ace Shadow','ambush',95,13,3,'A cloaked courier flicks razor-edged playing cards from the dark.','Quick reflexes bat the cards aside and corner the courier.','Smoke pellets cloud the lounge as the courier slips away.'],
+            ['Card-Sharp Ferret Boss','tactical',130,15,5,'The backroom boss shuffles a rigged deck of glowing trap cards.','The crew calls the bluff, flips the table, and pockets the ledger.','Marked cards trigger a trapdoor and force an early fold.'],
+        ]],
+        ['Pitlane Oil Check','Racetrack','Before qualifying starts, Brain needs the back chicane cleared of rogue pit bots.',[
+            ['Rolling Tire Turret','guard',105,13,5,'A motorized stack of slicks rolls down the pitlane firing lug nuts.','Precision strikes deflate its stabilizer and clear the lane.','Ricocheting lug nuts pin the crew behind the pit wall.'],
+            ['Grease-Slick Pit Hound','enrage',135,16,5,'A supercharged pit hound charges out roaring through exhaust smoke.','Tight teamwork pens the hound inside the diagnostic bay.','Oil slicks send the scouts sliding back to the paddock.'],
+        ]],
+        ['Cheese Temple Antechamber','Cheese Temple','An unsealed side passage behind the golden pillar hums for one short hour.',[
+            ['Glowing Spider Egg Nest','ambush',105,13,4,'Translucent spider eggs pulse along the carved cheddar reliefs.','Your crew crushes the nest before the swarm can surround you.','Chittering hatchlings spill out from behind the pillars.'],
+            ['Temple Glyph Sentinel','guard',135,15,6,'A limestone mouse statue animates to defend the inner sanctum.','Breaking its rune core topples the sentinel into rubble.','Heavy stone fists seal the antechamber shut.'],
+        ]],
+        ['Crypt Spider Cellar','Haunted House','Cobwebs part for an hour, revealing a dusty apothecary shelf in the basement.',[
+            ['Risen Cheese Zombie','enrage',105,13,4,'A shambling mold-eyed mouse zombie lunges from a cracked crate.','A sharp counter drops the zombie before it can shriek.','The zombie’s groan echoes upstairs, drawing more shadows.'],
+            ['Broodmother Silk-Weaver','ambush',130,16,4,'A pale cellar spider drops from the rafters on braided silk.','Severing its anchor thread sends it crashing into the alchemy rack.','Venomous webs force a hasty retreat up the creaking stairs.'],
+        ]],
+        ['Hatchling Wyrm Cavern','Dragon Lair','A faint sulfur breeze carries the scent of roasted brie and lost lab vials.',[
+            ['Cinder-Scale Hatchlings','ambush',105,14,4,'Two spark-breathing hatchlings snap at anything shiny near the ledge.','Coordinated blocks scatter the hatchlings into the side vents.','Tail-swipes singe the crew’s whiskers at the cave mouth.'],
+            ['Ember-Crest Drake','enrage',135,16,5,'A young drake puffs molten cheese sparks across the hoard stone.','Dousing its crest lets the squad snatch a glittering pouch.','A roaring flame wall drives the expedition back outside.'],
+        ]],
+        ['Zero-G Cargo Drift','Space Station','An uncoupled supply pod drifts past Docking Bay 4 with its beacon blinking.',[
+            ['Rogue Maintenance Drone','tactical',100,13,4,'A malfunctioning repair bot sweeps the airlock with welding arcs.','Rewiring its optical sensor shuts down the lockdown grid.','Static arcs trip the gravity boots and bounce the squad back.'],
+            ['Void-Slime Parasite','guard',130,15,6,'A gelatinous space blob clings to the elixir locker hatch.','Focused strikes freeze and shatter its outer membrane.','The slime seals the airlock until the pod drifts out of range.'],
+        ]],
+        ['Mutant Vat Flush','Cheese Lab','Late-night lab sirens blip — one containment vat is bubbling with spare elixir.',[
+            ['Fizzing Experiment #9','enrage',105,14,4,'A hyper-caffeinated lab mouse bounces off the glass beakers.','A quick net-and-parry calms the mutant down in seconds.','Shattered beakers flood the floor with slippery foam.'],
+            ['Brain’s Rogue Automaton','guard',135,15,6,'A chalkboard-calculating mech blocks the emergency shutoff valve.','Flanking its blind spot flips the main breaker switch.','The automaton locks the lab blast doors for the night.'],
+        ]],
+        ['Pixel Cabinet Glitch','Retro Arcade','After closing time, an old arcade cabinet spits sparks and bonus tokens.',[
+            ['8-Bit Slime Invaders','tactical',100,13,4,'Holo-slimes leap straight out of the CRT screen in formation.','Pattern-reading counters clear the wave in three crisp combos.','Glitch-beams scramble the crew’s HUD and push them back.'],
+            ['High-Score Boss Gorilla','enrage',135,16,5,'A pixel-forged arcade boss hurls glowing barrels down the aisle.','Dodging the barrage lets the squad smash the coin-door weak point.','A game-over flash ejects the scouts from the cabinet glow.'],
+        ]],
+        ['Crater Beacon Sweep','Alien Planet','A violet meteor cracked open a mile from base camp, pulsing with strange energy.',[
+            ['Crystal Spore Swarm','tactical',105,13,4,'Floating purple spores distort depth perception across the crater.','Tactical callouts guide the crew cleanly through the haze.','Disorienting pulses force the scouts back to the ridge.'],
+            ['Crater Stalker Hound','ambush',135,16,4,'A six-legged alien hound bounds silently over the crystal rim.','A unified brace-and-strike sends the stalker limping away.','Sharp crystal claws force an emergency evac flare.'],
+        ]],
+        ['Secret Shelf Vault','Ancient City','A hidden bookcase inside the sunken library grinds open for sixty minutes.',[
+            ['Dust-Cloak Mummy Rat','guard',105,13,5,'An ancient bandaged guardian rises from behind the scroll racks.','Focused attacks unravel its linen armor in short order.','Cursed dust clouds choke the aisle and seal the shelf.'],
+            ['Obsidian Scarab Construct','tactical',135,15,6,'A jeweled scarab locks the secret vault with rotating mirrors.','Aligning the lantern beams cracks the construct’s carapace.','The mirrors snap shut, hiding the vault behind solid stone.'],
+        ]],
     ];
     $idx=(int)(hexdec(substr(hash('sha256','mm-daily-mystery-'.$dayKey),0,8))%count($pool));
-    [$title,$bg,$intro,$enc]=$pool[$idx];
+    [$title,$bg,$intro,$encounters]=$pool[$idx];
+    $formattedEnc=[];
+    foreach($encounters as $enc){
+        $formattedEnc[]=[
+            'name'=>$enc[0],'tactic'=>$enc[1],'hp'=>$enc[2],'attack'=>$enc[3],'defense'=>$enc[4],
+            'intro'=>$enc[5],'victory'=>$enc[6],'defeat'=>$enc[7],
+        ];
+    }
     return [
         'day_key'=>$dayKey,
         'next_reset_at'=>$nextReset,
@@ -591,10 +654,7 @@ function mm_daily_mystery(int $now): array {
             'trait_weight'=>5,'ability_weight'=>3,'equipment_weight'=>10,
             'reward_min'=>50,'reward_max'=>150,'defeat_reward_pct'=>25,
             'budget_dspoinc'=>10000000,'max_departures'=>0,'days'=>[1],
-            'encounters'=>[[
-                'name'=>$enc[0],'tactic'=>$enc[1],'hp'=>$enc[2],'attack'=>$enc[3],'defense'=>$enc[4],
-                'intro'=>$enc[5],'victory'=>$enc[6],'defeat'=>$enc[7],
-            ]],
+            'encounters'=>$formattedEnc,
             'loot'=>[
                 ['kind'=>'store','id'=>33,'title'=>'Green Elixir','quantity'=>1,'chance_pct'=>8],
                 ['kind'=>'store','id'=>34,'title'=>'Blue Elixir','quantity'=>1,'chance_pct'=>4],
