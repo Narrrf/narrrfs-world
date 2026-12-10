@@ -824,10 +824,14 @@ function mm_base(PDO $db,string $user,int $now): array {
             'reward'=>($due&&!in_array($r['state'],['recalled','failed_transfer'],true))?json_decode($r['reward_json'],true):null,
             'background_helpers'=>$result['background_helpers']];
     }
+    $levelProgress=[];
+    foreach(mm_rows($db,"SELECT level_id,COUNT(*) AS victories,MAX(ready_at) AS last_won_at FROM tbl_mouse_mission_runs WHERE user_id=? AND state='claimed' AND json_extract(result_json,'$.won')=1 AND COALESCE(json_extract(snapshot_json,'$.is_daily_mystery'),0)!=1 GROUP BY level_id",[$user]) as $lp){
+        $levelProgress[(string)$lp['level_id']]=['victories'=>(int)$lp['victories'],'last_won_at'=>(int)$lp['last_won_at']];
+    }
     $stats=mm_stats($db,$now,$user);
     $daily=mm_daily_mystery($now);
     $daily['used_today']=(bool)mm_one($db,'SELECT 1 FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key=?',[$user,'daily-mystery-'.$daily['day_key']]);
-    return ['server_time'=>$now,'has_post_1k'=>mm_account_has_post_1k($db,$user),'levels'=>$levels,'daily_mystery'=>$daily,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
+    return ['server_time'=>$now,'has_post_1k'=>mm_account_has_post_1k($db,$user),'level_progress'=>$levelProgress,'cleared_levels_count'=>count($levelProgress),'levels'=>$levels,'daily_mystery'=>$daily,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
 }
 
 /** Count only completed battle outcomes, never private rolls for travelling crews.

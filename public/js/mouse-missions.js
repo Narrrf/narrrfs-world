@@ -107,17 +107,32 @@
   function destinations() {
     const selected = $('#backgroundFilter').value;
     const bandSel = $('#bandFilter') ? $('#bandFilter').value : '';
+    const statusSel = $('#statusFilter') ? $('#statusFilter').value : '';
+    const progressMap = state.data.level_progress || {};
+    const totalActive = (state.data.levels || []).filter(l => l.config?.active).length || (state.data.levels || []).length;
+    const clearedCount = Number(state.data.cleared_levels_count || Object.keys(progressMap).length || 0);
+    if ($('#conquestCounter')) {
+      $('#conquestCounter').textContent = `🏆 Worlds Conquered: ${clearedCount} / ${totalActive}`;
+    }
     const levels = state.data.levels
-      .filter(l=>(!selected || String(l.level_id) === selected) && (!bandSel || String(l.config.band || l.config.tier || 1) === bandSel) && (l.config.active || selected))
+      .filter(l=>{
+        const prog = progressMap[String(l.level_id)];
+        const isDefeated = Boolean(prog && prog.victories > 0);
+        if (statusSel === 'defeated' && !isDefeated) return false;
+        if (statusSel === 'unconquered' && isDefeated) return false;
+        return (!selected || String(l.level_id) === selected) && (!bandSel || String(l.config.band || l.config.tier || 1) === bandSel) && (l.config.active || selected);
+      })
       .sort((a,b)=>(Number(a.config.band||a.config.tier||1)-Number(b.config.band||b.config.tier||1))||(Number(a.config.recommended_power||0)-Number(b.config.recommended_power||0))||a.background.localeCompare(b.background));
     $('#destinations').innerHTML = levels.map(l=>{
       const c=l.config, helpers=state.data.mice.filter(m=>m.background===l.background);
+      const prog=progressMap[String(l.level_id)]||null;
+      const defeatedCount=Number(prog?.victories||0);
       const activeRuns=(state.data.runs||[]).filter(r=>r.background===l.background&&!['claimed','recalled','failed_transfer'].includes(r.state));
       const readyRuns=activeRuns.filter(r=>r.ready);
       const travellingRuns=activeRuns.filter(r=>!r.ready);
       const activeCrew=activeRuns.flatMap(r=>(r.crew||[]).map(m=>m.name)).slice(0,3).join(', ');
-      return `<article class="destination dest-v2 ${activeRuns.length?'active-run':''}">
-        <div class="dest-banner location-mark">${missionArt(l.background, c.image_path)}</div>
+      return `<article class="destination dest-v2 ${activeRuns.length?'active-run':''} ${defeatedCount?'cleared':''}">
+        <div class="dest-banner location-mark">${missionArt(l.background, c.image_path)}${defeatedCount?`<span class="dest-defeated-stamp">🏆 DEFEATED${defeatedCount>1?` · ${defeatedCount}×`:''}</span>`:''}</div>
         <div class="dest-body">
           <p class="eyebrow">GENESIS DESTINATION · ${esc(l.background)}</p>
           <h3>${esc(c.title)}</h3>
@@ -328,7 +343,7 @@
   }
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#confirmModal')&&!$('#confirmModal').classList.contains('hidden')){$('#confirmCancel')?.click();return;}closeModal();}});
   document.addEventListener('change',e=>{
-    if(e.target.id==='backgroundFilter'||e.target.id==='bandFilter')destinations();
+    if(e.target.id==='backgroundFilter'||e.target.id==='bandFilter'||e.target.id==='statusFilter')destinations();
     if((e.target.name==='mouse'||e.target.name==='gear'||e.target.id==='days')&&state.level)updateReadiness();
   });
   document.addEventListener('click',async e=>{

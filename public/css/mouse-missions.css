@@ -84,8 +84,11 @@
 .missions-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
 .destinations-v2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .destination.dest-v2{display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:16px;background:linear-gradient(180deg,rgba(12,22,36,.96),rgba(8,14,26,.98));border:1px solid rgba(148,163,184,.22)}
+.destination.dest-v2.cleared{border-color:rgba(246,196,83,.55);box-shadow:0 0 18px rgba(246,196,83,.12)}
 .destination.dest-v2.active-run{border-color:rgba(34,197,94,.78)}
-.dest-v2 .dest-banner{width:100%;aspect-ratio:16/9;overflow:hidden;background:#020617;border-bottom:1px solid rgba(148,163,184,.18)}
+.dest-v2 .dest-banner{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#020617;border-bottom:1px solid rgba(148,163,184,.18)}
+.dest-defeated-stamp{position:absolute;top:10px;right:10px;padding:5px 10px;border-radius:999px;background:rgba(11,19,32,.88);border:1px solid rgba(246,196,83,.8);color:#fde68a;font-size:.74rem;font-weight:800;letter-spacing:.04em;box-shadow:0 4px 12px rgba(0,0,0,.45);backdrop-filter:blur(4px)}
+.conquest-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(246,196,83,.14);border:1px solid rgba(246,196,83,.45);color:#fde68a;font-size:.82rem;font-weight:800}
 .dest-v2 .dest-banner img{width:100%;height:100%;object-fit:cover;display:block}
 .dest-v2 .dest-body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
 .dest-v2 h3{margin:0;font-size:1.25rem}
