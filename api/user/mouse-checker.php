@@ -25,14 +25,14 @@ if ($rawQuery === '' || !preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $rawQuery)) {
     exit;
 }
 
-$cohortFile = __DIR__ . '/../config/genesis-first-1k-cohort.json';
+$cohortFile = __DIR__ . '/../config/genesis-first-1k-cohort.php';
 if (!is_file($cohortFile)) {
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'cohort_unavailable']);
     exit;
 }
 
-$cohortJson = json_decode((string)file_get_contents($cohortFile), true);
+$cohortJson = require $cohortFile;
 $cohortByToken = [];
 $cohortByNumber = [];
 foreach (($cohortJson['tokens'] ?? []) as $entry) {
