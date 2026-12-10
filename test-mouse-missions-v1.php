@@ -119,5 +119,12 @@ try{
     $dailyRun=mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-1'],'equipment'=>[]],$now);
     verify($dailyRun['daily_mystery']===true && $dailyRun['ready_at']===$now+3600 && mm_balance($db,$user)['total']===$balDaily,'daily mystery free 1h launch charges zero dSPOINC');
     rejects(fn()=>mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-2'],'equipment'=>[]],$now),'daily_mystery_already_used');
+    verify(mm_base($db,$user,$now)['has_post_1k']===true,'demo crew with preview-mouse-5 has post-1k unlock');
+    mm_rows($db,"UPDATE tbl_nft_ownership SET is_verified=0 WHERE user_id=? AND token_id='preview-mouse-5'",[$user]);
+    mm_rows($db,"DELETE FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key LIKE 'daily-mystery-%'",[$user]);
+    verify(mm_base($db,$user,$now)['has_post_1k']===false,'first-1k-only account reports has_post_1k false');
+    rejects(fn()=>mm_depart($db,$user,request_data(['version'=>2,'tokens'=>['preview-mouse-2']]),$now),'post_1k_genesis_required');
+    $first1kDaily=mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-2'],'equipment'=>[]],$now);
+    verify($first1kDaily['daily_mystery']===true,'first-1k-only account can still play Daily Mystery');
     echo "PASS Mouse Missions: {$n} assertions. Disposable data only.\n";
 }finally{unset($e);$db=null;gc_collect_cycles();if(is_file($file)&&!unlink($file))throw new RuntimeException('fixture_cleanup_failed');}

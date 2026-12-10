@@ -199,13 +199,25 @@
     if (durPreview && daysEl) durPreview.textContent = durationRewardText(c, daysEl.value);
     $('#crewPreview').innerHTML = `<div class="readiness-head"><strong>Crew Readiness · ${number(crewPower)} / ${number(recPow)} Recommended Power (${pct}%)</strong><span class="badge ${ready?'gold':'danger'}">${ready?'READY TO DEPART':'NOT READY · 0 FEE CHARGED'}</span></div><progress class="readiness-bar ${crewPower>=minPow?'':'low'}" value="${Math.min(recPow, crewPower)}" max="${Math.max(1, recPow)}"></progress><div class="readiness-checks">${checks.map(([ok,txt])=>`<span class="check-pill ${ok?'pass':'fail'}">${ok?'✓':'✕'} ${esc(txt)}</span>`).join('')}</div><p class="muted" style="margin:6px 0 0">${helpers.length?`✦ Home terrain boost +${c.background_bonus_pct}% active (${helpers.map(m=>esc(m.custom_name)).join(', ')}).`:'Select a matching-background mouse for +'+c.background_bonus_pct+'% Home Terrain power.'} ${gearPts===0&&gear.length?'Selected non-combat gear adds 0 combat power.':''}</p>`;
   }
-  function builder(id) {
+  async function builder(id) {
     let level;
     if (id === 'daily') {
       const dm = state.data.daily_mystery;
       if (!dm) return;
       level = { level_id: 'daily', is_daily_mystery: true, background: dm.background, version: 1, config: dm.config };
     } else {
+      if (!state.data?.has_post_1k) {
+        await mmConfirm({
+          eyebrow: 'POST-1K GENESIS REQUIRED · ROAD TO 1K+ UNLOCK',
+          title: 'Post-1K Genesis Mouse Required',
+          details: 'To play Mouse Missions, you need at least 1 Genesis mouse minted beyond the Road to 1K (1,001+). First-1K mice already unlock exclusive dSPOINC Freezer earnings!',
+          confirmLabel: 'Close',
+          actionHref: 'profile.html',
+          actionLabel: 'Verify / Sync NFT →',
+          infoOnly: true
+        });
+        return;
+      }
       level = state.data.levels.find(l=>l.level_id===id);
     }
     if(!level)return;state.level=level;
@@ -222,6 +234,7 @@
         <span class="card-power">⚡ ${number(Math.round(m.mousepower||0))} POWER</span>
         <span class="card-meta">${esc(m.background)} · Traits wt ${number(m.weighted_trait_power||0)} · Highest Lv ${m.highest_trait}</span>
         <div class="trait-chips">
+          <span class="trait-chip">${m.is_post_1k ? '🗝️ POST-1K' : '❄️ FIRST 1K'}</span>
           <span class="trait-chip">Special Lv ${sp.special||0}</span>
           <span class="trait-chip">Acc Lv ${sp.accessories||0}</span>
           <span class="trait-chip">Outfit Lv ${sp.outfit||0}</span>
@@ -269,17 +282,21 @@
     }
     $('#journal').innerHTML=state.data.runs.map(runCardHtml).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
   }
-  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false, infoOnly = false }) {
+  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false, infoOnly = false, actionHref = '', actionLabel = '' }) {
     return new Promise(resolve => {
       const box = $('#confirmModal');
       if (!box) { resolve(infoOnly ? (window.alert(`${title}\n\n${details}`), false) : window.confirm(`${title}\n\n${details}`)); return; }
+      const actionHtml = actionHref && actionLabel
+        ? `<a class="primary" style="display:inline-flex;align-items:center;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:700" href="${esc(actionHref)}">${esc(actionLabel)}</a>`
+        : '';
       box.innerHTML = `<div class="confirm-shell ${danger ? 'danger' : ''}">
         <p class="eyebrow">${esc(eyebrow)}</p>
         <h3 id="confirmModalTitle">${esc(title)}</h3>
         <div class="confirm-details">${esc(details)}</div>
         <div class="controls" style="justify-content:flex-end;margin-top:14px">
           ${infoOnly ? '' : '<button id="confirmCancel" type="button">Cancel</button>'}
-          <button id="confirmAccept" type="button" class="${danger ? 'danger-button' : 'primary'}">${esc(confirmLabel)}</button>
+          ${actionHtml}
+          <button id="confirmAccept" type="button" class="${actionHtml ? '' : (danger ? 'danger-button' : 'primary')}">${esc(confirmLabel)}</button>
         </div>
       </div>`;
       box.classList.remove('hidden');

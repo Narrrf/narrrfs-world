@@ -254,7 +254,45 @@ function mm_mouse(PDO $db,string $user,string $token): array {
         || (bool)mm_one($db,"SELECT 1 FROM tbl_mouse_mission_mouse_locks WHERE token_id=? AND collection='genesis'",[$token]);
     $recovery=mm_one($db,"SELECT 1 FROM tbl_mousefight_mouse_cooldowns WHERE token_id=? AND collection='genesis' AND status='active' AND datetime(expires_at)>datetime('now') LIMIT 1",[$token]);
     $o['busy']=$o['busy']||(bool)$recovery;
+    $o['is_post_1k']=!mm_is_first_1k_token($token);
     return $o;
+}
+
+function mm_is_first_1k_token(string $tokenId): bool {
+    static $map = null;
+    if (in_array($tokenId, ['preview-mouse-1', 'preview-mouse-2', 'preview-mouse-3', 'preview-mouse-4'], true)) {
+        return true;
+    }
+    if ($tokenId === 'preview-mouse-5') {
+        return false;
+    }
+    if ($map === null) {
+        $map = [];
+        $cohortFile = __DIR__ . '/../config/genesis-first-1k-cohort.php';
+        if (is_file($cohortFile)) {
+            $cohort = require $cohortFile;
+            if (is_array($cohort) && !empty($cohort['tokens']) && is_array($cohort['tokens'])) {
+                foreach ($cohort['tokens'] as $row) {
+                    $tid = trim((string)($row['token_id'] ?? ''));
+                    if ($tid !== '') {
+                        $map[$tid] = true;
+                    }
+                }
+            }
+        }
+    }
+    return isset($map[$tokenId]);
+}
+
+function mm_account_has_post_1k(PDO $db, string $user): bool {
+    $rows = mm_rows($db, "SELECT DISTINCT token_id FROM tbl_nft_ownership WHERE user_id=? AND LOWER(collection)='genesis' AND is_verified=1", [$user]);
+    foreach ($rows as $row) {
+        $tid = trim((string)($row['token_id'] ?? ''));
+        if ($tid !== '' && !mm_is_first_1k_token($tid)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Return owned support candidates with reserved quantities removed.
@@ -596,6 +634,7 @@ function mm_depart(PDO $db,string $user,array $in,int $now): array {
         }
         $tokens=$in['tokens']??[];if(!is_array($tokens)||count($tokens)<$c['min_mice']||count($tokens)>$c['max_mice']||count(array_unique($tokens))!==count($tokens))throw new MouseMissionError('invalid_squad');
         $crew=[];foreach($tokens as $token){if(!is_string($token)||strlen($token)>128)throw new MouseMissionError('invalid_token');$mouse=mm_mouse($db,$user,$token);if($mouse['busy'])throw new MouseMissionError('mouse_unavailable');$crew[]=$mouse;}
+        if(!$isDaily && !mm_account_has_post_1k($db,$user))throw new MouseMissionError('post_1k_genesis_required',403);
         $inputGear=$in['equipment']??[];if(!is_array($inputGear)||count($inputGear)>$c['equipment_limit'])throw new MouseMissionError('equipment_limit');
         $owned=mm_equipment($db,$user);$gear=[];$seen=[];foreach($inputGear as $item){$kind=$item['kind']??'';$id=mm_int($item['id']??null,'equipment_id',1,PHP_INT_MAX);$key=$kind.':'.$id;if(isset($seen[$key]))throw new MouseMissionError('duplicate_equipment');$seen[$key]=true;$found=null;foreach($owned as $o){if($o['kind']===$kind&&$o['id']===$id&&$o['available']>0)$found=$o;}if(!$found)throw new MouseMissionError('equipment_unavailable');$gear[]=$found;}
         $elig=mm_check_eligibility($crew,$gear,$c,$background);
@@ -727,7 +766,7 @@ function mm_base(PDO $db,string $user,int $now): array {
     $stats=mm_stats($db,$now,$user);
     $daily=mm_daily_mystery($now);
     $daily['used_today']=(bool)mm_one($db,'SELECT 1 FROM tbl_mouse_mission_receipts WHERE actor=? AND request_key=?',[$user,'daily-mystery-'.$daily['day_key']]);
-    return ['server_time'=>$now,'levels'=>$levels,'daily_mystery'=>$daily,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
+    return ['server_time'=>$now,'has_post_1k'=>mm_account_has_post_1k($db,$user),'levels'=>$levels,'daily_mystery'=>$daily,'mice'=>$mice,'equipment'=>mm_equipment($db,$user),'runs'=>$runs,'stats'=>$stats,'balance'=>mm_balance($db,$user)];
 }
 
 /** Count only completed battle outcomes, never private rolls for travelling crews.
