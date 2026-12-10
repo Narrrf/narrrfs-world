@@ -212,8 +212,10 @@
           title: 'Post-1K Genesis Mouse Required',
           details: 'To play Mouse Missions, you need at least 1 Genesis mouse minted beyond the Road to 1K (1,001+). First-1K mice already unlock exclusive dSPOINC Freezer earnings!',
           confirmLabel: 'Close',
-          actionHref: 'profile.html',
-          actionLabel: 'Verify / Sync NFT →',
+          actions: [
+            { href: 'mint.html', label: '🧬 Mint Genesis →', primary: true },
+            { href: 'profile.html', label: 'Verify / Sync NFT →' }
+          ],
           infoOnly: true
         });
         return;
@@ -282,18 +284,21 @@
     }
     $('#journal').innerHTML=state.data.runs.map(runCardHtml).join('')||'<p class="empty">Your expedition journal is waiting for its first adventure.</p>';
   }
-  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false, infoOnly = false, actionHref = '', actionLabel = '' }) {
+  function mmConfirm({ eyebrow, title, details, confirmLabel = 'Confirm', danger = false, infoOnly = false, actions = [] }) {
     return new Promise(resolve => {
       const box = $('#confirmModal');
       if (!box) { resolve(infoOnly ? (window.alert(`${title}\n\n${details}`), false) : window.confirm(`${title}\n\n${details}`)); return; }
-      const actionHtml = actionHref && actionLabel
-        ? `<a class="primary" style="display:inline-flex;align-items:center;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:700" href="${esc(actionHref)}">${esc(actionLabel)}</a>`
-        : '';
+      const actionHtml = (Array.isArray(actions) ? actions : []).filter(a => a && a.href && a.label).map(a => {
+        const style = a.primary
+          ? 'display:inline-flex;align-items:center;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:800;background:#f6c453;color:#0b1320'
+          : 'display:inline-flex;align-items:center;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:700;background:rgba(246,196,83,.14);border:1px solid rgba(246,196,83,.45);color:#f6c453';
+        return `<a style="${style}" href="${esc(a.href)}">${esc(a.label)}</a>`;
+      }).join('');
       box.innerHTML = `<div class="confirm-shell ${danger ? 'danger' : ''}">
         <p class="eyebrow">${esc(eyebrow)}</p>
         <h3 id="confirmModalTitle">${esc(title)}</h3>
         <div class="confirm-details">${esc(details)}</div>
-        <div class="controls" style="justify-content:flex-end;margin-top:14px">
+        <div class="controls" style="justify-content:flex-end;margin-top:14px;flex-wrap:wrap;gap:8px">
           ${infoOnly ? '' : '<button id="confirmCancel" type="button">Cancel</button>'}
           ${actionHtml}
           <button id="confirmAccept" type="button" class="${actionHtml ? '' : (danger ? 'danger-button' : 'primary')}">${esc(confirmLabel)}</button>
