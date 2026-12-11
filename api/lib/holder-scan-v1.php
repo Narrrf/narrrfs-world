@@ -11,7 +11,7 @@ function holder_scan_wallet(string $wallet, array $collections, callable $fetchP
 {
     $unknown=['complete'=>false,'counts'=>null,'reason'=>'scan_unavailable'];
     if ($wallet==='' || $pageSize<1 || $pageSize>1000 || $maxPages<1 || $maxPages>1000 || !isset($collections['genesis'],$collections['vip']) || $collections['genesis']===$collections['vip']) return $unknown;
-    $counts=['genesis'=>0,'vip'=>0];$seen=[];$assurance=$allowReportedGroups?'provider_reported':'verified';
+    $counts=['genesis'=>0,'vip'=>0];$genesisIds=[];$seen=[];$assurance=$allowReportedGroups?'provider_reported':'verified';
     for($page=1;$page<=$maxPages;$page++) {
         try { $response=$fetchPage($wallet,$page,$pageSize); } catch (Throwable $e) { return $unknown; }
         if (!is_array($response) || !isset($response['items']) || !is_array($response['items']) || !array_is_list($response['items']) || count($response['items'])>$pageSize) return $unknown;
@@ -32,9 +32,9 @@ function holder_scan_wallet(string $wallet, array $collections, callable $fetchP
             }
             $matches=array_values(array_unique($matches));
             if(count($matches)>1)return $unknown;
-            if(count($matches)===1)foreach($collections as $kind=>$address)if($matches[0]===$address)$counts[$kind]++;
+            if(count($matches)===1)foreach($collections as $kind=>$address)if($matches[0]===$address){$counts[$kind]++;if($kind==='genesis')$genesisIds[]=$item['id'];}
         }
-        if(count($response['items'])<$pageSize)return ['complete'=>true,'counts'=>$counts,'reason'=>null,'assurance'=>$assurance];
+        if(count($response['items'])<$pageSize)return ['complete'=>true,'counts'=>$counts,'genesis_ids'=>$genesisIds,'reason'=>null,'assurance'=>$assurance];
     }
     return $unknown;
 }
