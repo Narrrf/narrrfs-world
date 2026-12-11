@@ -141,6 +141,70 @@ function callGenesisTierDiscordRoleApi(string $action, string $userId, string $r
     ];
 }
 
+const ROAD_TO_2K_ROLE_ID = '1581085815830741074';
+
+/**
+ * Best-effort sync for the "🧀 Road to 2K" Discord role (ID 1581085815830741074).
+ * Grants the role if the user holds at least 1 verified Post-1K (1,001+) Genesis NFT
+ * outside api/config/genesis-first-1k-cohort.php; removes it otherwise.
+ */
+function syncRoadTo2kRoleAfterVerifiedScan(SQLite3 $db, string $userId): array
+{
+    $result = [
+        'attempted' => false,
+        'success' => false,
+        'user_id' => $userId,
+        'role_id' => ROAD_TO_2K_ROLE_ID,
+        'post_1k_count' => 0,
+        'action' => 'none',
+        'errors' => []
+    ];
+    if ($userId === '') {
+        $result['errors'][] = 'Missing user id.';
+        return $result;
+    }
+    $first1kMap = [];
+    $cohortFile = __DIR__ . '/../config/genesis-first-1k-cohort.php';
+    if (is_file($cohortFile)) {
+        $cohort = require $cohortFile;
+        if (is_array($cohort) && !empty($cohort['tokens']) && is_array($cohort['tokens'])) {
+            foreach ($cohort['tokens'] as $row) {
+                $tid = trim((string)($row['token_id'] ?? ''));
+                if ($tid !== '') {
+                    $first1kMap[$tid] = true;
+                }
+            }
+        }
+    }
+    $stmt = $db->prepare("
+        SELECT DISTINCT token_id
+        FROM tbl_nft_ownership
+        WHERE user_id = :user_id
+          AND LOWER(collection) = 'genesis'
+          AND is_verified = 1
+    ");
+    $stmt->bindValue(':user_id', $userId, SQLITE3_TEXT);
+    $res = $stmt->execute();
+    $post1kCount = 0;
+    while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
+        $tid = trim((string)($row['token_id'] ?? ''));
+        if ($tid !== '' && !isset($first1kMap[$tid])) {
+            $post1kCount++;
+        }
+    }
+    $result['post_1k_count'] = $post1kCount;
+    $result['attempted'] = true;
+    $action = $post1kCount > 0 ? 'add_role' : 'remove_role';
+    $result['action'] = $action;
+    try {
+        callGenesisTierDiscordRoleApi($action, $userId, ROAD_TO_2K_ROLE_ID);
+        $result['success'] = true;
+    } catch (Throwable $error) {
+        $result['errors'][] = $error->getMessage();
+    }
+    return $result;
+}
+
 /**
  * Sync one user's Genesis tier roles after verified NFT ownership was committed.
  *
@@ -888,6 +952,7 @@ $verifiedCollections[$collection] = true;
         $userId,
         (int)($collectionCounts['genesis'] ?? 0)
     );
+    $roadTo2kRoleSync = syncRoadTo2kRoleAfterVerifiedScan($db, $userId);
 
     echo json_encode([
         'success' => true,
@@ -900,7 +965,8 @@ $verifiedCollections[$collection] = true;
         'saved_nft_count' => array_sum($collectionCounts),
         'has_signature' => $signature !== '',
         'has_message' => $message !== '',
-        'genesis_tier_role_sync' => $genesisTierRoleSync
+        'genesis_tier_role_sync' => $genesisTierRoleSync,
+        'road_to_2k_role_sync' => $roadTo2kRoleSync
     ]);
 } catch (Throwable $error) {
     if (isset($db) && $db instanceof SQLite3) {

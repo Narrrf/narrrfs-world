@@ -112,14 +112,19 @@
         $('#resultContainer').classList.remove('hidden');
         $('#resultContainer').innerHTML = `
           <article class="discord-card ${m.is_first_1k ? 'first1k' : ''} p-5 md:p-6">
-            <div class="flex flex-wrap justify-center gap-2 mb-5">
-              <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_first_1k ? 'bg-emerald-400 text-slate-950' : 'bg-rose-500/20 border border-rose-400/50 text-rose-200'}">
-                ${m.is_first_1k ? '❄️ ROAD TO 1K · FREEZER ELIGIBLE' : '✕ POST-1K · NOT FREEZER ELIGIBLE'}
+            <div class="flex flex-wrap justify-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_first_1k ? 'bg-emerald-400 text-slate-950' : 'bg-yellow-400 text-slate-950'}">
+                ${m.is_first_1k ? '❄️ ROAD TO 1K · FREEZER ELIGIBLE' : '🗝️ POST-1K (1,001+) · ROAD TO 2K UNLOCK'}
               </span>
               <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_frozen ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 border border-slate-600 text-slate-200'}">
-                ${m.is_frozen ? '🧊 CURRENTLY FROZEN IN FREEZER' : '✓ NOT CURRENTLY FROZEN'}
+                ${m.is_frozen ? '🧊 CURRENTLY FROZEN IN FREEZER' : (m.is_first_1k ? '✓ NOT CURRENTLY FROZEN' : '📊 NOT FREEZER ELIGIBLE (1,001+)')}
               </span>
             </div>
+            <p class="text-center text-xs text-slate-300 mb-5">
+              ${m.is_first_1k
+                ? '<strong>Cohort Perks:</strong> Exclusive dSPOINC Freezer Earnings · Band 1 &amp; Daily Mystery Mouse Missions'
+                : '<strong>Cohort Perks:</strong> 🧀 Road to 2K Role (<code>#🧀-alpha-signals</code> STGAnalyst Bot) · Band 2–6 Mouse Missions · Band 1 &amp; Daily Mystery'}
+            </p>
 
             <div class="grid md:grid-cols-[240px_1fr] gap-6 items-start">
               <div class="text-center">
