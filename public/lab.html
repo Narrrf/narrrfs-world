@@ -17106,6 +17106,45 @@ async function loadLabBoosterInventory() {
   }
 }
 
+function getTokenHighestTraitLevel(tokenId) {
+  const rows = Array.isArray(state.upgradeRows) ? state.upgradeRows : [];
+  let maxLv = 1;
+  for (const r of rows) {
+    if (String(r?.token_id || '') === String(tokenId || '')) {
+      const lv = Number(r?.current_level || 1);
+      if (lv > maxLv) maxLv = lv;
+    }
+  }
+  return maxLv;
+}
+
+async function maybeShowLevel5AbilityUnlockModal(tokenId, prevHighest) {
+  const nextHighest = getTokenHighestTraitLevel(tokenId);
+  if (!(prevHighest < 5 && nextHighest >= 5)) return;
+
+  const go = await showLabConfirmModal({
+    eyebrow: 'NEW ABILITY LANE UNLOCKED · TRAIT LV 5',
+    title: 'Fitness Abilities Unlocked!',
+    icon: '🏃',
+    message: 'Your Genesis mouse just reached Trait Lv 5 and unlocked its first Ability lane! Train your 9 RPG Ability Scores below to boost your mouse for MouseFight and Mouse Missions.',
+    highlightLabel: '3 Ability Unlock Tiers',
+    highlightValue: '🏃 Fitness (Lv 5+) · ⚔️ Weapons (Lv 20+) · 📚 Education (Lv 30+)',
+    note: 'Fitness trains HP, SPEED & AIR. Reach Trait Lv 20 to unlock Weapons (ATK, DEF, SPECIAL) and Trait Lv 30 for Education (SPELLS, CRAFTING, EXPANSION).',
+    confirmText: 'Go to Abilities ↓',
+    cancelText: 'Stay Here'
+  });
+
+  if (go) {
+    const fitnessBtn = document.querySelector('.ability-tab[data-ability-tab="fitness"]');
+    if (fitnessBtn) fitnessBtn.click();
+    const matrix = document.getElementById('genesisAbilityMatrixSection');
+    if (matrix) {
+      matrix.classList.remove('hidden');
+      matrix.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+}
+
 async function loadTraitUpgrades() {
   if (!state.userId) return;
 
@@ -17435,8 +17474,10 @@ if (!res.ok || !res.payload?.success) {
 }
 
     logLab(`Claimed upgrade for ${traitType}: ${traitValue}`, 'success');
+    const prevHighestBeforeClaim = getTokenHighestTraitLevel(tokenId);
     await loadTraitUpgrades();
     renderAll();
+    await maybeShowLevel5AbilityUnlockModal(tokenId, prevHighestBeforeClaim);
   } catch (error) {
     logLab(`Claim upgrade request failed: ${error.message}`, 'error');
     await showLabMessageModal({
@@ -17549,11 +17590,13 @@ async function handleInstantFinish(tokenId, traitType, traitValue) {
       logLab(`Instant finish completed for ${traitType}: ${traitValue}`, 'success');
     }
 
+    const prevHighestBeforeFinish = getTokenHighestTraitLevel(tokenId);
     await Promise.all([
       loadTraitUpgrades(),
       loadStakingStats()
     ]);
     renderAll();
+    await maybeShowLevel5AbilityUnlockModal(tokenId, prevHighestBeforeFinish);
   } catch (error) {
     logLab(`Instant finish request failed: ${error.message}`, 'error');
 
