@@ -159,7 +159,17 @@ function mm_validate_level(PDO $db,array $in): array {
         $chance=mm_int($r['chance_pct']??null,'loot_chance',0,100);
         $catalog=$kind==='store'?mm_one($db,'SELECT item_name AS title FROM tbl_store_items WHERE item_id=? AND is_active=1',[$id]):mm_one($db,'SELECT display_title AS title FROM tbl_genetic_trait_catalog WHERE catalog_id=? AND is_active=1 AND is_visible=1',[$id]);
         if(!$catalog) throw new MouseMissionError('loot_catalog_unavailable',422);
-        $c['loot'][]=['kind'=>$kind,'id'=>$id,'quantity'=>$quantity,'chance_pct'=>$chance,'title'=>$catalog['title']];
+        $active=!array_key_exists('active',$r) || !empty($r['active']);
+        $lore=trim((string)($r['event_lore']??''));
+        if($lore==='') $lore=mm_default_drop_lore((string)$catalog['title'],$kind,(string)($c['title']??''));
+        $lore=mb_substr($lore,0,240);
+        $activatedAt=is_string($r['activated_at']??null)?trim($r['activated_at']):null;
+        $deactivatedAt=is_string($r['deactivated_at']??null)?trim($r['deactivated_at']):null;
+        $c['loot'][]=[
+            'kind'=>$kind,'id'=>$id,'quantity'=>$quantity,'chance_pct'=>$chance,'title'=>$catalog['title'],
+            'active'=>$active,'event_lore'=>$lore,
+            'activated_at'=>$activatedAt?:null,'deactivated_at'=>$deactivatedAt?:null,
+        ];
     }
     if(!is_array($in['encounters']??null) || count($in['encounters'])<1 || count($in['encounters'])>8) throw new MouseMissionError('invalid_encounters',422);
     $c['encounters']=[];
@@ -171,6 +181,24 @@ function mm_validate_level(PDO $db,array $in): array {
     }
     return $c;
 }
+/** Generate default Narrrf's World treasure event lore for a mission drop. */
+function mm_default_drop_lore(string $itemTitle,string $kind,string $missionTitle=''): string {
+    $ctx=$missionTitle!==''?"inside {$missionTitle}":"behind a hidden cheddar glyph";
+    return $kind==='genetic'
+        ? "Prises open a secret Genetic Vault {$ctx} to claim {$itemTitle}!"
+        : "Spots a glowing supply chest {$ctx} and secures {$itemTitle}!";
+}
+
+/** Format the in-fight special treasure discovery story when a drop succeeds. */
+function mm_compose_drop_event_story(string $leadMouse,array $drop,string $background,bool $won): string {
+    $qty=max(1,(int)($drop['quantity']??1));
+    $title=(string)($drop['title']??'Rare Item');
+    $lore=trim((string)($drop['event_lore']??''));
+    if($lore==='') $lore=mm_default_drop_lore($title,(string)($drop['kind']??'store'),$background);
+    $ending=$won ? "Victory seals the cache—{$qty}× {$title} is packed for claim!" : "Even in retreat, {$leadMouse} snatches {$qty}× {$title} from the vault!";
+    return "💎 Special Discovery in {$background}: {$leadMouse} {$lore} {$ending}";
+}
+
 /** Append history inside the caller's transaction. No rewards are implied by an audit. */
 function mm_audit(PDO $db,string $actor,string $action,string $target,array $detail=[]): void {
     mm_rows($db,'INSERT INTO tbl_mouse_mission_audit(actor,action,target,detail_json) VALUES(?,?,?,?)',[$actor,$action,$target,mm_json($detail)]);
@@ -554,12 +582,21 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
     }
     $won=$wins===count($c['encounters']); $amount=mm_roll($seed,'dspoinc',$c['reward_min'],$c['reward_max']);
     if(!$won) $amount=intdiv($amount*$c['defeat_reward_pct'],100);
-    $loot=[];
+    $loot=[];$dropEvents=[];
     foreach($c['loot'] as $i=>$r){
+        if(array_key_exists('active',$r) && !$r['active']) continue;
         $chance=$won?$r['chance_pct']:intdiv($r['chance_pct']*$c['defeat_reward_pct'],100);
-        if(mm_roll($seed,"loot-$i",1,100)<=$chance) $loot[]=$r;
+        if(mm_roll($seed,"loot-$i",1,100)<=$chance){
+            $loot[]=$r;
+            $leadMouse=$crew[($i+max(0,count($chapters)-1))%count($crew)]['custom_name']??$crew[0]['custom_name'];
+            $dropEvents[]=[
+                'kind'=>$r['kind'],'id'=>$r['id'],'quantity'=>$r['quantity'],'title'=>(string)($r['title']??'Rare Item'),
+                'lead_mouse'=>$leadMouse,
+                'story'=>mm_compose_drop_event_story($leadMouse,$r,$background,$won),
+            ];
+        }
     }
-    return ['won'=>$won,'power'=>$power,'max_hp'=>$maxHp,'background_helpers'=>$matched,'power_breakdown'=>$elig['breakdown'],'chapters'=>$chapters,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
+    return ['won'=>$won,'power'=>$power,'max_hp'=>$maxHp,'background_helpers'=>$matched,'power_breakdown'=>$elig['breakdown'],'chapters'=>$chapters,'drop_events'=>$dropEvents,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
 }
 
 /** Daily 1-hour free warm-up Mystery Quest, rotating deterministically each UTC day.
@@ -773,9 +810,26 @@ function mm_save_level(PDO $db,string $actor,array $in): array {
     return mm_write($db,$actor,$in,function()use($db,$actor,$in){
         $row=mm_one($db,'SELECT * FROM tbl_mouse_mission_levels WHERE level_id=?',[$in['level_id']??0]);if(!$row)throw new MouseMissionError('level_not_found',404);
         if((int)($in['version']??0)!==(int)$row['version'])throw new MouseMissionError('version_conflict');
+        $prevConfig=json_decode($row['config_json'],true)?:[];
+        $prevLootByKey=[];
+        foreach($prevConfig['loot']??[] as $pl){$prevLootByKey[($pl['kind']??'').':'.(int)($pl['id']??0)]=$pl;}
         $c=mm_validate_level($db,$in['config']??[]);
+        $stamp=gmdate('Y-m-d H:i:s');
+        foreach($c['loot'] as &$nl){
+            $k=$nl['kind'].':'.$nl['id'];
+            $old=$prevLootByKey[$k]??null;
+            $wasActive=$old?(!array_key_exists('active',$old)||!empty($old['active'])):null;
+            if($nl['active']){
+                $nl['activated_at']=($wasActive===true&&!empty($nl['activated_at']))?$nl['activated_at']:$stamp;
+                $nl['deactivated_at']=$old['deactivated_at']??null;
+            }else{
+                $nl['activated_at']=$old['activated_at']??($nl['activated_at']??null);
+                $nl['deactivated_at']=($wasActive===false&&!empty($nl['deactivated_at']))?$nl['deactivated_at']:$stamp;
+            }
+        }
+        unset($nl);
         mm_rows($db,'UPDATE tbl_mouse_mission_levels SET config_json=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE level_id=?',[mm_json($c),$row['level_id']]);
-        mm_audit($db,$actor,'level_save',(string)$row['level_id'],['before'=>json_decode($row['config_json'],true),'after'=>$c]);return ['level_id'=>(int)$row['level_id'],'version'=>(int)$row['version']+1];
+        mm_audit($db,$actor,'level_save',(string)$row['level_id'],['before'=>$prevConfig,'after'=>$c]);return ['level_id'=>(int)$row['level_id'],'version'=>(int)$row['version']+1];
     });
 }
 /** Simulate representative 1/3/5-mouse crews against an unsaved or saved level config (read-only). */
@@ -825,6 +879,7 @@ function mm_base(PDO $db,string $user,int $now): array {
             'started_at'=>(int)$r['started_at'],'ready_at'=>(int)$r['ready_at'],'recall_cost'=>$s['config']['recall_cost'],
             'crew'=>array_map(fn($m)=>['name'=>$m['custom_name'],'image_url'=>$m['image_url']],$s['crew']),
             'report'=>array_slice($chapters,0,$visible),'won'=>$due?$result['won']:null,
+            'drop_events'=>$due?($result['drop_events']??[]):[],
             'reward'=>($due&&!in_array($r['state'],['recalled','failed_transfer'],true))?json_decode($r['reward_json'],true):null,
             'background_helpers'=>$result['background_helpers']];
     }

@@ -74,21 +74,54 @@
   function renderEnemies(){
     $('#enemies').innerHTML=config.encounters.map((e,i)=>`<section class="panel" data-enemy="${i}"><div class="row"><label>Enemy name<input data-e="name" value="${esc(e.name)}"></label><label>Tactic<select data-e="tactic">${['ambush','guard','tactical','enrage'].map(t=>`<option ${t===e.tactic?'selected':''}>${t}</option>`).join('')}</select></label></div><div class="row">${['hp','attack','defense'].map(k=>`<label>${k}<input type="number" min="0" data-e="${k}" value="${Number(e[k])||0}"></label>`).join('')}</div>${['intro','victory','defeat'].map(k=>`<label>${k} story<textarea data-e="${k}">${esc(e[k])}</textarea></label>`).join('')}<button data-remove-enemy="${i}">Remove chapter</button></section>`).join('');
   }
+  function autoDropLore(r){
+    const list=r.kind==='store'?data.store:data.genetic;
+    const item=list.find(g=>Number(g.item_id||g.catalog_id)===Number(r.id));
+    const title=item?(item.item_name||item.display_title):'Rare Treasure';
+    const bg=selected?.background||'the Cheese Gate';
+    return r.kind==='genetic'
+      ? `Prises open a secret Genetic Vault inside ${bg} to claim ${title}!`
+      : `Spots a glowing supply chest hidden in ${bg} and secures ${title}!`;
+  }
   function renderLoot(){
-    $('#loot').innerHTML=config.loot.map((r,i)=>`<div class="panel" data-loot="${i}"><div class="row"><label>Type<select data-l="kind"><option value="store" ${r.kind==='store'?'selected':''}>Store item</option><option value="genetic" ${r.kind==='genetic'?'selected':''}>Genetic item</option></select></label><label>Catalog item<select data-l="id">${(r.kind==='store'?data.store:data.genetic).map(g=>`<option value="${g.item_id||g.catalog_id}" ${Number(r.id)===Number(g.item_id||g.catalog_id)?'selected':''}>#${g.item_id||g.catalog_id} ${esc(g.item_name||g.display_title)}</option>`).join('')}</select></label><label>Quantity<input type="number" min="1" max="10" data-l="quantity" value="${r.quantity}"></label><label>Chance · %<input type="number" min="0" max="100" data-l="chance_pct" value="${r.chance_pct}"></label></div><button data-remove-loot="${i}">Remove drop</button></div>`).join('');
+    $('#loot').innerHTML=config.loot.map((r,i)=>{
+      const active=r.active!==false;
+      const stamp=active?(r.activated_at?`Activated ${r.activated_at} UTC`:'Will stamp UTC on save'):(r.deactivated_at?`Deactivated ${r.deactivated_at} UTC`:'Inactive (will stamp UTC on save)');
+      return `<div class="panel" data-loot="${i}">
+        <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-weight:700"><input type="checkbox" data-l="active" ${active?'checked':''}> ${active?'🟢 Drop Active':'⏸️ Drop Deactivated'}</label>
+          <small class="muted">${esc(stamp)}</small>
+        </div>
+        <div class="row">
+          <label>Type<select data-l="kind"><option value="store" ${r.kind==='store'?'selected':''}>Store item</option><option value="genetic" ${r.kind==='genetic'?'selected':''}>Genetic item</option></select></label>
+          <label>Catalog item<select data-l="id">${(r.kind==='store'?data.store:data.genetic).map(g=>`<option value="${g.item_id||g.catalog_id}" ${Number(r.id)===Number(g.item_id||g.catalog_id)?'selected':''}>#${g.item_id||g.catalog_id} ${esc(g.item_name||g.display_title)}</option>`).join('')}</select></label>
+          <label>Quantity<input type="number" min="1" max="10" data-l="quantity" value="${r.quantity}"></label>
+          <label>Chance · %<input type="number" min="0" max="100" data-l="chance_pct" value="${r.chance_pct}"></label>
+        </div>
+        <label>In-Fight Special Event Lore<input type="text" maxlength="240" data-l="event_lore" value="${esc(r.event_lore||autoDropLore(r))}" placeholder="Special discovery story shown in fight report…"></label>
+        <div class="controls"><button type="button" data-auto-lore="${i}">✨ Auto Lore</button><button type="button" data-remove-loot="${i}">Remove drop</button></div>
+      </div>`;
+    }).join('');
   }
   function collect(){
     document.querySelectorAll('[data-number]').forEach(el=>config[el.dataset.number]=Number(el.value));
     document.querySelectorAll('[data-text]').forEach(el=>config[el.dataset.text]=el.value);
     config.active=$('#active').checked;config.days=[...document.querySelectorAll('[name="day"]:checked')].map(e=>Number(e.value));
     document.querySelectorAll('[data-enemy]').forEach(el=>el.querySelectorAll('[data-e]').forEach(e=>config.encounters[Number(el.dataset.enemy)][e.dataset.e]=['hp','attack','defense'].includes(e.dataset.e)?Number(e.value):e.value));
-    document.querySelectorAll('[data-loot]').forEach(el=>el.querySelectorAll('[data-l]').forEach(e=>config.loot[Number(el.dataset.loot)][e.dataset.l]=e.dataset.l==='kind'?e.value:Number(e.value)));
+    document.querySelectorAll('[data-loot]').forEach(el=>el.querySelectorAll('[data-l]').forEach(e=>{
+      const row=config.loot[Number(el.dataset.loot)],key=e.dataset.l;
+      if(key==='active')row.active=e.checked;
+      else if(key==='kind'||key==='event_lore')row[key]=e.value;
+      else row[key]=Number(e.value);
+    }));
   }
   document.addEventListener('input',e=>{if(e.target.id!=='loadLevel')dirty=true;});
   document.addEventListener('change',async e=>{
     try{
       if(e.target.id==='loadLevel'){const id=e.target.value;if(dirty&&!confirm('Discard unsaved edits and load another level?')){e.target.value=selected.level_id;return;}await load(id);status('Loaded '+selected.background);}
-      if(e.target.dataset.l==='kind'){collect();const r=config.loot[Number(e.target.closest('[data-loot]').dataset.loot)];const first=r.kind==='store'?data.store[0]:data.genetic[0];r.id=first?.item_id||first?.catalog_id||0;renderLoot();}
+      if(e.target.dataset.l==='kind'){collect();const r=config.loot[Number(e.target.closest('[data-loot]').dataset.loot)];const first=r.kind==='store'?data.store[0]:data.genetic[0];r.id=first?.item_id||first?.catalog_id||0;r.event_lore=autoDropLore(r);renderLoot();}
+      if(e.target.dataset.l==='id'){collect();const r=config.loot[Number(e.target.closest('[data-loot]').dataset.loot)];r.event_lore=autoDropLore(r);renderLoot();}
+      if(e.target.dataset.l==='active'){collect();renderLoot();dirty=true;}
       if(e.target.id==='uploadImage'){const file=e.target.files[0];$('#uploadArtwork').disabled=!file;$('#uploadStatus').textContent=file?`Selected ${file.name} (${Math.ceil(file.size/1024)} KB). Click Upload artwork.`:'Choose an image, then click Upload artwork.';}
       if(e.target.id==='importStory'&&e.target.files[0]){if(e.target.files[0].size>64000)throw Error('Story file must be smaller than 64 KB.');const imported=JSON.parse(await e.target.files[0].text());if(!Array.isArray(imported)||!imported.length||imported.length>8)throw Error('Expected 1–8 encounter chapters.');collect();config.encounters=imported;renderEnemies();dirty=true;status('Stories imported. Review each encounter, then save.');}
     }catch(err){status(err.message,true);}
@@ -117,7 +150,8 @@
       if(b.id==='reload'){if(!dirty||confirm('Reload saved settings and discard unsaved changes?'))await load(selected.level_id);}
       if(b.id==='addEnemy'){collect();config.encounters.push({name:'New cheese guardian',hp:200,attack:25,defense:10,tactic:'guard',intro:'A guardian approaches.',victory:'The crew advances.',defeat:'The crew retreats.'});renderEnemies();dirty=true;}
       if(b.dataset.removeEnemy!==undefined){collect();config.encounters.splice(Number(b.dataset.removeEnemy),1);renderEnemies();dirty=true;}
-      if(b.id==='addLoot'){collect();config.loot.push({kind:'store',id:data.store[0]?.item_id||0,quantity:1,chance_pct:10});renderLoot();dirty=true;}
+      if(b.id==='addLoot'){collect();const r={kind:'store',id:data.store[0]?.item_id||0,quantity:1,chance_pct:10,active:true};r.event_lore=autoDropLore(r);config.loot.push(r);renderLoot();dirty=true;}
+      if(b.dataset.autoLore!==undefined){collect();const r=config.loot[Number(b.dataset.autoLore)];if(r){r.event_lore=autoDropLore(r);renderLoot();dirty=true;}}
       if(b.dataset.removeLoot!==undefined){collect();config.loot.splice(Number(b.dataset.removeLoot),1);renderLoot();dirty=true;}
     }catch(err){status('Not saved: '+err.message,true);if(b.id==='uploadArtwork')$('#uploadStatus').textContent='Upload failed: '+err.message;}finally{busy=false;b.disabled=b.id==='uploadArtwork'&&!$('#uploadImage')?.files[0];}
   });

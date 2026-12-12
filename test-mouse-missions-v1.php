@@ -132,5 +132,19 @@ try{
     rejects(fn()=>mm_depart($db,$user,request_data(['version'=>3,'tokens'=>['preview-mouse-3']]),$now),'post_1k_genesis_required');
     $first1kDaily=mm_depart($db,$user,['action'=>'depart','daily_mystery'=>true,'idempotency_key'=>bin2hex(random_bytes(16)),'tokens'=>['preview-mouse-3'],'equipment'=>[]],$now);
     verify($first1kDaily['daily_mystery']===true,'first-1k-only account can still play Daily Mystery');
+    $storeItem=mm_one($db,'SELECT item_id FROM tbl_store_items WHERE is_active=1 LIMIT 1');
+    verify((bool)$storeItem,'active store item exists for drop test');
+    $cDropOff=$c;$cDropOff['loot']=[['kind'=>'store','id'=>(int)$storeItem['item_id'],'quantity'=>1,'chance_pct'=>100,'active'=>false,'event_lore'=>'']];
+    mm_save_level($db,'owner_test',['level_id'=>1,'version'=>3,'idempotency_key'=>bin2hex(random_bytes(16)),'config'=>$cDropOff]);
+    $savedOff=json_decode(mm_one($db,'SELECT config_json FROM tbl_mouse_mission_levels WHERE level_id=1')['config_json'],true);
+    verify($savedOff['loot'][0]['active']===false && !empty($savedOff['loot'][0]['deactivated_at']) && $savedOff['loot'][0]['event_lore']!=='','deactivated drop stamps deactivated_at and auto lore');
+    $bOff=mm_battle([$m1],[],$savedOff,'Dark Forest','drop-off-seed');
+    verify(empty($bOff['reward']['loot']) && empty($bOff['drop_events']),'deactivated drop never rolls or emits drop_events');
+    $cDropOn=$savedOff;$cDropOn['loot'][0]['active']=true;
+    mm_save_level($db,'owner_test',['level_id'=>1,'version'=>4,'idempotency_key'=>bin2hex(random_bytes(16)),'config'=>$cDropOn]);
+    $savedOn=json_decode(mm_one($db,'SELECT config_json FROM tbl_mouse_mission_levels WHERE level_id=1')['config_json'],true);
+    verify($savedOn['loot'][0]['active']===true && !empty($savedOn['loot'][0]['activated_at']),'activated drop stamps activated_at');
+    $bOn=mm_battle([$m1],[],$savedOn,'Dark Forest','drop-on-seed');
+    verify(count($bOn['reward']['loot'])===1 && count($bOn['drop_events'])===1 && str_contains($bOn['drop_events'][0]['story'],'Special Discovery'),'activated 100% drop emits drop_events and reward loot');
     echo "PASS Mouse Missions: {$n} assertions. Disposable data only.\n";
 }finally{unset($e);$db=null;gc_collect_cycles();if(is_file($file)&&!unlink($file))throw new RuntimeException('fixture_cleanup_failed');}
