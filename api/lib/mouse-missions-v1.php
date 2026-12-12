@@ -48,6 +48,7 @@ function mm_band_presets(): array {
             'qualified_mice_required' => 1, 'min_crew_power' => 120, 'recommended_power' => 220,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
             'reward_min' => 800, 'reward_max' => 1800, 'defeat_reward_pct' => 25,
+            'hazard_enabled' => false, 'hazard_chance_pct' => 0, 'hazard_gear_chance_pct' => 0, 'hazard_min_loss' => 1, 'hazard_max_loss' => 1, 'hazard_ability' => 'AUTO',
             'enemy_scale' => 0.7,
         ],
         2 => [
@@ -58,6 +59,7 @@ function mm_band_presets(): array {
             'qualified_mice_required' => 1, 'min_crew_power' => 320, 'recommended_power' => 550,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
             'reward_min' => 1500, 'reward_max' => 3500, 'defeat_reward_pct' => 20,
+            'hazard_enabled' => false, 'hazard_chance_pct' => 0, 'hazard_gear_chance_pct' => 0, 'hazard_min_loss' => 1, 'hazard_max_loss' => 1, 'hazard_ability' => 'AUTO',
             'enemy_scale' => 1.0,
         ],
         3 => [
@@ -68,6 +70,7 @@ function mm_band_presets(): array {
             'qualified_mice_required' => 1, 'min_crew_power' => 650, 'recommended_power' => 1400,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 10, 'background_bonus_pct' => 15,
             'reward_min' => 3500, 'reward_max' => 7500, 'defeat_reward_pct' => 20,
+            'hazard_enabled' => true, 'hazard_chance_pct' => 10, 'hazard_gear_chance_pct' => 5, 'hazard_min_loss' => 1, 'hazard_max_loss' => 2, 'hazard_ability' => 'AUTO',
             'enemy_scale' => 1.5,
         ],
         4 => [
@@ -78,6 +81,7 @@ function mm_band_presets(): array {
             'qualified_mice_required' => 2, 'min_crew_power' => 1400, 'recommended_power' => 2600,
             'trait_weight' => 5, 'ability_weight' => 3, 'equipment_weight' => 12, 'background_bonus_pct' => 15,
             'reward_min' => 7500, 'reward_max' => 15000, 'defeat_reward_pct' => 15,
+            'hazard_enabled' => true, 'hazard_chance_pct' => 15, 'hazard_gear_chance_pct' => 8, 'hazard_min_loss' => 1, 'hazard_max_loss' => 3, 'hazard_ability' => 'AUTO',
             'enemy_scale' => 2.2,
         ],
         5 => [
@@ -88,6 +92,7 @@ function mm_band_presets(): array {
             'qualified_mice_required' => 2, 'min_crew_power' => 2400, 'recommended_power' => 4200,
             'trait_weight' => 6, 'ability_weight' => 3, 'equipment_weight' => 14, 'background_bonus_pct' => 18,
             'reward_min' => 15000, 'reward_max' => 30000, 'defeat_reward_pct' => 15,
+            'hazard_enabled' => true, 'hazard_chance_pct' => 22, 'hazard_gear_chance_pct' => 12, 'hazard_min_loss' => 2, 'hazard_max_loss' => 4, 'hazard_ability' => 'AUTO',
             'enemy_scale' => 3.2,
         ],
         6 => [
@@ -98,6 +103,7 @@ function mm_band_presets(): array {
             'qualified_mice_required' => 3, 'min_crew_power' => 4000, 'recommended_power' => 6800,
             'trait_weight' => 6, 'ability_weight' => 4, 'equipment_weight' => 15, 'background_bonus_pct' => 20,
             'reward_min' => 30000, 'reward_max' => 65000, 'defeat_reward_pct' => 10,
+            'hazard_enabled' => true, 'hazard_chance_pct' => 30, 'hazard_gear_chance_pct' => 18, 'hazard_min_loss' => 2, 'hazard_max_loss' => 5, 'hazard_ability' => 'AUTO',
             'enemy_scale' => 4.5,
         ],
     ];
@@ -148,6 +154,17 @@ function mm_validate_level(PDO $db,array $in): array {
     $optionalBounds=['band'=>[1,6,1],'min_fitness'=>[0,1000,0],'min_weapons'=>[0,1000,0],'min_education'=>[0,1000,0],
         'qualified_mice_required'=>[1,5,1],'min_crew_power'=>[0,1000000,0],'recommended_power'=>[0,1000000,220]];
     foreach($optionalBounds as $k=>[$min,$max,$def]) $c[$k]=mm_int($in[$k]??$def,$k,$min,$max);
+    $presetHaz=mm_band_presets()[$c['band']]??[];
+    $c['hazard_enabled']=array_key_exists('hazard_enabled',$in)?!empty($in['hazard_enabled']):(bool)($presetHaz['hazard_enabled']??($c['band']>=3));
+    $c['hazard_chance_pct']=mm_int($in['hazard_chance_pct']??($presetHaz['hazard_chance_pct']??0),'hazard_chance_pct',0,100);
+    $c['hazard_gear_chance_pct']=mm_int($in['hazard_gear_chance_pct']??($presetHaz['hazard_gear_chance_pct']??0),'hazard_gear_chance_pct',0,100);
+    $c['hazard_min_loss']=mm_int($in['hazard_min_loss']??($presetHaz['hazard_min_loss']??1),'hazard_min_loss',1,5);
+    $c['hazard_max_loss']=mm_int($in['hazard_max_loss']??($presetHaz['hazard_max_loss']??1),'hazard_max_loss',1,5);
+    if($c['hazard_min_loss']>$c['hazard_max_loss']) throw new MouseMissionError('invalid_range',422);
+    $validHazAb=['AUTO','HP','SPEED','AIR','ATK','DEF','SPECIAL','SPELLS','CRAFTING','EXPANSION'];
+    $hazAb=strtoupper(trim((string)($in['hazard_ability']??'AUTO')));
+    $c['hazard_ability']=in_array($hazAb,$validHazAb,true)?$hazAb:'AUTO';
+    if($c['band']<3){$c['hazard_enabled']=false;$c['hazard_chance_pct']=0;$c['hazard_gear_chance_pct']=0;}
     if($c['min_mice']>$c['max_mice'] || $c['reward_min']>$c['reward_max'] || $c['qualified_mice_required']>$c['max_mice']) throw new MouseMissionError('invalid_range',422);
     if(!is_array($in['days']??null) || count($in['days'])<1 || count($in['days'])>5) throw new MouseMissionError('invalid_durations',422);
     $c['days']=array_values(array_unique(array_map(fn($v)=>mm_int($v,'days',1,5),$in['days']))); sort($c['days']);
@@ -197,6 +214,123 @@ function mm_compose_drop_event_story(string $leadMouse,array $drop,string $backg
     if($lore==='') $lore=mm_default_drop_lore($title,(string)($drop['kind']??'store'),$background);
     $ending=$won ? "Victory seals the cache—{$qty}× {$title} is packed for claim!" : "Even in retreat, {$leadMouse} snatches {$qty}× {$title} from the vault!";
     return "💎 Special Discovery in {$background}: {$leadMouse} {$lore} {$ending}";
+}
+
+/** Normalize hazard fields on legacy saved level configs using Band 3–6 defaults. */
+function mm_with_effective_hazard(array $c): array {
+    $band=max(1,min(6,(int)($c['band']??$c['tier']??1)));
+    $p=mm_band_presets()[$band]??[];
+    if(!array_key_exists('hazard_enabled',$c)){
+        $c['hazard_enabled']=$band>=3?(bool)($p['hazard_enabled']??true):false;
+        $c['hazard_chance_pct']=$band>=3?(int)($p['hazard_chance_pct']??10):0;
+        $c['hazard_gear_chance_pct']=$band>=3?(int)($p['hazard_gear_chance_pct']??5):0;
+        $c['hazard_min_loss']=(int)($p['hazard_min_loss']??1);
+        $c['hazard_max_loss']=(int)($p['hazard_max_loss']??2);
+        $c['hazard_ability']='AUTO';
+    }
+    if($band<3){$c['hazard_enabled']=false;$c['hazard_chance_pct']=0;$c['hazard_gear_chance_pct']=0;}
+    return $c;
+}
+
+/** Build a story-driven battle damage sentence matching the hurt Ability or Genetic Item. */
+function mm_compose_hazard_story(string $targetType,string $name,string $statOrItem,int $loss,int $fromLv,int $toLv,string $enemy,string $background,bool $shielded): string {
+    $shieldTxt=$shielded?' (Elixir Shield softened the risk)':'';
+    if($targetType==='genetic'){
+        return "💥 Gear Wear vs. {$enemy} in {$background}: Fierce blows dent {$statOrItem}, reducing it by -{$loss} Lv (Lv {$fromLv} → Lv {$toLv}){$shieldTxt}.";
+    }
+    $flavors=[
+        'AIR'=>"caught mid-leap above the traps of {$background}, crashing hard",
+        'SPEED'=>"pinned by {$enemy}'s sudden snare while dodging",
+        'HP'=>"battered while shielding the retreating squad from {$enemy}",
+        'ATK'=>"blunting weapon strikes against {$enemy}'s heavy armor",
+        'DEF'=>"absorbing a bone-rattling guard-breaker from {$enemy}",
+        'SPECIAL'=>"overloading a signature move trying to hold off {$enemy}",
+        'SPELLS'=>"struck by arcane rune backlash while countering {$enemy}",
+        'CRAFTING'=>"losing precision field tools during the clash with {$enemy}",
+        'EXPANSION'=>"knocked off the tactical perimeter by {$enemy}",
+    ];
+    $why=$flavors[$statOrItem]??"overwhelmed during the retreat from {$enemy}";
+    return "💥 Battle Injury in {$background}: {$name} is {$why} — losing -{$loss} {$statOrItem} (Lv {$fromLv} → Lv {$toLv}){$shieldTxt}.";
+}
+
+/** Deterministic defeat-only Band 3–6 hazard roll (Genesis NFT Traits are 100% immune; Lv 1 floor). */
+function mm_roll_hazards(array $crew,array $gear,array $c,array $chapters,string $background,bool $won,string $seed): array {
+    $c=mm_with_effective_hazard($c);
+    $hasElixirShield=false;
+    foreach($gear as $g){if(($g['kind']??'')==='store' && in_array((int)($g['id']??0),[34,35],true)){$hasElixirShield=true;break;}}
+    $band=(int)($c['band']??$c['tier']??1);
+    if($won || $band<3 || empty($c['hazard_enabled']) || ((int)$c['hazard_chance_pct']<=0 && (int)$c['hazard_gear_chance_pct']<=0)){
+        return ['events'=>[],'elixir_shield'=>$hasElixirShield];
+    }
+    $abChance=(int)$c['hazard_chance_pct'];
+    $gearChance=(int)$c['hazard_gear_chance_pct'];
+    if($hasElixirShield){
+        if($abChance>0) $abChance=max(1,intdiv($abChance,2));
+        if($gearChance>0) $gearChance=max(1,intdiv($gearChance,2));
+    }
+    $defeatEnemy=$c['encounters'][count($c['encounters'])-1]['name']??'Boss Guardian';
+    $defeatTactic=$c['encounters'][count($c['encounters'])-1]['tactic']??'enrage';
+    foreach($chapters as $ch){if(empty($ch['won'])){$defeatEnemy=(string)$ch['enemy'];$defeatTactic=(string)($ch['tactic']??'enrage');break;}}
+    $hay=strtolower($background.' '.($c['title']??'').' '.$defeatEnemy);
+    if(preg_match('/magic|mushroom|mystic|portal|glyph|rune|spell|time-travel|ancient/',$hay)) $prio=['SPELLS','CRAFTING','EXPANSION'];
+    elseif(preg_match('/sky|air|canopy|cliff|spider|space|planet|crater|roof/',$hay)) $prio=['AIR','SPEED','HP'];
+    else $prio=match($defeatTactic){
+        'ambush'=>['AIR','SPEED','HP'],
+        'guard'=>['DEF','ATK','HP'],
+        'tactical'=>['SPELLS','CRAFTING','EXPANSION'],
+        default=>['SPECIAL','HP','DEF'],
+    };
+    $pinned=strtoupper((string)($c['hazard_ability']??'AUTO'));
+    if($pinned!=='AUTO') array_unshift($prio,$pinned);
+    $allKeys=array_values(array_unique(array_merge($prio,['HP','SPEED','AIR','ATK','DEF','SPECIAL','SPELLS','CRAFTING','EXPANSION'])));
+
+    $events=[];
+    $maxMiceHits=$band>=5?min(2,count($crew)):1;
+    $usedTokens=[];
+    for($slot=0;$slot<$maxMiceHits;$slot++){
+        if($abChance<=0 || mm_roll($seed,"haz-ab-roll-$slot",1,100)>$abChance) continue;
+        $candidates=array_values(array_filter($crew,fn($m)=>!isset($usedTokens[$m['token_id']??''])));
+        if(!$candidates) break;
+        $pickIdx=mm_roll($seed,"haz-mouse-$slot",0,count($candidates)-1);
+        $picked=null;$chosenKey=null;$oldLv=1;
+        for($step=0;$step<count($candidates);$step++){
+            $m=$candidates[($pickIdx+$step)%count($candidates)];
+            $abMap=[];
+            foreach(($m['abilities']??[]) as $ab){$abMap[strtoupper((string)($ab['ability_key']??''))]=(int)($ab['current_level']??1);}
+            foreach($allKeys as $k){if(($abMap[$k]??1)>1){$picked=$m;$chosenKey=$k;$oldLv=$abMap[$k];break 2;}}
+        }
+        if(!$picked || !$chosenKey) break;
+        $usedTokens[$picked['token_id']]=true;
+        $rawLoss=mm_roll($seed,"haz-ab-loss-$slot",(int)$c['hazard_min_loss'],(int)$c['hazard_max_loss']);
+        $newLv=max(1,$oldLv-$rawLoss);
+        $actualLoss=$oldLv-$newLv;
+        if($actualLoss>0){
+            $events[]=[
+                'target_type'=>'ability','token_id'=>$picked['token_id'],'mouse_name'=>$picked['custom_name'],
+                'ability_key'=>$chosenKey,'planned_loss'=>$actualLoss,'from_level'=>$oldLv,'to_level'=>$newLv,
+                'enemy'=>$defeatEnemy,'elixir_shield'=>$hasElixirShield,
+                'story'=>mm_compose_hazard_story('ability',(string)$picked['custom_name'],$chosenKey,$actualLoss,$oldLv,$newLv,$defeatEnemy,$background,$hasElixirShield),
+            ];
+        }
+    }
+    $genGear=array_values(array_filter($gear,fn($g)=>($g['kind']??'')==='genetic' && (int)($g['level']??1)>1));
+    if($gearChance>0 && $genGear && mm_roll($seed,'haz-gear-roll',1,100)<=$gearChance){
+        $g=$genGear[mm_roll($seed,'haz-gear-pick',0,count($genGear)-1)];
+        $oldLv=(int)$g['level'];
+        $maxGearLoss=max(1,min(3,(int)$c['hazard_max_loss']));
+        $rawLoss=mm_roll($seed,'haz-gear-loss',1,$maxGearLoss);
+        $newLv=max(1,$oldLv-$rawLoss);
+        $actualLoss=$oldLv-$newLv;
+        if($actualLoss>0){
+            $events[]=[
+                'target_type'=>'genetic','genetic_item_id'=>(int)$g['id'],'item_title'=>(string)$g['title'],
+                'planned_loss'=>$actualLoss,'from_level'=>$oldLv,'to_level'=>$newLv,
+                'enemy'=>$defeatEnemy,'elixir_shield'=>$hasElixirShield,
+                'story'=>mm_compose_hazard_story('genetic','Squad',(string)$g['title'],$actualLoss,$oldLv,$newLv,$defeatEnemy,$background,$hasElixirShield),
+            ];
+        }
+    }
+    return ['events'=>$events,'elixir_shield'=>$hasElixirShield];
 }
 
 /** Append history inside the caller's transaction. No rewards are implied by an audit. */
@@ -596,7 +730,8 @@ function mm_battle(array $crew,array $gear,array $c,string $background,string $s
             ];
         }
     }
-    return ['won'=>$won,'power'=>$power,'max_hp'=>$maxHp,'background_helpers'=>$matched,'power_breakdown'=>$elig['breakdown'],'chapters'=>$chapters,'drop_events'=>$dropEvents,'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
+    $hazRoll=mm_roll_hazards($crew,$gear,$c,$chapters,$background,$won,$seed);
+    return ['won'=>$won,'power'=>$power,'max_hp'=>$maxHp,'background_helpers'=>$matched,'power_breakdown'=>$elig['breakdown'],'chapters'=>$chapters,'drop_events'=>$dropEvents,'hazard_events'=>$hazRoll['events'],'elixir_shield_active'=>$hazRoll['elixir_shield'],'reward'=>['dspoinc'=>$amount,'loot'=>$loot]];
 }
 
 /** Daily 1-hour free warm-up Mystery Quest, rotating deterministically each UTC day.
@@ -799,10 +934,37 @@ function mm_finish(PDO $db,string $user,array $in,int $now): array {
             }
         }
         $result=json_decode($r['result_json'],true,512,JSON_THROW_ON_ERROR);$state=$result['won']?'won':'defeated';
+        $appliedHazards=[];
+        if(!$result['won']){
+            foreach(($result['hazard_events']??[]) as $hev){
+                $loss=max(1,min(5,(int)($hev['planned_loss']??1)));
+                if(($hev['target_type']??'')==='ability'){
+                    $abRow=mm_one($db,"SELECT ability_upgrade_id,category,ability_key,current_level,upgrade_status FROM tbl_nft_ability_upgrades WHERE token_id=? AND LOWER(collection)='genesis' AND UPPER(ability_key)=? LIMIT 1",[(string)($hev['token_id']??''),strtoupper((string)($hev['ability_key']??''))]);
+                    if($abRow && (int)$abRow['current_level']>1 && strtolower((string)($abRow['upgrade_status']??'idle'))!=='upgrading'){
+                        $oldLv=(int)$abRow['current_level'];$newLv=max(1,$oldLv-$loss);
+                        if($newLv<$oldLv){
+                            mm_rows($db,'UPDATE tbl_nft_ability_upgrades SET current_level=?,updated_at=CURRENT_TIMESTAMP WHERE ability_upgrade_id=?',[$newLv,$abRow['ability_upgrade_id']]);
+                            mm_rows($db,"INSERT INTO tbl_nft_ability_upgrade_history(ability_upgrade_id,user_id,token_id,collection,category,ability_key,action_type,old_value_json,new_value_json,admin_user_id,created_at) VALUES(?,?,?,'genesis',?,?,'mouse_mission_hazard',?,?, 'mouse_missions', CURRENT_TIMESTAMP)",[$abRow['ability_upgrade_id'],$user,$hev['token_id'],$abRow['category'],$abRow['ability_key'],mm_json(['current_level'=>$oldLv]),mm_json(['current_level'=>$newLv,'run_id'=>$r['run_id']])]);
+                            $appliedHazards[]=array_merge($hev,['from_level'=>$oldLv,'to_level'=>$newLv,'applied_loss'=>$oldLv-$newLv]);
+                        }
+                    }
+                }elseif(($hev['target_type']??'')==='genetic'){
+                    $gRow=mm_one($db,'SELECT genetic_item_id,current_level,upgrade_status,is_listed_for_sale FROM tbl_user_genetic_items WHERE genetic_item_id=? AND user_id=? LIMIT 1',[(int)($hev['genetic_item_id']??0),$user]);
+                    if($gRow && (int)$gRow['current_level']>1 && strtolower((string)($gRow['upgrade_status']??'idle'))!=='upgrading' && (int)($gRow['is_listed_for_sale']??0)===0){
+                        $oldLv=(int)$gRow['current_level'];$newLv=max(1,$oldLv-$loss);
+                        if($newLv<$oldLv){
+                            mm_rows($db,'UPDATE tbl_user_genetic_items SET current_level=?,updated_at=CURRENT_TIMESTAMP WHERE genetic_item_id=?',[$newLv,$gRow['genetic_item_id']]);
+                            mm_rows($db,"INSERT INTO tbl_genetic_item_history(genetic_item_id,listing_id,user_id,action_type,old_value_json,new_value_json,admin_user_id) VALUES(?,NULL,?,'mouse_mission_hazard',?,?,'mouse_missions')",[$gRow['genetic_item_id'],$user,mm_json(['current_level'=>$oldLv]),mm_json(['current_level'=>$newLv,'run_id'=>$r['run_id']])]);
+                            $appliedHazards[]=array_merge($hev,['from_level'=>$oldLv,'to_level'=>$newLv,'applied_loss'=>$oldLv-$newLv]);
+                        }
+                    }
+                }
+            }
+        }
         if($state==='won'||$state==='defeated'){
             mm_rows($db,"UPDATE tbl_mouse_mission_runs SET state='claimed',claimed_at=? WHERE run_id=?",[$now,$r['run_id']]);$state='claimed';
         }
-        mm_release($db,$r['run_id']);mm_audit($db,$user,$action,$r['run_id'],['reward'=>$reward]);return ['state'=>$state,'run_id'=>$r['run_id'],'reward'=>$reward];
+        mm_release($db,$r['run_id']);mm_audit($db,$user,$action,$r['run_id'],['reward'=>$reward,'hazards_applied'=>$appliedHazards]);return ['state'=>$state,'run_id'=>$r['run_id'],'reward'=>$reward,'hazards_applied'=>$appliedHazards];
     });
 }
 /** Save a full validated configuration revision with optimistic concurrency. */
@@ -869,7 +1031,7 @@ function mm_simulate_level(PDO $db,array $config,string $background): array {
 }
 /** Return the session holder's base; private future outcomes and wallets stay private. */
 function mm_base(PDO $db,string $user,int $now): array {
-    $levels=[];foreach(mm_rows($db,'SELECT * FROM tbl_mouse_mission_levels ORDER BY background') as $l)$levels[]=['level_id'=>(int)$l['level_id'],'background'=>$l['background'],'version'=>(int)$l['version'],'config'=>json_decode($l['config_json'],true)];
+    $levels=[];foreach(mm_rows($db,'SELECT * FROM tbl_mouse_mission_levels ORDER BY background') as $l)$levels[]=['level_id'=>(int)$l['level_id'],'background'=>$l['background'],'version'=>(int)$l['version'],'config'=>mm_with_effective_hazard(json_decode($l['config_json'],true)?:[])];
     $mice=[];foreach(mm_rows($db,"SELECT DISTINCT token_id FROM tbl_nft_custom_names WHERE user_id=? AND LOWER(collection)='genesis' ORDER BY custom_name LIMIT 500",[$user]) as $m){try{$s=mm_mouse($db,$user,$m['token_id']);unset($s['wallet'],$s['ownership_id']);$mice[]=$s;}catch(MouseMissionError){}}
     $runs=[];foreach(mm_rows($db,'SELECT * FROM tbl_mouse_mission_runs WHERE user_id=? ORDER BY started_at DESC LIMIT 100',[$user]) as $r){
         $s=json_decode($r['snapshot_json'],true);$due=$now>=(int)$r['ready_at'];$result=json_decode($r['result_json'],true);
@@ -880,6 +1042,7 @@ function mm_base(PDO $db,string $user,int $now): array {
             'crew'=>array_map(fn($m)=>['name'=>$m['custom_name'],'image_url'=>$m['image_url']],$s['crew']),
             'report'=>array_slice($chapters,0,$visible),'won'=>$due?$result['won']:null,
             'drop_events'=>$due?($result['drop_events']??[]):[],
+            'hazard_events'=>$due?($result['hazard_events']??[]):[],
             'reward'=>($due&&!in_array($r['state'],['recalled','failed_transfer'],true))?json_decode($r['reward_json'],true):null,
             'background_helpers'=>$result['background_helpers']];
     }

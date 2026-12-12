@@ -92,6 +92,9 @@
 .drop-event-callout{margin:10px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(246,196,83,.18),rgba(16,185,129,.12));border:1px solid rgba(246,196,83,.55);color:#fef3c7}
 .drop-event-callout strong{display:block;color:#fde68a;font-size:.86rem;margin-bottom:4px}
 .drop-event-callout p{margin:0;font-size:.84rem;line-height:1.45}
+.hazard-event-callout{margin:10px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(239,68,68,.2),rgba(245,158,11,.12));border:1px solid rgba(248,113,113,.65);color:#fee2e2}
+.hazard-event-callout strong{display:block;color:#fca5a5;font-size:.86rem;margin-bottom:4px}
+.hazard-event-callout p{margin:0;font-size:.84rem;line-height:1.45}
 .dest-v2 .dest-banner img{width:100%;height:100%;object-fit:cover;display:block}
 .dest-v2 .dest-body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
 .dest-v2 h3{margin:0;font-size:1.25rem}

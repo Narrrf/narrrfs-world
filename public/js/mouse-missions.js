@@ -132,6 +132,7 @@
       const travellingRuns=activeRuns.filter(r=>!r.ready);
       const activeCrew=activeRuns.flatMap(r=>(r.crew||[]).map(m=>m.name)).slice(0,3).join(', ');
       const activeDrops=(c.loot||[]).filter(r=>r.active!==false&&Number(r.chance_pct||0)>0);
+      const hasHazard=!!c.hazard_enabled && Number(c.band||c.tier||1)>=3 && (Number(c.hazard_chance_pct||0)>0 || Number(c.hazard_gear_chance_pct||0)>0);
       return `<article class="destination dest-v2 ${activeRuns.length?'active-run':''} ${defeatedCount?'cleared':''}">
         <div class="dest-banner location-mark">${missionArt(l.background, c.image_path)}${defeatedCount?`<span class="dest-defeated-stamp">🏆 DEFEATED${defeatedCount>1?` · ${defeatedCount}×`:''}</span>`:''}</div>
         <div class="dest-body">
@@ -139,6 +140,7 @@
           <h3>${esc(c.title)}</h3>
           <div class="badges">
             <span class="badge gold">Band ${c.band||c.tier||1} · ${esc(c.band_name||'Expedition')}</span>
+            ${hasHazard?`<span class="badge danger">⚠️ Defeat Risk: ${Number(c.hazard_chance_pct||0)}% (-${Number(c.hazard_min_loss||1)}..${Number(c.hazard_max_loss||2)} Ability/Gear Lv)</span>`:''}
             ${activeDrops.map(d=>`<span class="badge gold">🎁 Drop Active: ${esc(d.title)} (${Number(d.chance_pct)}%)</span>`).join('')}
             ${travellingRuns.length?`<span class="badge active-glow">🧭 ${travellingRuns.length} travelling${activeCrew?` (${esc(activeCrew)})`:''}</span>`:''}
             ${readyRuns.length?`<span class="badge gold">🎁 ${readyRuns.length} ready to claim</span>`:''}
@@ -300,7 +302,7 @@
     const progress=Math.max(0,Math.min(1,(state.data.server_time-r.started_at)/Math.max(1,r.ready_at-r.started_at)));
     const closed=['claimed','recalled','failed_transfer'].includes(r.state);
     const stateLabel=r.state==='travelling'&&r.ready?(r.won?'Returned victorious':'Returned after defeat'):r.state.replaceAll('_',' ');
-    return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report" ${r.ready&&!closed?'open':''}><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.ready&&(r.drop_events||[]).length?r.drop_events.map(ev=>`<div class="drop-event-callout"><strong>✨ SPECIAL TREASURE EVENT · ${Number(ev.quantity||1)}× ${esc(ev.title)}</strong><p>${esc(ev.story)}</p></div>`).join(''):''}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
+    return `<article class="run"><header><div><p class="eyebrow">${esc(r.background)}</p><h3>${esc(r.title)}</h3><p class="crew">${r.crew.map(m=>esc(m.name)).join(' · ')}</p></div><span class="badge ${r.state==='failed_transfer'?'danger':'gold'}">${esc(stateLabel)}</span></header>${r.background_helpers.length?`<p class="muted">✦ Home terrain guides: ${r.background_helpers.map(esc).join(', ')}</p>`:''}<progress value="${progress}" max="1" aria-label="Expedition progress"></progress><p class="muted">Return: ${esc(new Date(r.ready_at*1000).toLocaleString())} · Mission #${r.run_id.slice(0,10)}</p>${r.report.map((chapter,i)=>`<details class="report" ${r.ready&&!closed?'open':''}><summary>Chapter ${i+1} · ${esc(chapter.enemy)} · ${chapter.won?'Victory':'Retreat'}</summary><p>${esc(chapter.intro)}</p><p>${esc(chapter.crew_story||'')}</p><p>${esc(chapter.story)}</p><div class="round-log">${chapter.rounds.map(t=>`Round ${t.round}: ${esc(t.lead_mouse||'Crew')} · ${esc(t.stance)} · crew dealt ${t.crew_damage}, received ${t.enemy_damage} · crew HP ${t.crew_hp}, enemy HP ${t.enemy_hp}`).join('<br>')}</div></details>`).join('')}${r.ready&&(r.drop_events||[]).length?r.drop_events.map(ev=>`<div class="drop-event-callout"><strong>✨ SPECIAL TREASURE EVENT · ${Number(ev.quantity||1)}× ${esc(ev.title)}</strong><p>${esc(ev.story)}</p></div>`).join(''):''}${r.ready&&(r.hazard_events||[]).length?r.hazard_events.map(ev=>`<div class="hazard-event-callout"><strong>💥 BATTLE HAZARD DAMAGE · ${ev.target_type==='genetic'?esc(ev.item_title||'Genetic Item'):`${esc(ev.mouse_name||'Mouse')} (${esc(ev.ability_key||'Ability')})`} (-${Number(ev.planned_loss||1)} Lv)</strong><p>${esc(ev.story)}</p></div>`).join(''):''}${r.state==='failed_transfer'?'<p class="preview">Recorded ownership changed. Expedition failed; rewards cancelled and reservations released.</p>':''}${r.reward?`<p class="journal-reward">${number(r.reward.dspoinc||0)} dSPOINC${(r.reward.loot||[]).map(l=>' · '+l.quantity+'× '+esc(l.title)).join('')}</p>`:''}<div class="controls">${!closed?(r.ready?`<button class="primary" data-run="${r.run_id}" data-action="claim">Claim squad rewards</button>`:`<button data-run="${r.run_id}" data-action="preview_complete">Complete now · sandbox test</button><button class="danger-button" data-run="${r.run_id}" data-action="recall">Recall · ${number(r.recall_cost)} dSPOINC</button>`):''}</div></article>`;
   }
   function journal() {
     const activeRuns=(state.data.runs||[]).filter(r=>!['claimed','recalled','failed_transfer'].includes(r.state));
@@ -391,7 +393,28 @@
       }
       const isDaily=!!state.level.is_daily_mystery;
       const daysVal=isDaily?1:Number($('#days').value);
-      const ok = await mmConfirm({
+      const bandNum=Number(c.band||c.tier||1);
+      const isHazardZone=!isDaily && !!c.hazard_enabled && bandNum>=3 && (Number(c.hazard_chance_pct||0)>0 || Number(c.hazard_gear_chance_pct||0)>0);
+      const hasElixirShield=gearItems.some(g=>g.kind==='store' && (Number(g.id)===34 || Number(g.id)===35));
+      const ownsShieldElixir=(state.data.equipment||[]).some(g=>g.kind==='store' && (Number(g.id)===34 || Number(g.id)===35) && Number(g.available||0)>0);
+      if(isHazardZone){
+        const rawAbPct=Number(c.hazard_chance_pct||0), rawGearPct=Number(c.hazard_gear_chance_pct||0);
+        const effAbPct=hasElixirShield&&rawAbPct>0?Math.max(1,Math.floor(rawAbPct/2)):rawAbPct;
+        const effGearPct=hasElixirShield&&rawGearPct>0?Math.max(1,Math.floor(rawGearPct/2)):rawGearPct;
+        const abTarget=c.hazard_ability&&c.hazard_ability!=='AUTO'?c.hazard_ability:'story-matched Ability (AIR, SPELLS, DEF, etc.)';
+        const elixirLine=hasElixirShield
+          ? `\n\n🧪 Elixir Shield ACTIVE: Your Blue/Red Elixir halved defeat hazard risk (${rawAbPct}% → ${effAbPct}% Ability${rawGearPct?`, ${rawGearPct}% → ${effGearPct}% Gear`:''}).`
+          : `\n\n🧪 Elixir Shield Tip: Equipping a Blue or Red Elixir cuts this hazard chance in HALF!${ownsShieldElixir?' You have one available in your inventory — click Cancel to equip it first!':' Click Cancel if you want to prepare your loadout first.'}`;
+        const okHaz=await mmConfirm({
+          eyebrow:`⚠️ CAUTION · BAND ${bandNum} HIGH-RISK HAZARD ZONE`,
+          title:'Warning: Defeat Can Reduce Ability & Gear Levels!',
+          details:`If your squad loses in ${c.title}, monsters have a ${effAbPct}% danger chance to reduce ${c.hazard_min_loss||1}–${c.hazard_max_loss||2} levels on a trained ${abTarget}${effGearPct?` (and ${effGearPct}% chance on equipped Genetic Gear)`:''}.\n• Minimum floor is Lv 1 (items are never deleted).\n• Permanent Genesis NFT Traits are 100% immune.\n• Entry fee: ${number(c.entry_cost)} dSPOINC for ${daysVal} day${daysVal===1?'':'s'}.${elixirLine}`,
+          confirmLabel:`Brave Hazard & Launch · ${number(c.entry_cost)} dSPOINC`,
+          danger:true
+        });
+        if(!okHaz) return;
+      }
+      const ok = isHazardZone ? true : await mmConfirm({
         eyebrow: isDaily ? 'DAILY MYSTERY QUEST · 1H WARM-UP' : `${state.level.background} · Band ${c.band||c.tier||1}`,
         title: isDaily ? `Launch Daily Mystery with ${tokens.length} ${tokens.length===1?'mouse':'mice'} for 1 hour?` : `Launch ${tokens.length} ${tokens.length===1?'mouse':'mice'} for ${daysVal} day${daysVal===1?'':'s'}?`,
         details: isDaily ? 'Free entry (0 dSPOINC). Drops 50–150 dSPOINC plus rare chances for Green, Blue, or Red Elixir. Selected mice stay reserved for 1 hour.' : `Entry fee: ${number(c.entry_cost)} dSPOINC from your sandbox balance. Selected mice and gear stay reserved until claim or recall.`,
@@ -420,12 +443,15 @@
       const res = await write({action:b.dataset.action,run_id:b.dataset.run});
       if(b.dataset.action==='claim' && res?.result?.reward){
         const rw = res.result.reward;
+        const haz = res.result.hazards_applied || [];
         const lootTxt = (rw.loot||[]).length ? ' · Drops: ' + rw.loot.map(l=>`${l.quantity}× ${l.title}`).join(', ') : '';
+        const hazTxt = haz.length ? '\n\n💥 Battle Damage Applied:\n' + haz.map(h=>h.target_type==='genetic'?`• ${h.item_title}: Lv ${h.from_level} → Lv ${h.to_level}`:`• ${h.mouse_name} (${h.ability_key}): Lv ${h.from_level} → Lv ${h.to_level}`).join('\n') : '';
         await mmConfirm({
-          eyebrow: 'EXPEDITION RETURNED & CLAIMED',
+          eyebrow: haz.length ? 'EXPEDITION SETTLED · BATTLE INJURIES RECORDED' : 'EXPEDITION RETURNED & CLAIMED',
           title: `+${number(rw.dspoinc||0)} dSPOINC Credited!`,
-          details: `Your crew returned safely and all mouse & gear reservations have been released.${lootTxt}`,
-          confirmLabel: 'Awesome!'
+          details: `Your crew returned and all mouse & gear reservations have been released.${lootTxt}${hazTxt}`,
+          confirmLabel: haz.length ? 'Understood' : 'Awesome!',
+          danger: haz.length > 0
         });
       }
     }

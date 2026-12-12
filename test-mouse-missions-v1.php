@@ -146,5 +146,25 @@ try{
     verify($savedOn['loot'][0]['active']===true && !empty($savedOn['loot'][0]['activated_at']),'activated drop stamps activated_at');
     $bOn=mm_battle([$m1],[],$savedOn,'Dark Forest','drop-on-seed');
     verify(count($bOn['reward']['loot'])===1 && count($bOn['drop_events'])===1 && str_contains($bOn['drop_events'][0]['story'],'Special Discovery'),'activated 100% drop emits drop_events and reward loot');
+    reset_fixture();
+    mm_rows($db,"UPDATE tbl_nft_ownership SET is_verified=1 WHERE user_id=? AND token_id='preview-mouse-5'",[$user]);
+    mm_rows($db,"INSERT OR REPLACE INTO tbl_nft_ability_upgrades(user_id,token_id,collection,category,ability_key,current_level,upgrade_status) VALUES(?,'preview-mouse-4','genesis','Education','SPELLS',5,'idle')",[$user]);
+    $m4=mm_mouse($db,$user,'preview-mouse-4');
+    $traitBefore=(int)(mm_one($db,"SELECT COALESCE(SUM(current_level),0) AS s FROM tbl_nft_trait_upgrades WHERE token_id='preview-mouse-4'")['s']??0);
+    $cSafe=$c;$cSafe['band']=2;$cSafe['hazard_enabled']=true;$cSafe['hazard_chance_pct']=100;$cSafe['encounters'][0]['hp']=90000;$cSafe['encounters'][0]['attack']=900;
+    $bSafe=mm_battle([$m4],[],$cSafe,'Mushroom Magic','haz-safe-seed');
+    verify($bSafe['won']===false && empty($bSafe['hazard_events']),'Band 1-2 stays 100% safe from defeat hazards');
+    $cHaz=$c;$cHaz['band']=4;$cHaz['min_mice']=1;$cHaz['min_trait_level']=1;$cHaz['min_fitness']=0;$cHaz['min_weapons']=0;$cHaz['min_education']=0;$cHaz['qualified_mice_required']=1;$cHaz['min_crew_power']=0;
+    $cHaz['hazard_enabled']=true;$cHaz['hazard_chance_pct']=100;$cHaz['hazard_gear_chance_pct']=0;$cHaz['hazard_min_loss']=2;$cHaz['hazard_max_loss']=2;$cHaz['hazard_ability']='SPELLS';
+    $cHaz['encounters']=[['name'=>'Arcane Mushroom Lich','hp'=>90000,'attack'=>900,'defense'=>50,'tactic'=>'tactical','intro'=>'Runes flare.','victory'=>'Clear.','defeat'=>'Cursed retreat.']];
+    $bShield=mm_battle([$m4],[['kind'=>'store','id'=>34,'title'=>'Blue Elixir','level'=>3,'role'=>'tactical']],$cHaz,'Mushroom Magic','haz-shield-seed');
+    verify($bShield['elixir_shield_active']===true,'Blue/Red Elixir activates hazard shield');
+    mm_save_level($db,'owner_test',['level_id'=>1,'version'=>5,'idempotency_key'=>bin2hex(random_bytes(16)),'config'=>$cHaz]);
+    $hazDep=mm_depart($db,$user,request_data(['version'=>6,'tokens'=>['preview-mouse-4']]),$now);
+    $hazClaim=mm_finish($db,$user,['action'=>'claim','run_id'=>$hazDep['run_id'],'idempotency_key'=>bin2hex(random_bytes(16))],$now+86401);
+    $newSpells=(int)(mm_one($db,"SELECT current_level FROM tbl_nft_ability_upgrades WHERE token_id='preview-mouse-4' AND ability_key='SPELLS'")['current_level']??0);
+    $traitAfter=(int)(mm_one($db,"SELECT COALESCE(SUM(current_level),0) AS s FROM tbl_nft_trait_upgrades WHERE token_id='preview-mouse-4'")['s']??0);
+    $histRow=mm_one($db,"SELECT action_type FROM tbl_nft_ability_upgrade_history WHERE token_id='preview-mouse-4' AND action_type='mouse_mission_hazard' ORDER BY history_id DESC LIMIT 1");
+    verify($newSpells===3 && count($hazClaim['hazards_applied']??[])===1 && (bool)$histRow && $traitAfter===$traitBefore,'Band 4 defeat hazard reduces SPELLS 5->3 with history row and leaves Genesis Traits untouched');
     echo "PASS Mouse Missions: {$n} assertions. Disposable data only.\n";
 }finally{unset($e);$db=null;gc_collect_cycles();if(is_file($file)&&!unlink($file))throw new RuntimeException('fixture_cleanup_failed');}
