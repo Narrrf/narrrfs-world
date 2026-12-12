@@ -3959,7 +3959,7 @@ body {
         </div>
       </div>
 
-      <h2 class="profile-reward-chamber-title">Crack open the Reward Chamber and send your mice on a cheesy treasure run</h2>
+      <h2 id="profile-reward-chamber-title-anchor" class="profile-reward-chamber-title scroll-mt-28">Crack open the Reward Chamber and send your mice on a cheesy treasure run</h2>
       <p class="profile-reward-chamber-copy">
         <span class="profile-reward-chamber-story-strong">Come back for your daily cheese hunt</span>, spend dSPOINC on lucky premium openings, and chase rare rewards as your Narrrf’s World journey grows.
         Every chest here is synced to the live backend, so cooldowns, prices, and reward outcomes stay fair, fresh, and ready for your next treasure pull.
@@ -13714,7 +13714,10 @@ document.addEventListener('DOMContentLoaded', function() {
    * Scroll to chest section (called from Quick Access button)
    */
   function scrollToChestSection() {
-    const rewardSection = document.getElementById('profile-chest-section');
+    const rewardSection =
+      document.getElementById('profile-reward-chamber-title-anchor') ||
+      document.getElementById('profileRewardChamberGrid') ||
+      document.getElementById('profile-chest-section');
     if (!rewardSection) {
       console.warn('⚠️ [PROFILE] Reward Chamber section not found');
       return;
