@@ -17041,22 +17041,26 @@ async function loadLabBoosterInventory() {
   }
 }
 
+/** Read the claimed trait level for this mouse; presentation only. */
 function getTokenHighestTraitLevel(tokenId) {
   const rows = Array.isArray(state.upgradeRows) ? state.upgradeRows : [];
   let maxLv = 1;
   for (const r of rows) {
     if (String(r?.token_id || '') === String(tokenId || '')) {
       const lv = Number(r?.current_level || 1);
-      if (lv > maxLv) maxLv = lv;
+      if (Number.isFinite(lv) && lv > maxLv) maxLv = lv;
     }
   }
   return maxLv;
 }
 
+/** Announce a newly claimed Fitness unlock without changing progression. */
 async function maybeShowLevel5AbilityUnlockModal(tokenId, prevHighest) {
   const nextHighest = getTokenHighestTraitLevel(tokenId);
   if (!(prevHighest < 5 && nextHighest >= 5)) return;
 
+  // A notice failure must not turn a completed backend claim into a failure UI.
+  try {
   const go = await showLabConfirmModal({
     eyebrow: 'NEW ABILITY LANE UNLOCKED · TRAIT LV 5',
     title: 'Fitness Abilities Unlocked!',
@@ -17077,6 +17081,9 @@ async function maybeShowLevel5AbilityUnlockModal(tokenId, prevHighest) {
       matrix.classList.remove('hidden');
       matrix.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  }
+  } catch (error) {
+    logLab('Trait level saved; the Fitness unlock notice could not be shown.', 'warn');
   }
 }
 
