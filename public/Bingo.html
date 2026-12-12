@@ -113,28 +113,38 @@ require_once 'discord-invite.php';
     }
 
     /* 🧀 Bingo ready glow.
-   Plain-language: highlights tickets that are 1 away without using red danger styling. */
-@keyframes cheeseReadyGlow {
-  0%, 100% {
-    box-shadow:
-      0 0 16px rgba(252, 211, 77, 0.45),
-      0 0 34px rgba(245, 158, 11, 0.25);
-    transform: translateY(0);
-  }
-
-  50% {
-    box-shadow:
-      0 0 24px rgba(252, 211, 77, 0.85),
-      0 0 52px rgba(245, 158, 11, 0.45);
-    transform: translateY(-1px);
-  }
+   Plain-language: highlights tickets that are 1 away with a GPU-stable glow (no mobile scroll flicker). */
+.cheese-ready-glow {
+  box-shadow:
+    0 0 18px rgba(252, 211, 77, 0.55),
+    0 0 36px rgba(245, 158, 11, 0.28);
+  background:
+    radial-gradient(circle at top left, rgba(252, 211, 77, 0.14), transparent 36%),
+    rgba(8, 5, 16, 0.96) !important;
 }
 
-.cheese-ready-glow {
-  animation: cheeseReadyGlow 1.8s ease-in-out infinite;
-  background:
-    radial-gradient(circle at top left, rgba(252, 211, 77, 0.12), transparent 36%),
-    rgba(8, 5, 16, 0.94) !important;
+@media (max-width: 768px) {
+  .summer-glow {
+    animation: none !important;
+  }
+  .float-animation,
+  .animate-pulse {
+    animation-duration: 3s;
+  }
+  #ticketsContainer > div {
+    -webkit-transform: translateZ(0);
+    transform: translateZ(0);
+    contain: layout style;
+  }
+  .bingo-main-panel,
+  #ticketsContainer > div {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #labStatusBadge,
+  #localDevIndicator {
+    display: none !important;
+  }
 }
 
 .cheese-title-glow {
@@ -294,7 +304,7 @@ html {
 </div>
 
 <!-- 🧪 Lab Status Badge - Only shown when logged in -->
-<div id="labStatusBadge" class="hidden fixed top-4 right-4 z-50">
+<div id="labStatusBadge" class="hidden md:block fixed top-4 right-4 z-50">
   <div class="bg-black/90 backdrop-blur-md border border-yellow-400/30 rounded-xl px-4 py-2 shadow-lg">
     <div class="flex items-center gap-2">
       <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
@@ -304,7 +314,7 @@ html {
 </div>
 
 <!-- 🏠 Local Development Indicator -->
-<div id="localDevIndicator" class="hidden fixed top-4 left-4 z-50">
+<div id="localDevIndicator" class="hidden md:block fixed top-4 left-4 z-50">
   <div class="bg-blue-900/90 backdrop-blur-md border border-blue-400/30 rounded-xl px-4 py-2 shadow-lg">
     <div class="flex items-center gap-2">
       <div class="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
@@ -761,7 +771,7 @@ function renderTicketEventFilters(container) {
 function addTicketGrid() {
   const gridDiv = document.createElement('div');
   gridDiv.className =
-    'bg-black/90 backdrop-blur-md border border-yellow-400/30 p-3 md:p-4 rounded-2xl shadow-2xl relative my-2 mx-auto max-w-xs md:max-w-sm transition hover:scale-[1.015] duration-300';
+    'bg-slate-950/95 border border-yellow-400/30 p-3 md:p-4 rounded-2xl shadow-xl relative my-2 mx-auto w-full max-w-sm md:transition md:hover:scale-[1.015] md:duration-300';
 
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
@@ -945,7 +955,7 @@ if (ticketEventFilterPanel) {
     const ticket = ticketObj.grid;
     const grid = document.createElement('div');
     grid.className =
-      'bg-black/90 backdrop-blur-md border border-yellow-400/30 p-3 md:p-4 rounded-2xl shadow-2xl relative my-2 mx-auto max-w-xs md:max-w-sm transition hover:scale-[1.015] duration-300';
+      'bg-slate-950/95 border border-yellow-400/30 p-3 md:p-4 rounded-2xl shadow-xl relative my-2 mx-auto w-full max-w-sm md:transition md:hover:scale-[1.015] md:duration-300';
 
     const title = document.createElement('div');
     title.className = 'font-bold mb-1 text-yellow-400';
@@ -1089,7 +1099,7 @@ function editTicket(tIndex) {
   // Build a grid pre-filled with existing ticket data
   const gridDiv = document.createElement('div');
   gridDiv.className =
-    'bg-black/90 backdrop-blur-md border border-yellow-400/30 p-3 md:p-4 rounded-2xl shadow-2xl relative my-2 mx-auto max-w-xs md:max-w-sm transition hover:scale-[1.015] duration-300';
+    'bg-slate-950/95 border border-yellow-400/30 p-3 md:p-4 rounded-2xl shadow-xl relative my-2 mx-auto w-full max-w-sm md:transition md:hover:scale-[1.015] md:duration-300';
   gridDiv.dataset.editTicketId = ticketObj.id;
   // Ticket name input
   const nameInput = document.createElement('input');
