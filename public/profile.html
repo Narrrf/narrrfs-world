@@ -13728,13 +13728,21 @@ document.addEventListener('DOMContentLoaded', function() {
    */
   function scrollToHolderVerification(event) {
     if (event) event.preventDefault();
-    const section = document.getElementById('holder-verification');
-    if (!section) {
-      console.warn('⚠️ [PROFILE] Holder verification section not found');
-      return;
+    if (typeof window.activateProfileHubTab === 'function') {
+      window.activateProfileHubTab('nfts');
+    } else {
+      const tabBtn = document.querySelector('[data-tab="nfts"]');
+      if (tabBtn) tabBtn.click();
     }
-    section.classList.remove('hidden');
-    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      const section = document.getElementById('holder-verification');
+      if (!section) {
+        console.warn('⚠️ [PROFILE] Holder verification section not found');
+        return;
+      }
+      section.classList.remove('hidden');
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
   // ============================================================================
