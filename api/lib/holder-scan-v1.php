@@ -18,6 +18,8 @@ function holder_scan_wallet(string $wallet, array $collections, callable $fetchP
         foreach($response['items'] as $item) {
             if (!is_array($item) || !is_string($item['id']??null) || $item['id']==='' || isset($seen[$item['id']]) || !is_array($item['ownership']??null) || ($item['ownership']['owner']??null)!==$wallet || !is_array($item['grouping']??null)) return $unknown;
             $seen[$item['id']]=true;$matches=[];
+            if (isset($item['burnt']) && !is_bool($item['burnt'])) return $unknown;
+            if (($item['burnt']??false)===true) continue;
             foreach($item['grouping'] as $group) {
                 if (!is_array($group) || !is_string($group['group_key']??null) || !is_string($group['group_value']??null)) return $unknown;
                 if ($group['group_key']==='collection' && in_array($group['group_value'],$collections,true)) {

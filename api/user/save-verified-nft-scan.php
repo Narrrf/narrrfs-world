@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../lib/genesis-image-url.php';
+require_once __DIR__ . '/../lib/genesis-cohort-roles-v1.php';
 
 /**
  * Save a full verified NFT scan into SQL for admin audit, holder verification,
@@ -28,7 +29,7 @@ if ($sessionDiscordId === '') {
  *
  * Plain language for DEVS:
  * These are Discord recognition roles for verified Genesis ownership.
- * This file must only manage these six Genesis tier roles.
+ * This file manages these six Genesis tier roles plus the two cohort roles below.
  * It must never touch Holder, VIP Holder, Moderator, Admin, Bot Master,
  * Champion, PokerOG, or any unrelated Discord role.
  */
@@ -141,83 +142,19 @@ function callGenesisTierDiscordRoleApi(string $action, string $userId, string $r
     ];
 }
 
-const ROAD_TO_1K_ROLE_ID = '1580327799045230592';
-const ROAD_TO_2K_ROLE_ID = '1581085815830741074';
-
 /**
- * Best-effort sync for "Road to 1k" (1580327799045230592) and "🧀 Road to 2K" (1581085815830741074).
- * Grants Road to 1k when the user holds >= 1 verified First-1K Genesis NFT, and Road to 2K
- * when the user holds >= 1 verified Post-1K (1,001+) Genesis NFT; removes either if 0.
+ * Add cohort roles only after a complete server-side scan of the previously
+ * registered wallet set. Never authorize from browser-supplied NFT rows.
+ * Removals stay with the local bot's audited seven-day observation workflow.
  */
-function syncCohortRolesAfterVerifiedScan(SQLite3 $db, string $userId): array
+function syncCohortRolesAfterVerifiedScan(SQLite3 $db, string $userId, ?array $wallets): array
 {
-    $result = [
-        'attempted' => false,
-        'success' => false,
-        'user_id' => $userId,
-        'first_1k_count' => 0,
-        'post_1k_count' => 0,
-        'roles' => [],
-        'errors' => []
-    ];
-    if ($userId === '') {
-        $result['errors'][] = 'Missing user id.';
-        return $result;
+    try {
+        return genesis_cohort_sync($db, $userId, $wallets,
+            genesis_cohort_transport(), 'callGenesisTierDiscordRoleApi');
+    } catch (Throwable $error) {
+        return ['attempted'=>false, 'success'=>false, 'errors'=>['cohort_sync_unavailable']];
     }
-    $first1kMap = [];
-    $cohortFile = __DIR__ . '/../config/genesis-first-1k-cohort.php';
-    if (is_file($cohortFile)) {
-        $cohort = require $cohortFile;
-        if (is_array($cohort) && !empty($cohort['tokens']) && is_array($cohort['tokens'])) {
-            foreach ($cohort['tokens'] as $row) {
-                $tid = trim((string)($row['token_id'] ?? ''));
-                if ($tid !== '') {
-                    $first1kMap[$tid] = true;
-                }
-            }
-        }
-    }
-    $stmt = $db->prepare("
-        SELECT DISTINCT token_id
-        FROM tbl_nft_ownership
-        WHERE user_id = :user_id
-          AND LOWER(collection) = 'genesis'
-          AND is_verified = 1
-    ");
-    $stmt->bindValue(':user_id', $userId, SQLITE3_TEXT);
-    $res = $stmt->execute();
-    $first1kCount = 0;
-    $post1kCount = 0;
-    while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
-        $tid = trim((string)($row['token_id'] ?? ''));
-        if ($tid === '') {
-            continue;
-        }
-        if (isset($first1kMap[$tid])) {
-            $first1kCount++;
-        } else {
-            $post1kCount++;
-        }
-    }
-    $result['first_1k_count'] = $first1kCount;
-    $result['post_1k_count'] = $post1kCount;
-    $result['attempted'] = true;
-
-    $targets = [
-        'road_to_1k' => ['role_id' => ROAD_TO_1K_ROLE_ID, 'action' => $first1kCount > 0 ? 'add_role' : 'remove_role'],
-        'road_to_2k' => ['role_id' => ROAD_TO_2K_ROLE_ID, 'action' => $post1kCount > 0 ? 'add_role' : 'remove_role'],
-    ];
-    foreach ($targets as $key => $cfg) {
-        try {
-            callGenesisTierDiscordRoleApi($cfg['action'], $userId, $cfg['role_id']);
-            $result['roles'][$key] = ['role_id' => $cfg['role_id'], 'action' => $cfg['action'], 'ok' => true];
-        } catch (Throwable $error) {
-            $result['roles'][$key] = ['role_id' => $cfg['role_id'], 'action' => $cfg['action'], 'ok' => false];
-            $result['errors'][] = $error->getMessage();
-        }
-    }
-    $result['success'] = empty($result['errors']);
-    return $result;
 }
 
 /**
@@ -577,6 +514,9 @@ try {
     if (!preg_match($walletPattern, $wallet)) {
         throw new Exception('Invalid Solana wallet format');
     }
+
+    // Capture existing associations before the submitted snapshot can change them.
+    $cohortWallets = genesis_cohort_proved_wallets($db, $userId);
 
     $db->exec('BEGIN TRANSACTION');
 
@@ -967,7 +907,7 @@ $verifiedCollections[$collection] = true;
         $userId,
         (int)($collectionCounts['genesis'] ?? 0)
     );
-    $cohortRoleSync = syncCohortRolesAfterVerifiedScan($db, $userId);
+    $cohortRoleSync = syncCohortRolesAfterVerifiedScan($db, $userId, $cohortWallets);
 
     echo json_encode([
         'success' => true,

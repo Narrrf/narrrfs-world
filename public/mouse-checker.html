@@ -114,10 +114,10 @@
           <article class="discord-card ${m.is_first_1k ? 'first1k' : ''} p-5 md:p-6">
             <div class="flex flex-wrap justify-center gap-2 mb-3">
               <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_first_1k ? 'bg-emerald-400 text-slate-950' : 'bg-yellow-400 text-slate-950'}">
-                ${m.is_first_1k ? '❄️ ROAD TO 1K · FREEZER ELIGIBLE' : '🗝️ POST-1K (1,001+) · ROAD TO 2K UNLOCK'}
+                ${m.is_first_1k ? '❄️ ROAD TO 1K · FREEZER ELIGIBLE' : '🗝️ POST-SNAPSHOT · ROAD TO 2K UNLOCK'}
               </span>
               <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase ${m.is_frozen ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 border border-slate-600 text-slate-200'}">
-                ${m.is_frozen ? '🧊 CURRENTLY FROZEN IN FREEZER' : (m.is_first_1k ? '✓ NOT CURRENTLY FROZEN' : '📊 NOT FREEZER ELIGIBLE (1,001+)')}
+                ${m.is_frozen ? '🧊 CURRENTLY FROZEN IN FREEZER' : (m.is_first_1k ? '✓ NOT CURRENTLY FROZEN' : '📊 NOT FREEZER ELIGIBLE')}
               </span>
             </div>
             <p class="text-center text-xs text-slate-300 mb-5">
