@@ -1,5 +1,19 @@
 # Genesis cohort role follow-up
 
+Superseding owner-approved follow-up: when the proved-link table is absent or
+has no rows for the user, website cohort sync may use distinct wallets from
+`tbl_nft_ownership` where the user matches, `LOWER(collection)='genesis'` and
+`is_verified=1`. Shared wallets in either source remain rejected. Existing proof
+rows take precedence; invalid proof rows do not downgrade to fallback. Results
+label this path `verified_nft_ownership`, not cryptographic proof. Fresh complete
+provider checks, cohort integrity checks and add-only website behavior remain.
+The saved association set is still captured before snapshot writes; a first-time
+user with no existing associations may need another verification after saving.
+The owner reports a matching Render hotpatch; its exact runtime source and role
+outcomes were not independently inspected. New validation: 27 disposable cohort
+checks, 32 offline Checker assertions, 10-page metadata checks and 16 inline JS
+blocks. The lightweight share JPEG is 512×512 and 73,969 bytes. No deploy performed.
+
 Candidate: `d9ddc5a1..cf570b64`, after published `638755bf`.
 
 - Mouse Checker clarifies that an NFT mint/token address is not a wallet address; cohort eligibility uses the snapshot, never the displayed NFT number.
