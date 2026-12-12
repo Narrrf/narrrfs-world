@@ -7461,8 +7461,16 @@ function formatRecentAdjustmentReason(adjustment) {
     return `🧀 SPOINC Bridge Credit${spoincText}`;
   }
 
+  if (rawReason.startsWith('christmas_advent_2026') || rawReason.includes('christmas_advent_')) {
+    return '🎄 Christmas Advent 2026 Reward';
+  }
+
   if (rawReason.startsWith('Mouse LP Store purchase:')) {
     return rawReason.replace(/^Mouse LP Store purchase:/, 'Lab Store purchase:');
+  }
+
+  if (rawReason.length > 72) {
+    return rawReason.slice(0, 68).trimEnd() + '…';
   }
 
   return rawReason || 'Score adjustment';
