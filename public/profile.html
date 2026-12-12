@@ -3733,6 +3733,16 @@ body {
         <p class="quick-access-card-copy">Check 1K Freezer &amp; stats</p>
       </a>
 
+      <!-- 🛡️ Verify Holder NFTs (Distinct Spotlight Jump) -->
+      <a href="#holder-verification" id="quick-access-verify-card" onclick="scrollToHolderVerification(event)"
+         class="quick-access-card group relative overflow-hidden"
+         style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(250, 204, 21, 0.16)); border: 2px solid rgba(52, 211, 153, 0.75); box-shadow: 0 0 22px rgba(16, 185, 129, 0.25);">
+        <span class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-400 text-slate-950 shadow">VERIFY ↓</span>
+        <div class="quick-access-card-icon group-hover:animate-bounce">🛡️</div>
+        <h3 class="quick-access-card-title text-emerald-200">Verify NFTs</h3>
+        <p class="quick-access-card-copy text-emerald-100/90">Sync Holder &amp; 1K/2K roles ↓</p>
+      </a>
+
       <!-- 🧬 Genesis Lab -->
       <a href="lab.html" class="quick-access-card quick-access-card--lab group">
         <div class="quick-access-card-icon group-hover:animate-bounce">🧬</div>
@@ -13711,6 +13721,20 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     rewardSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /**
+   * Scroll to Holder Verification section (called from Quick Access spotlight card)
+   */
+  function scrollToHolderVerification(event) {
+    if (event) event.preventDefault();
+    const section = document.getElementById('holder-verification');
+    if (!section) {
+      console.warn('⚠️ [PROFILE] Holder verification section not found');
+      return;
+    }
+    section.classList.remove('hidden');
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   // ============================================================================
