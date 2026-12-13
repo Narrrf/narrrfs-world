@@ -139,7 +139,7 @@
           <p class="eyebrow">GENESIS DESTINATION · ${esc(l.background)}</p>
           <h3>${esc(c.title)}</h3>
           <div class="badges">
-            <span class="badge gold">Band ${c.band||c.tier||1} · ${esc(c.band_name||'Expedition')}</span>
+            <span class="badge gold">Chapter ${c.band||c.tier||1} · ${esc(c.band_name||'Expedition')}</span>
             ${hasHazard?`<span class="badge danger">⚠️ Defeat Risk: ${Number(c.hazard_chance_pct||0)}% (-${Number(c.hazard_min_loss||1)}..${Number(c.hazard_max_loss||2)} Ability/Gear Lv)</span>`:''}
             ${activeDrops.map(d=>`<span class="badge gold">🎁 Drop Active: ${esc(d.title)} (${Number(d.chance_pct)}%)</span>`).join('')}
             ${travellingRuns.length?`<span class="badge active-glow">🧭 ${travellingRuns.length} travelling${activeCrew?` (${esc(activeCrew)})`:''}</span>`:''}
@@ -243,9 +243,9 @@
       const band = Number(level.config?.band || level.config?.tier || 1);
       if (band >= 2 && !state.data?.has_post_1k) {
         await mmConfirm({
-          eyebrow: 'POST-1K GENESIS REQUIRED · BAND 2+ UNLOCK',
-          title: 'Post-1K Genesis Mouse Required (Band 2+)',
-          details: 'Band 2+ expeditions require at least 1 smarter Genesis mouse minted after the Road to 1K snapshot on your account. Your First-1K mice can already play Band 1 expeditions, Daily Mystery Quests, and earn exclusive dSPOINC Freezer rewards!',
+          eyebrow: 'POST-1K GENESIS REQUIRED · CHAPTER 2+ UNLOCK',
+          title: 'Post-1K Genesis Mouse Required (Chapter 2+)',
+          details: 'Chapter 2+ expeditions require at least 1 smarter Genesis mouse minted after the Road to 1K snapshot on your account. Your First-1K mice can already play Chapter 1 expeditions, Daily Mystery Quests, and earn exclusive dSPOINC Freezer rewards!',
           confirmLabel: 'Close',
           actions: [
             { href: 'mint.html', label: '🧬 Mint Genesis →', primary: true },
@@ -406,7 +406,7 @@
           ? `\n\n🧪 Elixir Shield ACTIVE: Your Blue/Red Elixir halved defeat hazard risk (${rawAbPct}% → ${effAbPct}% Ability${rawGearPct?`, ${rawGearPct}% → ${effGearPct}% Gear`:''}).`
           : `\n\n🧪 Elixir Shield Tip: Equipping a Blue or Red Elixir cuts this hazard chance in HALF!${ownsShieldElixir?' You have one available in your inventory — click Cancel to equip it first!':' Click Cancel if you want to prepare your loadout first.'}`;
         const okHaz=await mmConfirm({
-          eyebrow:`⚠️ CAUTION · BAND ${bandNum} HIGH-RISK HAZARD ZONE`,
+          eyebrow:`⚠️ CAUTION · CHAPTER ${bandNum} HIGH-RISK HAZARD ZONE`,
           title:'Warning: Defeat Can Reduce Ability & Gear Levels!',
           details:`If your squad loses in ${c.title}, monsters have a ${effAbPct}% danger chance to reduce ${c.hazard_min_loss||1}–${c.hazard_max_loss||2} levels on a trained ${abTarget}${effGearPct?` (and ${effGearPct}% chance on equipped Genetic Gear)`:''}.\n• Minimum floor is Lv 1 (items are never deleted).\n• Permanent Genesis NFT Traits are 100% immune.\n• Entry fee: ${number(c.entry_cost)} dSPOINC for ${daysVal} day${daysVal===1?'':'s'}.${elixirLine}`,
           confirmLabel:`Brave Hazard & Launch · ${number(c.entry_cost)} dSPOINC`,
@@ -415,7 +415,7 @@
         if(!okHaz) return;
       }
       const ok = isHazardZone ? true : await mmConfirm({
-        eyebrow: isDaily ? 'DAILY MYSTERY QUEST · 1H WARM-UP' : `${state.level.background} · Band ${c.band||c.tier||1}`,
+        eyebrow: isDaily ? 'DAILY MYSTERY QUEST · 1H WARM-UP' : `${state.level.background} · Chapter ${c.band||c.tier||1}`,
         title: isDaily ? `Launch Daily Mystery with ${tokens.length} ${tokens.length===1?'mouse':'mice'} for 1 hour?` : `Launch ${tokens.length} ${tokens.length===1?'mouse':'mice'} for ${daysVal} day${daysVal===1?'':'s'}?`,
         details: isDaily ? 'Free entry (0 dSPOINC). Drops 50–150 dSPOINC plus rare chances for Green, Blue, or Red Elixir. Selected mice stay reserved for 1 hour.' : `Entry fee: ${number(c.entry_cost)} dSPOINC from your sandbox balance. Selected mice and gear stay reserved until claim or recall.`,
         confirmLabel: isDaily ? 'Confirm Daily Launch · FREE' : `Confirm Launch · ${number(c.entry_cost)} dSPOINC`

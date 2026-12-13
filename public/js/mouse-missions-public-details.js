@@ -16,7 +16,7 @@
   /** Show the saved draft as information, never as eligibility or a reward promise. */
   function detailCard(card,level){
     const panel=element('div',undefined,'mission-card-details');
-    const difficulty=bands[level.band]?`Band ${level.band} · ${bands[level.band]}`:'Difficulty being prepared';
+    const difficulty=bands[level.band]?`Chapter ${level.band} · ${bands[level.band]}`:'Difficulty being prepared';
     panel.append(element('p',difficulty,'mission-band'));
     const metrics=element('dl',undefined,'mission-preview-metrics');
     const days=Array.isArray(level.days)?level.days.filter(n=>Number.isInteger(n)&&n>=1&&n<=5):[];
