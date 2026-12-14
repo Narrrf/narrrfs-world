@@ -603,6 +603,7 @@
     <button class="tab-btn px-4 py-2 rounded-lg border border-yellow-400/30 font-semibold text-sm whitespace-nowrap" data-tab="rewardChamber">🎁 Reward Chamber</button>
     <button class="tab-btn px-4 py-2 rounded-lg border border-yellow-400/30 font-semibold text-sm whitespace-nowrap" data-tab="staking">🧊 dSPOINC Staking</button>
     <button class="tab-btn px-4 py-2 rounded-lg border border-yellow-400/30 font-semibold text-sm whitespace-nowrap" data-tab="genesisMouseFreezer">🧬 NFT Freezer</button>
+    <button class="tab-btn px-4 py-2 rounded-lg border border-emerald-400/45 font-semibold text-sm whitespace-nowrap text-emerald-200" data-tab="road1kVs2k">❄️🧀 Road 1K vs 2K</button>
   </div>
 </div>
 
@@ -4033,10 +4034,40 @@ Pending count: confirmation progress</code></pre>
         checks ownership, tracks claim timing, calculates full-day rewards, applies VIP rules, and writes dSPOINC history.
       </p>
 
-      <div class="rounded-2xl border border-emerald-300/25 bg-emerald-400/10 p-4 my-4">
-        <strong>❄️ Road to 1K Snapshot Eligibility:</strong><br>
-        New freezes use immutable mint-address membership; existing freezes retain their claims. Display numbers do not define the cohort. Missions access below describes the planned January 2027 launch; public departures remain closed.<br>
-        Genesis Mouse Freezer daily dSPOINC rewards are exclusive to verified Genesis NFTs from the <strong>First-1K snapshot</strong>. Genesis NFTs minted after that snapshot instead unlock the <strong>🧀 Road to 2K</strong> Discord role (<code>#🧀-alpha-signals</code> STGAnalyst Engine trading signals) and Chapter 2–6 <strong>Mouse Missions</strong> at the account level (while Chapter 1 and Daily Mystery remain open to all Genesis holders). Check any NFT’s cohort status, Traits, HP, and 9 Ability Scores in <a href="mouse-checker.html">Genesis Mouse Checker</a>.
+      <div class="rounded-2xl border border-emerald-300/35 bg-slate-900/80 p-5 my-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-xs uppercase tracking-[0.18em] text-emerald-300 font-bold">Cohort Rule • 85% Community Approved</div>
+            <h3 class="text-xl font-black text-white mt-1">❄️ Who Can Use the Freezer? (Road to 1K vs. Road to 2K)</h3>
+          </div>
+          <a href="mouse-checker.html" class="inline-flex items-center gap-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 no-underline shadow-lg transition">
+            🔍 Check Any Mouse in Mouse Checker →
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-4">
+            <div class="font-black text-emerald-300 mb-1">❄️ Road to 1K Mice (First-1K Snapshot)</div>
+            <ul class="text-sm text-slate-200 space-y-1.5 list-disc list-inside">
+              <li><strong>✅ Exclusive Freezer Slot Access:</strong> Only mice minted in the First-1K snapshot can be frozen for daily dSPOINC rewards.</li>
+              <li><strong>❄️ Discord Role:</strong> Grants the permanent <strong>Road to 1k</strong> holder badge.</li>
+              <li><strong>🗺️ Missions:</strong> Plays Chapter 1 &amp; Daily Mystery (and Chapters 2–6 if your account also owns 1+ Road to 2K mouse).</li>
+            </ul>
+          </div>
+
+          <div class="rounded-xl border border-amber-400/35 bg-amber-500/10 p-4">
+            <div class="font-black text-amber-300 mb-1">🧀 Road to 2K Mice (Minted After 1K Snapshot)</div>
+            <ul class="text-sm text-slate-200 space-y-1.5 list-disc list-inside">
+              <li><strong>❌ Not Frozen in a Slot — ✅ STILL Boosts Your Freezer Tier:</strong> Counts toward your total Genesis count to push frozen 1K mice into higher daily dSPOINC tiers!</li>
+              <li><strong>📈 Alpha Signals:</strong> Unlocks the <strong>🧀 Road to 2K</strong> role &amp; <code>#🧀-alpha-signals</code> STGAnalyst trading bot channel.</li>
+              <li><strong>🗝️ Chapter 2–6 Unlock:</strong> Holding just <strong>1</strong> unlocks Chapters 2–6 Mouse Missions <em>(planned Jan 2027)</em> for your whole crew.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-cyan-300/25 bg-cyan-400/10 p-3.5 text-sm text-slate-200">
+          <strong>⚠️ Don’t Guess by the NFT <code>#Number</code>!</strong> Because Genesis mint numbers (<code>#1–#3333</code>) were randomized at mint, a mouse like <code>#2400</code> can be a <strong>Road to 1K Freezer-eligible original</strong> while a lower number minted later can be <strong>Road to 2K</strong>. Always check the NFT number or Token/Mint Address in <a href="mouse-checker.html" class="text-yellow-300 font-bold underline">Genesis Mouse Checker</a> before buying or freezing — or <button type="button" onclick="document.querySelector('[data-tab=&quot;road1kVs2k&quot;]')?.click(); window.scrollTo({top: 0, behavior: 'smooth'});" class="text-emerald-300 font-bold underline bg-transparent border-0 p-0 cursor-pointer">open the full Road 1K vs. Road 2K comparison tab →</button>
+        </div>
       </div>
 
       <h2>Why it matters for the Genesis lane</h2>
@@ -4150,9 +4181,11 @@ Pending count: confirmation progress</code></pre>
 
       <h2>Where members should go</h2>
       <p>
-        <a href="stake-lab.html?open=mouse-freezer">Open Genesis Mouse Freezer</a><br>
-        <a href="stake-lab.html?open=verify-nfts">Verify NFTs first</a><br>
-        <a href="get-roles.html#season13-v2-genesis-boost">Read the public role and staking guide</a>
+        <a href="mouse-checker.html">🔍 Check Any Mouse (Road to 1K Freezer Eligibility &amp; Stats)</a><br>
+        <a href="stake-lab.html?open=mouse-freezer">🧊 Open Genesis Mouse Freezer</a><br>
+        <a href="stake-lab.html?open=verify-nfts">🛡️ Verify NFTs first</a><br>
+        <a href="nerd-lab.html?tab=road1kVs2k" onclick="event.preventDefault(); document.querySelector('[data-tab=&quot;road1kVs2k&quot;]')?.click(); window.scrollTo({top: 0, behavior: 'smooth'});">❄️🧀 Compare Road to 1K vs. Road to 2K Mints</a><br>
+        <a href="get-roles.html#season13-v2-genesis-boost">🏆 Read the public role and staking guide</a>
       </p>
 
       <p>
@@ -4161,6 +4194,90 @@ Pending count: confirmation progress</code></pre>
       </p>
     </div>
   </div>
+
+    <div id="tab-road1kVs2k" class="tab-content">
+      <div id="road1kVs2kContent" class="markdown-content doc-card rounded-[2rem] p-6 md:p-8">
+        <!-- DEVS FOR DECADES:
+           Public documentation only. Explains the immutable First-1K snapshot cohort
+           vs. Post-1K (Road to 2K) Genesis cohort benefits and links to Mouse Checker. -->
+        <div class="doc-header flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="text-xs uppercase tracking-[0.22em] text-emerald-300 font-bold mb-2">❄️🧀 Two Genesis Generations • One Connected Ecosystem</div>
+            <h1 class="text-3xl md:text-4xl font-black text-white">Road to 1K vs. Road to 2K Genesis Mints</h1>
+            <p class="text-slate-300 mt-2 max-w-3xl">
+              After reaching our first 1,000 Genesis mints (and an 85% community vote), Genesis mice are split into two balanced generations — giving early <strong>Road to 1K</strong> minters protected Freezer rewards while giving new <strong>Road to 2K</strong> minters exclusive trading-bot alpha and deeper RPG chapter unlocks.
+            </p>
+          </div>
+          <a href="mouse-checker.html" class="inline-flex items-center gap-2 rounded-2xl bg-yellow-400 hover:bg-yellow-300 px-5 py-3 text-sm font-black text-slate-950 no-underline shadow-xl transition">
+            🔍 Open Genesis Mouse Checker →
+          </a>
+        </div>
+
+        <div class="rounded-2xl border border-cyan-300/35 bg-cyan-500/10 p-4 my-5">
+          <strong>⚠️ Critical Rule Before Buying on Secondary Markets — Don’t Judge by the <code>#Number</code>!</strong><br>
+          Genesis NFT display numbers (<code>#1</code> to <code>#3333</code>) were assigned randomly during minting. That means a high number like <code>#2500</code> can be a <strong>Road to 1K Freezer-eligible original</strong>, while a lower number minted after the snapshot is <strong>Road to 2K</strong>! Cohort status is locked permanently by each NFT’s Solana Token/Mint Address — <strong>always check any mouse in <a href="mouse-checker.html" class="text-yellow-300 font-bold underline">Genesis Mouse Checker</a> first.</strong>
+        </div>
+
+        <h2>1. Side-by-Side Generation Breakdown</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 my-4">
+          <div class="rounded-2xl border-2 border-emerald-400/45 bg-emerald-500/10 p-5">
+            <div class="inline-block rounded-full bg-emerald-400 px-3 py-1 text-xs font-black uppercase text-slate-950 mb-3">❄️ Road to 1K • The Originals</div>
+            <h3 class="text-xl font-black text-white mb-2">Minted in the First-1K Snapshot</h3>
+            <ul class="space-y-2 text-sm text-slate-200 list-disc list-inside">
+              <li><strong>🧊 Exclusive Freezer Slot Access:</strong> The <em>only</em> Genesis mice that can be frozen inside <a href="stake-lab.html">Stake Lab</a> for daily passive dSPOINC rewards.</li>
+              <li><strong>❄️ Permanent <code>Road to 1k</code> Discord Role:</strong> Granted automatically when you verify your NFTs on <a href="profile.html">Profile</a>.</li>
+              <li><strong>⚔️ Full RPG Fighter:</strong> Plays Chapter 1 &amp; free Daily Mystery Missions — and once your account holds <strong>1+ Road to 2K mouse</strong>, your Road to 1K veterans can enter <strong>all Chapters 2–6</strong> too!</li>
+              <li><strong>📈 Counts Toward All Holder Tiers:</strong> Builds your Genesis count for higher daily Freezer rates and V2 dSPOINC staking tiers.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl border-2 border-amber-400/45 bg-amber-500/10 p-5">
+            <div class="inline-block rounded-full bg-amber-400 px-3 py-1 text-xs font-black uppercase text-slate-950 mb-3">🧀 Road to 2K • The Next Wave</div>
+            <h3 class="text-xl font-black text-white mb-2">Minted After the 1K Snapshot</h3>
+            <ul class="space-y-2 text-sm text-slate-200 list-disc list-inside">
+              <li><strong>📊 <code>🧀 Road to 2K</code> Role + Live Trading Signals:</strong> Unlocks the private <code>#🧀-alpha-signals</code> Discord channel powered by the <strong>STGAnalyst Engine</strong> (BTC &amp; crypto market signals).</li>
+              <li><strong>🗝️ Unlocks Chapters 2–6 Mouse Missions <em>(Jan 2027)</em>:</strong> Holding <strong>at least 1</strong> verified Road to 2K mouse unlocks Chapters 2–6 across your <em>entire</em> account roster!</li>
+              <li><strong>🔼 Upgrades Your Freezer Daily Rate:</strong> Cannot sit in a Freezer slot itself, <strong>but counts toward your total verified Genesis tier</strong> (e.g. pushing frozen 1K mice from 250 → 300 → 400 → 550+ dSPOINC/day)!</li>
+              <li><strong>🧬 Full Lab &amp; Arena Utility:</strong> Full Trait upgrades, 9 Lab Abilities, Genetic Items, and MouseFight Arena / Daily Leagues.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h2>2. Complete Feature Comparison Table</h2>
+        <table>
+          <thead>
+            <tr><th>Utility / Feature</th><th>❄️ Road to 1K Mint</th><th>🧀 Road to 2K Mint</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Can Freeze in Stake Lab Freezer Slot (Daily dSPOINC)</strong></td><td><strong>✅ Yes (Exclusive)</strong></td><td>❌ No (Cannot occupy a slot)</td></tr>
+            <tr><td><strong>Counts Toward Total Genesis Holder Tier &amp; Freezer Rate</strong></td><td><strong>✅ Yes</strong></td><td><strong>✅ Yes (Boosts tier payout &amp; slots!)</strong></td></tr>
+            <tr><td><strong>Discord Cohort Role</strong></td><td><code>❄️ Road to 1k</code></td><td><code>🧀 Road to 2K</code></td></tr>
+            <tr><td><strong><code>#🧀-alpha-signals</code> STGAnalyst Crypto Trading Bot</strong></td><td>Requires 1+ Road to 2K mouse</td><td><strong>✅ Yes (Unlocked on Verify)</strong></td></tr>
+            <tr><td><strong>Mouse Missions: Chapter 1 &amp; Free 1h Daily Mystery <em>(Jan 2027)</em></strong></td><td><strong>✅ Open to All</strong></td><td><strong>✅ Open to All</strong></td></tr>
+            <tr><td><strong>Mouse Missions: Chapters 2–6 High-Tier RPG <em>(Jan 2027)</em></strong></td><td>✅ Can join crew once account holds 1+ Road to 2K</td><td><strong>✅ Unlocks Chapters 2–6 for Whole Account</strong></td></tr>
+            <tr><td><strong>Genesis Lab (Permanent Traits, 9 Abilities, Genetic Gear)</strong></td><td><strong>✅ Full Access</strong></td><td><strong>✅ Full Access</strong></td></tr>
+            <tr><td><strong>MouseFight PvP, Boss Events, Daily Leagues &amp; 3D Temple</strong></td><td><strong>✅ Full Access</strong></td><td><strong>✅ Full Access</strong></td></tr>
+          </tbody>
+        </table>
+
+        <h2>3. Why Holding Both Generations Is the Ultimate Combo</h2>
+        <p>
+          The two generations are designed to work <strong>together</strong> on the same holder account:
+        </p>
+        <ul>
+          <li>Your <strong>❄️ Road to 1K mice</strong> sit in the <strong>Genesis Mouse Freezer</strong> generating daily dSPOINC rewards.</li>
+          <li>Adding <strong>🧀 Road to 2K mice</strong> simultaneously unlocks <code>#🧀-alpha-signals</code> trading signals, opens <strong>Chapters 2–6 Mouse Missions</strong> for your entire trained squad, <em>and</em> raises your total Genesis holder count so your frozen Road to 1K mice earn a higher daily tier reward! *(Remember: unfreeze &amp; re-freeze old frozen mice after a tier upgrade so they snapshot your new higher daily rate.)*</li>
+        </ul>
+
+        <h2>4. Check Any Mouse or Sync Your Roles</h2>
+        <div class="flex flex-wrap gap-3 mt-4">
+          <a href="mouse-checker.html" class="inline-flex items-center gap-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 no-underline shadow">🔍 Inspect Any NFT in Mouse Checker →</a>
+          <a href="mint.html" class="inline-flex items-center gap-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2.5 text-sm font-black text-slate-950 no-underline shadow">🧬 Mint a Road to 2K Mouse →</a>
+          <a href="profile.html#holder-verification" class="inline-flex items-center gap-2 rounded-xl border border-yellow-400/40 bg-slate-900 px-4 py-2.5 text-sm font-bold text-yellow-200 no-underline">🛡️ Verify NFTs &amp; Sync 1K/2K Roles →</a>
+          <a href="stake-lab.html?open=mouse-freezer" class="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-slate-900 px-4 py-2.5 text-sm font-bold text-cyan-200 no-underline">🧊 Open Stake Lab Freezer →</a>
+        </div>
+      </div>
+    </div>
 
     <div id="tab-database" class="tab-content">
     <div id="databaseContent" class="markdown-content doc-card rounded-[2rem] p-6 md:p-8">
@@ -5315,13 +5432,15 @@ Pending count: confirmation progress</code></pre>
     'cheeseRumble',
     'mouseFight',
     'genesisLeagues',
+    'mouseMissions',
     'profileSystem',
     'rolesSystem',
     'lab',
-      'rewardChamber',
-  'staking',
-  'genesisMouseFreezer',
-  'database',
+    'rewardChamber',
+    'staking',
+    'genesisMouseFreezer',
+    'road1kVs2k',
+    'database',
     'seasonReset',
     'frontend',
     'adminInterface',
@@ -5970,7 +6089,8 @@ Pending count: confirmation progress</code></pre>
     });
 
     loadNerdLeagueLiveSnapshot();
-    showTab('masterIndex');
+    const initialTab = new URLSearchParams(window.location.search).get('tab');
+    showTab(initialTab && STATIC_TABS.has(initialTab) ? initialTab : 'masterIndex');
   });
 </script>
 </body>
