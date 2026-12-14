@@ -20,7 +20,14 @@ if ($argc < 2) {
     exit(1);
 }
 
-$dbPath = $argv[1];
+// Local sandbox only. Never let a calibration overwrite a normal/live DB.
+// A local dry run is also restricted so no production data is read accidentally.
+if (PHP_OS_FAMILY !== 'Windows') { fwrite(STDERR, "Sandbox calibration requires Windows.\n"); exit(1); }
+$dbPath = realpath($argv[1]);
+$root = realpath(dirname(__DIR__));
+if (!$dbPath || !$root || str_starts_with(strtolower(str_replace('\\','/',$dbPath)), strtolower(str_replace('\\','/',$root)).'/') || str_starts_with(strtolower(str_replace('\\','/',$dbPath)), 'c:/xampp-server/htdocs/narrrfs-world/')) {
+    fwrite(STDERR, "Sandbox database must exist outside the application tree.\n"); exit(1);
+}
 $dryRun = in_array('--dry-run', $argv, true);
 if (!is_file($dbPath)) {
     fwrite(STDERR, "Database not found: {$dbPath}\n");
