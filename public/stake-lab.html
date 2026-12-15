@@ -616,6 +616,7 @@ require_once 'discord-invite.php';
         <div id="genesis-freezer-confirm-message" class="mt-2 text-sm leading-relaxed text-slate-300">
           Are you sure?
         </div>
+        <div id="genesis-freezer-confirm-links" class="mt-4 hidden flex-wrap gap-2"></div>
       </div>
     </div>
 
@@ -706,6 +707,32 @@ require_once 'discord-invite.php';
 
   <!-- 🧊 Main Content (Hidden until access verified) -->
   <div id="main-content" style="display: none;">
+    <div id="stake-lab-guest-login-banner" class="hidden relative z-20 mx-auto max-w-6xl px-4 pt-6 md:px-6">
+      <div class="flex flex-col gap-4 rounded-3xl border border-cyan-300/35 bg-gradient-to-r from-slate-900/95 via-cyan-950/60 to-amber-950/50 p-5 shadow-xl shadow-black/30 md:flex-row md:items-center md:justify-between">
+        <div class="min-w-0 flex-1">
+          <div class="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-[0.7rem] font-black uppercase tracking-[0.18em] text-cyan-200">
+            👀 Guest Preview Mode
+          </div>
+          <h2 class="mt-2 text-lg md:text-xl font-black text-white">
+            Explore Stake Lab &amp; Genesis Freezer Rules — Login with Discord to Manage Your Account
+          </h2>
+          <p class="mt-1 text-xs md:text-sm text-slate-300 leading-relaxed">
+            You can browse staking tiers and Road to 1K Freezer rules without logging in. Sign in with Discord to view your dSPOINC balance, freeze eligible Road to 1K mice, or claim rewards.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <a href="/api/discord-login.php?redirect=%2Fstake-lab.html" class="inline-flex items-center justify-center gap-2 rounded-2xl border border-indigo-300/40 bg-indigo-600 px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-indigo-500">
+            🔑 Login with Discord
+          </a>
+          <a href="mouse-checker.html" class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-cyan-300/30 bg-cyan-500/15 px-4 py-3 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/25">
+            🔍 Mouse Checker
+          </a>
+          <a href="mint.html" class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-300/30 bg-amber-500/15 px-4 py-3 text-xs font-black text-amber-100 transition hover:bg-amber-500/25">
+            🧬 Mint Genesis
+          </a>
+        </div>
+      </div>
+    </div>
 
    <!-- 🏆 Hero Section -->
 <section class="relative z-10 py-16 md:py-20 px-4 md:px-6 text-center">
@@ -1483,6 +1510,7 @@ let genesisFreezerConfirmResolver = null;
     let unstakeStakeId = null;
     let genesisFreezerShowAllFrozen = false;
     let activeStakeRewardInterval = null;
+    let isStakeLabLoggedIn = false;
 
     // Access Control - Check for logged in user
     async function checkAccess() {
@@ -2039,6 +2067,40 @@ async function loadGenesisMouseFreezerPreview() {
     return;
   }
 
+  if (!isStakeLabLoggedIn) {
+    panel.classList.remove('hidden');
+    panel.innerHTML = `
+      <div class="rounded-3xl border border-cyan-300/25 bg-slate-950/70 p-6 md:p-8 shadow-2xl">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="min-w-0 flex-1">
+            <div class="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-black uppercase tracking-[0.18em] text-cyan-200">
+              ❄️ Genesis Mouse Freezer · Guest Overview
+            </div>
+            <h2 class="mt-3 text-2xl md:text-3xl font-black text-white">
+              Freeze Road to 1K Genesis Mice for Daily dSPOINC
+            </h2>
+            <p class="mt-2 max-w-3xl text-sm text-slate-300 leading-relaxed">
+              Only <strong class="text-cyan-200">Road to 1K</strong> Genesis mice can sit inside Freezer slots for daily dSPOINC rewards.
+              <strong class="text-amber-200">Road to 2K (1,001+)</strong> Genesis mice cannot be frozen in a slot, but they still boost your total Genesis Holder Tier, unlock <strong class="text-amber-200">#🧀-alpha-signals</strong>, and open <strong class="text-amber-200">Chapters 2–6 Mouse Missions</strong>.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2.5 shrink-0">
+            <a href="/api/discord-login.php?redirect=%2Fstake-lab.html" class="inline-flex items-center justify-center gap-2 rounded-2xl border border-indigo-300/40 bg-indigo-600 px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-indigo-500">
+              🔑 Login with Discord
+            </a>
+            <a href="mouse-checker.html" class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-cyan-300/30 bg-cyan-500/15 px-4 py-3 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/25">
+              🔍 Mouse Checker
+            </a>
+            <a href="mint.html" class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-300/30 bg-amber-500/15 px-4 py-3 text-xs font-black text-amber-100 transition hover:bg-amber-500/25">
+              🧬 Mint Genesis
+            </a>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
   try {
     const user_id = getUserId();
     const response = await fetch(`${API_BASE_URL}/api/user/get-genesis-nft-stakes.php`, {
@@ -2451,6 +2513,10 @@ function getGenesisFreezerAvailableMouseRowMarkup(nft) {
   );
 
     const imageUrl = escapeGenesisFreezerHtml(nft.image_url || '');
+  const isFirst1kEligible = nft.first_1k_eligible !== false;
+  const cohortBadgeHtml = isFirst1kEligible
+    ? `<span class="inline-flex max-w-full rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2.5 py-0.5 text-[0.65rem] font-black text-cyan-200">❄️ 1K Freezer Eligible</span>`
+    : `<span class="inline-flex max-w-full rounded-full border border-amber-300/35 bg-amber-400/15 px-2.5 py-0.5 text-[0.65rem] font-black text-amber-200">🧀 Road to 2K · Not Freezable</span>`;
   const mouseStatusBlock = renderGenesisMouseStatusBlock(nft, 'available', {
     compact: true
   });
@@ -2460,9 +2526,11 @@ function getGenesisFreezerAvailableMouseRowMarkup(nft) {
       type="button"
       data-genesis-freezer-select-token-key="${escapeGenesisFreezerHtml(tokenKey)}"
       class="w-full rounded-2xl border p-3 text-left transition ${
-        isSelected
-          ? 'border-yellow-300/55 bg-yellow-300/15 shadow-lg shadow-yellow-950/20'
-          : 'border-white/10 bg-white/5 hover:border-cyan-300/35 hover:bg-cyan-300/10'
+        !isFirst1kEligible
+          ? 'border-amber-300/25 bg-slate-950/55 hover:border-amber-300/45 hover:bg-amber-400/10'
+          : isSelected
+            ? 'border-yellow-300/55 bg-yellow-300/15 shadow-lg shadow-yellow-950/20'
+            : 'border-white/10 bg-white/5 hover:border-cyan-300/35 hover:bg-cyan-300/10'
       }"
     >
       <div class="flex items-center gap-3">
@@ -2483,8 +2551,11 @@ function getGenesisFreezerAvailableMouseRowMarkup(nft) {
             ${shortToken || 'Genesis'}
           </div>
 
-          <div class="mt-2 inline-flex max-w-full rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[0.65rem] font-bold text-slate-200">
-            Wallet ${shortWallet || 'verified'}
+          <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex max-w-full rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.65rem] font-bold text-slate-200">
+              Wallet ${shortWallet || 'verified'}
+            </div>
+            ${cohortBadgeHtml}
           </div>
         </div>
 
@@ -2711,10 +2782,11 @@ function closeGenesisFreezerConfirmModal(result = false) {
  * This replaces browser-native confirm() for freezer actions so the UX stays
  * visually consistent with the Stake Lab.
  */
-function showGenesisFreezerConfirmModal(title, message, confirmLabel = 'Confirm') {
+function showGenesisFreezerConfirmModal(title, message, confirmLabel = 'Confirm', options = {}) {
   const modal = document.getElementById('genesis-freezer-confirm-modal');
   const titleEl = document.getElementById('genesis-freezer-confirm-title');
   const messageEl = document.getElementById('genesis-freezer-confirm-message');
+  const linksEl = document.getElementById('genesis-freezer-confirm-links');
   const confirmButton = document.getElementById('genesis-freezer-confirm-ok');
   const cancelButton = document.getElementById('genesis-freezer-confirm-cancel');
 
@@ -2725,6 +2797,27 @@ function showGenesisFreezerConfirmModal(title, message, confirmLabel = 'Confirm'
   titleEl.textContent = title || 'Confirm action';
   messageEl.textContent = message || 'Are you sure?';
   confirmButton.textContent = confirmLabel || 'Confirm';
+  cancelButton.classList.toggle('hidden', Boolean(options && options.hideCancel));
+
+  if (linksEl) {
+    const links = Array.isArray(options?.links) ? options.links : [];
+    if (links.length > 0) {
+      linksEl.innerHTML = links.map(link => `
+        <a
+          href="${escapeGenesisFreezerHtml(link.href || '#')}"
+          class="${escapeGenesisFreezerHtml(link.className || 'inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-500/15 px-3.5 py-2 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/25')}"
+        >
+          ${escapeGenesisFreezerHtml(link.label || 'Open')}
+        </a>
+      `).join('');
+      linksEl.classList.remove('hidden');
+      linksEl.classList.add('flex');
+    } else {
+      linksEl.innerHTML = '';
+      linksEl.classList.add('hidden');
+      linksEl.classList.remove('flex');
+    }
+  }
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -2732,6 +2825,30 @@ function showGenesisFreezerConfirmModal(title, message, confirmLabel = 'Confirm'
   return new Promise(resolve => {
     genesisFreezerConfirmResolver = resolve;
   });
+}
+
+function showRoadTo2kFreezerBlockedModal(nft = null) {
+  const mouseName = String(nft?.nft_name || nft?.name || 'This Genesis mouse').trim();
+  return showGenesisFreezerConfirmModal(
+    '🧀 Road to 2K Mouse — Not Freezer Eligible',
+    `${mouseName} is a Road to 2K (1,001+) Genesis mint, so it cannot be placed into a Freezer slot. Only Road to 1K Genesis mice can freeze for daily dSPOINC rewards — however, your Road to 2K mice still boost your total Genesis Holder Tier, unlock #🧀-alpha-signals, and grant access to Chapters 2–6 Mouse Missions.`,
+    'Got It',
+    {
+      hideCancel: true,
+      links: [
+        {
+          href: 'mouse-checker.html',
+          label: '🔍 Open Mouse Checker →',
+          className: 'inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-500/15 px-3.5 py-2 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/25'
+        },
+        {
+          href: 'mint.html',
+          label: '🧬 Mint Road to 2K →',
+          className: 'inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/15 px-3.5 py-2 text-xs font-black text-amber-100 transition hover:bg-amber-500/25'
+        }
+      ]
+    }
+  );
 }
 
 /**
@@ -3267,6 +3384,15 @@ function toggleGenesisFreezerAvailableMouse(tokenKey) {
     return;
   }
 
+  const availableNfts = Array.isArray(genesisMouseFreezerPreview?.available_nfts)
+    ? genesisMouseFreezerPreview.available_nfts
+    : [];
+  const matchedNft = availableNfts.find(nft => getGenesisFreezerNftKey(nft) === safeTokenKey);
+  if (matchedNft && matchedNft.first_1k_eligible === false) {
+    showRoadTo2kFreezerBlockedModal(matchedNft);
+    return;
+  }
+
   if (selectedGenesisFreezerTokenKeys.has(safeTokenKey)) {
     selectedGenesisFreezerTokenKeys.clear();
     rerenderGenesisMouseFreezerPreviewSafely();
@@ -3301,6 +3427,10 @@ function selectAllVisibleGenesisFreezerAvailableMice() {
   const searchQuery = String(genesisFreezerAvailableSearch || '').trim().toLowerCase();
 
   const firstVisibleNft = availableNfts.find(nft => {
+    if (nft?.first_1k_eligible === false) {
+      return false;
+    }
+
     if (!searchQuery) {
       return true;
     }
@@ -3312,6 +3442,14 @@ function selectAllVisibleGenesisFreezerAvailableMice() {
       nft.wallet
     ].some(value => String(value || '').toLowerCase().includes(searchQuery));
   });
+
+  if (!firstVisibleNft) {
+    const firstBlockedNft = availableNfts.find(nft => nft?.first_1k_eligible === false);
+    if (firstBlockedNft) {
+      showRoadTo2kFreezerBlockedModal(firstBlockedNft);
+    }
+    return;
+  }
 
   selectedGenesisFreezerTokenKeys.clear();
 
@@ -3755,6 +3893,13 @@ async function sendGenesisFreezerMemoTransaction(messageOrMessages, expectedWall
  * Solana Memo transaction and sends only memo_signature to the backend.
  */
 async function freezeSelectedGenesisMice() {
+  const selectedNfts = getSelectedGenesisFreezerAvailableMice();
+  const blockedRoadTo2kNft = selectedNfts.find(nft => nft?.first_1k_eligible === false);
+  if (blockedRoadTo2kNft) {
+    await showRoadTo2kFreezerBlockedModal(blockedRoadTo2kNft);
+    return;
+  }
+
   if (isGenesisFreezerLocalhost()) {
     await freezeSelectedGenesisMiceLocal();
     return;
@@ -4651,6 +4796,24 @@ One freezer slot can hold one Genesis mouse. The NFT stays in your wallet while 
           <div class="font-black text-amber-100">Safe Preview Mode</div>
           <div class="mt-2 text-amber-100/80">
             Freeze, Claim, and Unfreeze are still in preview mode while final wallet confirmation is being prepared.
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 rounded-2xl border border-cyan-300/25 bg-gradient-to-r from-cyan-950/45 via-slate-900/75 to-amber-950/40 p-4">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div class="min-w-0 flex-1 text-xs md:text-sm text-slate-200 leading-relaxed">
+            <span class="font-black text-cyan-200">❄️ Road to 1K vs. 🧀 Road to 2K Freezer Rules:</span>
+            Only <strong class="text-cyan-200">Road to 1K</strong> Genesis mice can freeze in Freezer slots for daily dSPOINC rewards.
+            <strong class="text-amber-200">Road to 2K (1,001+)</strong> mice cannot be frozen in a slot, but still boost your total Genesis Holder Tier, unlock <strong class="text-amber-200">#🧀-alpha-signals</strong>, and open <strong class="text-amber-200">Chapters 2–6 Mouse Missions</strong>.
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="mouse-checker.html" class="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-500/15 px-3.5 py-2 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/25">
+              🔍 Mouse Checker →
+            </a>
+            <a href="mint.html" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/15 px-3.5 py-2 text-xs font-black text-amber-100 transition hover:bg-amber-500/25">
+              🧬 Mint Road to 2K →
+            </a>
           </div>
         </div>
       </div>
@@ -5579,11 +5742,11 @@ if (activeStakes.length === 0) {
     : `${stake.freeze_duration_months} months`;
   const displayReward = isV2Stake ? finalRewardAmount : Number(stake.expected_reward || 0);
   const cardClass = isV2Stake
-    ? 'stake-card stake-v2-card rounded-xl p-4 border'
-    : 'stake-card rounded-xl p-4 border border-blue-400/30';
+    ? 'stake-card stake-v2-card rounded-xl border group'
+    : 'stake-card rounded-xl border border-blue-400/30 group';
   const progressClass = isV2Stake
-    ? 'progress-bar bg-gradient-to-r from-yellow-400 via-orange-400 to-yellow-200 h-2 rounded-full'
-    : 'progress-bar bg-gradient-to-r from-blue-500 to-cyan-500 h-2 rounded-full';
+    ? 'progress-bar bg-gradient-to-r from-yellow-400 via-orange-400 to-yellow-200 h-1.5 rounded-full'
+    : 'progress-bar bg-gradient-to-r from-blue-500 to-cyan-500 h-1.5 rounded-full';
   const rewardPanelClass = isV2Stake
     ? 'mt-3 rounded-lg bg-yellow-500/10 border border-yellow-300/20 px-3 py-2'
     : 'mt-3 rounded-lg bg-cyan-500/10 border border-cyan-400/20 px-3 py-2';
@@ -5591,45 +5754,52 @@ if (activeStakes.length === 0) {
   const rewardValueClass = isV2Stake ? 'text-lg font-bold text-yellow-100' : 'text-lg font-bold text-cyan-100';
 
   return `
-    <div class="${cardClass}">
-      ${isV2Stake ? `
-        <div class="mb-3 flex flex-wrap items-center gap-2">
-          <span class="stake-v2-badge">🧬 Season 13 V2</span>
-          <span class="stake-v2-boost-badge">⚡ ${genesisMultiplier.toFixed(2)}x Boost</span>
-        </div>
-      ` : ''}
-
-      <div class="flex justify-between items-start mb-3">
-        <div>
-          <div class="${isV2Stake ? 'text-lg font-bold text-yellow-100' : 'text-lg font-bold text-blue-100'}">
+    <details class="${cardClass}">
+      <summary class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 cursor-pointer list-none select-none">
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <span class="${isV2Stake ? 'text-sm md:text-base font-black text-yellow-100' : 'text-sm md:text-base font-black text-blue-100'}">
             Stake #${stakeId}${isV2Stake ? ' ✨' : ''}
+          </span>
+          ${isV2Stake ? `
+            <span class="stake-v2-badge text-[0.65rem] px-2 py-0.5">🧬 V2</span>
+            <span class="stake-v2-boost-badge text-[0.65rem] px-2 py-0.5">⚡ ${genesisMultiplier.toFixed(2)}x</span>
+          ` : ''}
+          <span class="text-sm font-black ${isV2Stake ? 'text-yellow-200' : 'text-cyan-200'}">
+            ${stake.amount.toLocaleString()} <span class="text-[0.7rem] font-semibold opacity-80">dSPOINC</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 ml-auto">
+          <div class="hidden sm:flex items-center gap-2">
+            <div class="w-20 bg-gray-700 rounded-full h-1.5 overflow-hidden">
+              <div class="${progressClass}" style="width: ${progress}%"></div>
+            </div>
+            <span class="text-xs text-gray-300 whitespace-nowrap">${daysRemaining}d left</span>
           </div>
-          <div class="${isV2Stake ? 'text-sm text-yellow-200/80' : 'text-sm text-blue-300'}">
-            Frozen: ${frozenDate.toLocaleDateString()}
-          </div>
+          <span class="text-xs font-bold ${isV2Stake ? 'text-yellow-200' : 'text-cyan-200'} whitespace-nowrap">
+            +${displayReward.toLocaleString()} dSPOINC
+          </span>
+          <span class="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[0.7rem] font-bold text-slate-200 group-open:hidden">
+            ▾ Details
+          </span>
+          <span class="hidden rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[0.7rem] font-bold text-slate-100 group-open:inline-flex">
+            ▴ Hide
+          </span>
+        </div>
+      </summary>
+
+      <div class="px-4 pb-4 pt-2 border-t ${isV2Stake ? 'border-yellow-300/20' : 'border-blue-400/20'}">
+        <div class="flex flex-wrap justify-between items-center gap-2 text-xs mb-2">
+          <span class="${isV2Stake ? 'text-yellow-200/80' : 'text-blue-300'}">
+            Frozen: ${frozenDate.toLocaleDateString()} · Duration: ${displayDuration}
+          </span>
+          <span class="text-gray-300">
+            Unfreeze: ${unfreezeDate.toLocaleDateString()} (${daysRemaining} days remaining)
+          </span>
         </div>
 
-        <div class="text-right">
-          <div class="${isV2Stake ? 'text-2xl font-bold text-yellow-100' : 'text-2xl font-bold text-cyan-100'}">
-            ${stake.amount.toLocaleString()}
-          </div>
-          <div class="${isV2Stake ? 'text-xs text-yellow-300' : 'text-xs text-cyan-400'}">dSPOINC</div>
-        </div>
-      </div>
-
-      <div class="mb-3">
-        <div class="flex justify-between text-sm mb-1">
-          <span class="${isV2Stake ? 'text-yellow-200' : 'text-blue-300'}">Duration: ${displayDuration}</span>
-          <span class="${isV2Stake ? 'text-yellow-200' : 'text-blue-300'}">Reward: ${displayReward.toLocaleString()} dSPOINC</span>
-        </div>
-
-        <div class="w-full bg-gray-700 rounded-full h-2">
-          <div class="${progressClass}" style="width: ${progress}%"></div>
-        </div>
-
-        <div class="flex justify-between text-xs text-gray-400 mt-1">
-          <span>Unfreeze: ${unfreezeDate.toLocaleDateString()}</span>
-          <span>${daysRemaining} days remaining</span>
+        <div class="w-full bg-gray-700 rounded-full h-2 mb-3">
+          <div class="${progressClass.replace('h-1.5', 'h-2')}" style="width: ${progress}%"></div>
         </div>
 
         <div class="${rewardPanelClass}">
@@ -5668,15 +5838,15 @@ if (activeStakes.length === 0) {
             This stake uses the stored Genesis multiplier and Season 13 V2 reward structure.
           </div>
         ` : ''}
-      </div>
 
-      <div class="${isV2Stake ? 'mt-4 pt-4 border-t border-yellow-300/20' : 'mt-4 pt-4 border-t border-blue-400/20'}">
-        <button onclick="showUnstakeModal(${stakeId}, ${stake.amount}, ${penaltyAmount}, ${returnedAmount}, ${displayReward})" 
-                class="w-full bg-red-600/20 hover:bg-red-600/30 border border-red-500/50 text-red-300 px-4 py-2 rounded-lg transition-all font-semibold text-sm">
-          ⚠️ Unstake Early (15% Penalty)
-        </button>
+        <div class="${isV2Stake ? 'mt-4 pt-3 border-t border-yellow-300/20' : 'mt-4 pt-3 border-t border-blue-400/20'}">
+          <button onclick="showUnstakeModal(${stakeId}, ${stake.amount}, ${penaltyAmount}, ${returnedAmount}, ${displayReward})"
+                  class="w-full bg-red-600/20 hover:bg-red-600/30 border border-red-500/50 text-red-300 px-4 py-2 rounded-lg transition-all font-semibold text-sm">
+            ⚠️ Unstake Early (15% Penalty)
+          </button>
+        </div>
       </div>
-    </div>
+    </details>
   `;
 }).join('');
 
@@ -5811,6 +5981,13 @@ if (activeStakes.length === 0) {
 function showConfirmStakeModal() {
   const amount = parseInt(document.getElementById('stake-amount').value);
   const statusDiv = document.getElementById('stake-status');
+
+  if (!isStakeLabLoggedIn) {
+    statusDiv.className = 'mt-4 p-4 bg-indigo-950/60 border border-indigo-400/40 rounded-xl text-indigo-100 flex flex-wrap items-center justify-between gap-3';
+    statusDiv.innerHTML = '<span>🔐 Please login with Discord first to stake your dSPOINC.</span><a href="/api/discord-login.php?redirect=%2Fstake-lab.html" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-black text-white">🔑 Login with Discord</a>';
+    statusDiv.classList.remove('hidden');
+    return;
+  }
 
   if (!amount || amount < 100) {
     statusDiv.className = 'mt-4 p-4 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200';
@@ -6243,18 +6420,17 @@ statusDiv.classList.remove('hidden');
 
     // Initialize page
     async function initPage() {
-      // Check access first
+      // Check access first (allow guest preview mode when logged out)
       const hasAccess = await checkAccess();
-      
-      if (!hasAccess) {
-        document.getElementById('access-denied').style.display = 'flex';
-        document.getElementById('main-content').style.display = 'none';
-        return;
-      }
+      isStakeLabLoggedIn = Boolean(hasAccess);
 
-      // Show main content
       document.getElementById('access-denied').style.display = 'none';
       document.getElementById('main-content').style.display = 'block';
+
+      const guestBanner = document.getElementById('stake-lab-guest-login-banner');
+      if (guestBanner) {
+        guestBanner.classList.toggle('hidden', isStakeLabLoggedIn);
+      }
 
       // Set up duration buttons
       document.querySelectorAll('.duration-btn').forEach(btn => {
@@ -6312,9 +6488,16 @@ document.getElementById('confirm-stake-modal').addEventListener('click', (event)
       });
 
       // Load initial data
-      await loadStakingStats();
-await loadStakes();
-await loadGenesisMouseFreezerPreview();
+      if (isStakeLabLoggedIn) {
+        await loadStakingStats();
+        await loadStakes();
+      } else {
+        const activeContainer = document.getElementById('active-stakes-list');
+        if (activeContainer) {
+          activeContainer.innerHTML = '<div class="text-center py-6 text-slate-300 text-sm">🔐 <a href="/api/discord-login.php?redirect=%2Fstake-lab.html" class="underline font-bold text-indigo-300 hover:text-indigo-200">Login with Discord</a> to view and manage your active dSPOINC stakes.</div>';
+        }
+      }
+      await loadGenesisMouseFreezerPreview();
       updateRewardPreview();
     }
 
