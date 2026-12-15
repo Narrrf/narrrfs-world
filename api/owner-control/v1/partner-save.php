@@ -15,6 +15,27 @@ try {
     $input = json_decode((string)file_get_contents('php://input'), true, 16, JSON_THROW_ON_ERROR);
     if (!is_array($input)) throw new JsonException('Invalid JSON body.');
     $db = new SQLite3(getDatabasePath(), SQLITE3_OPEN_READWRITE);
+    $action = (string)($input['action'] ?? '');
+    if ($action === 'set_intake_enabled') {
+        $enabled = narrrfs_owner_partner_bool($input['enabled'] ?? false, 'enabled') === 1;
+        $intake = narrrfs_partner_intake_set_enabled($db, $enabled, $actor);
+        echo json_encode([
+            'success' => true, 'capability' => 'owner_control_partner_management_save',
+            'version' => 1, 'writes' => true,
+        ] + $intake, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($action === 'update_submission_status') {
+        $sid = filter_var($input['submission_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $pid = isset($input['approved_partner_id']) ? filter_var($input['approved_partner_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+        if (!is_int($sid)) throw new OwnerPartnerManagementException(400, 'invalid_submission_id');
+        $updated = narrrfs_partner_intake_set_status($db, $sid, (string)($input['status'] ?? ''), is_int($pid) ? $pid : null);
+        echo json_encode([
+            'success' => true, 'capability' => 'owner_control_partner_management_save',
+            'version' => 1, 'writes' => true,
+        ] + $updated, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $result = narrrfs_owner_partner_save($db, $input, $actor);
     echo json_encode([
         'success' => true, 'capability' => 'owner_control_partner_management_save',

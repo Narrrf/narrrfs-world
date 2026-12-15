@@ -370,3 +370,189 @@ function narrrfs_owner_partner_store_media(array $file, string $slot, ?callable 
     if(file_exists($target)||!$move($tmp,$target)||!is_file($target)||(int)filesize($target)<1)throw new RuntimeException('partner_media_write_failed');
     return $filename;
 }
+
+/** Ensure Partner 2027 intake tables exist on writable DB connections. */
+function narrrfs_partner_intake_ensure_schema(SQLite3 $db): void
+{
+    $db->exec(<<<'SQL'
+CREATE TABLE IF NOT EXISTS tbl_partner_intake_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    intake_enabled INTEGER NOT NULL DEFAULT 0,
+    updated_by TEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+INSERT OR IGNORE INTO tbl_partner_intake_settings (id, intake_enabled) VALUES (1, 0);
+CREATE TABLE IF NOT EXISTS tbl_partner_submissions (
+    submission_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    partner_name TEXT NOT NULL,
+    partner_slug TEXT NOT NULL,
+    partner_type TEXT NOT NULL,
+    short_description TEXT NOT NULL,
+    long_description TEXT DEFAULT '',
+    website_url TEXT DEFAULT '',
+    discord_url TEXT DEFAULT '',
+    twitter_url TEXT DEFAULT '',
+    youtube_url TEXT DEFAULT '',
+    additional_info TEXT DEFAULT '',
+    contact_handle TEXT DEFAULT '',
+    logo_filename TEXT DEFAULT '',
+    banner_filename TEXT DEFAULT '',
+    gallery_images TEXT DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'pending',
+    approved_partner_id INTEGER DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME DEFAULT NULL
+);
+SQL);
+}
+
+function narrrfs_partner_intake_table_exists(SQLite3 $db, string $table): bool
+{
+    $stmt = $db->prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :name LIMIT 1");
+    $stmt->bindValue(':name', $table, SQLITE3_TEXT);
+    $row = narrrfs_owner_partner_one($stmt);
+    $stmt->close();
+    return $row !== null;
+}
+
+function narrrfs_partner_intake_is_enabled(SQLite3 $db): bool
+{
+    if (!narrrfs_partner_intake_table_exists($db, 'tbl_partner_intake_settings')) {
+        return false;
+    }
+    $val = $db->querySingle('SELECT intake_enabled FROM tbl_partner_intake_settings WHERE id = 1');
+    return (int)$val === 1;
+}
+
+/** @return array{intake_enabled:bool,updated_at:string} */
+function narrrfs_partner_intake_set_enabled(SQLite3 $db, bool $enabled, string $actor): array
+{
+    narrrfs_owner_partner_actor($actor);
+    narrrfs_partner_intake_ensure_schema($db);
+    $stmt = $db->prepare('UPDATE tbl_partner_intake_settings SET intake_enabled = :enabled, updated_by = :actor, updated_at = CURRENT_TIMESTAMP WHERE id = 1');
+    $stmt->bindValue(':enabled', $enabled ? 1 : 0, SQLITE3_INTEGER);
+    $stmt->bindValue(':actor', $actor, SQLITE3_TEXT);
+    $stmt->execute();
+    $stmt->close();
+    $updatedAt = (string)($db->querySingle('SELECT updated_at FROM tbl_partner_intake_settings WHERE id = 1') ?: '');
+    return ['intake_enabled' => $enabled, 'updated_at' => $updatedAt];
+}
+
+/** @return array{intake_enabled:bool,submissions:list<array<string,mixed>>} */
+function narrrfs_partner_intake_list(SQLite3 $db): array
+{
+    $enabled = narrrfs_partner_intake_is_enabled($db);
+    if (!narrrfs_partner_intake_table_exists($db, 'tbl_partner_submissions')) {
+        return ['intake_enabled' => $enabled, 'submissions' => []];
+    }
+    $res = $db->query("SELECT submission_id, partner_name, partner_slug, partner_type, short_description, long_description, website_url, discord_url, twitter_url, youtube_url, additional_info, contact_handle, logo_filename, banner_filename, gallery_images, status, approved_partner_id, created_at, reviewed_at FROM tbl_partner_submissions WHERE status != 'archived' ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, submission_id DESC LIMIT 100");
+    $rows = [];
+    while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
+        $rows[] = [
+            'submission_id' => (int)$row['submission_id'],
+            'partner_name' => (string)$row['partner_name'],
+            'partner_slug' => (string)$row['partner_slug'],
+            'partner_type' => (string)$row['partner_type'],
+            'short_description' => (string)$row['short_description'],
+            'long_description' => (string)($row['long_description'] ?? ''),
+            'website_url' => (string)($row['website_url'] ?? ''),
+            'discord_url' => (string)($row['discord_url'] ?? ''),
+            'twitter_url' => (string)($row['twitter_url'] ?? ''),
+            'youtube_url' => (string)($row['youtube_url'] ?? ''),
+            'additional_info' => (string)($row['additional_info'] ?? ''),
+            'contact_handle' => (string)($row['contact_handle'] ?? ''),
+            'logo_filename' => (string)($row['logo_filename'] ?? ''),
+            'banner_filename' => (string)($row['banner_filename'] ?? ''),
+            'gallery_images' => json_decode((string)($row['gallery_images'] ?? '[]'), true) ?: [],
+            'status' => (string)$row['status'],
+            'approved_partner_id' => $row['approved_partner_id'] !== null ? (int)$row['approved_partner_id'] : null,
+            'created_at' => (string)($row['created_at'] ?? ''),
+            'reviewed_at' => (string)($row['reviewed_at'] ?? ''),
+        ];
+    }
+    $res->finalize();
+    return ['intake_enabled' => $enabled, 'submissions' => $rows];
+}
+
+function narrrfs_partner_intake_extract_youtube_id(string $raw): ?string
+{
+    $v = trim($raw);
+    if ($v === '') return null;
+    if (preg_match('/^[A-Za-z0-9_-]{6,20}$/D', $v) === 1) return $v;
+    if (preg_match('~(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/)([A-Za-z0-9_-]{6,20})~i', $v, $m) === 1) {
+        return $m[1];
+    }
+    throw new OwnerPartnerManagementException(400, 'invalid_youtube_gallery_url');
+}
+
+/** @return array<string,mixed> */
+function narrrfs_partner_intake_submit(SQLite3 $db, array $input): array
+{
+    narrrfs_partner_intake_ensure_schema($db);
+    if (!narrrfs_partner_intake_is_enabled($db)) {
+        throw new OwnerPartnerManagementException(403, 'partner_intake_closed');
+    }
+    $name = narrrfs_owner_partner_text($input, 'partner_name', 1, 160);
+    $rawSlug = trim((string)($input['partner_slug'] ?? ''));
+    if ($rawSlug === '') {
+        $rawSlug = trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
+        if ($rawSlug === '') $rawSlug = 'partner-' . bin2hex(random_bytes(3));
+    }
+    $slug = narrrfs_owner_partner_slug(substr($rawSlug, 0, 80));
+    $type = narrrfs_owner_partner_text($input, 'partner_type', 1, 80);
+    $shortDesc = narrrfs_owner_partner_text($input, 'short_description', 1, 600, true);
+    $longDesc = narrrfs_owner_partner_optional_text($input, 'long_description', 5000, true);
+    $websiteUrl = narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'website_url', 500), 'website_url');
+    $discordUrl = narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'discord_url', 500), 'discord_url');
+    $twitterUrl = narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'twitter_url', 500), 'twitter_url');
+    $youtubeUrl = narrrfs_owner_partner_url(narrrfs_owner_partner_optional_text($input, 'youtube_url', 500), 'youtube_url');
+    $additionalInfo = narrrfs_owner_partner_optional_text($input, 'additional_info', 2000, true);
+    $contactHandle = narrrfs_owner_partner_optional_text($input, 'contact_handle', 120);
+    $logoFilename = ($input['logo_filename'] ?? '') === '' ? '' : narrrfs_owner_partner_image_filename($input['logo_filename']);
+    $bannerFilename = ($input['banner_filename'] ?? '') === '' ? '' : narrrfs_owner_partner_image_filename($input['banner_filename']);
+    $gallery = narrrfs_owner_partner_gallery($input['gallery_items'] ?? []);
+
+    $stmt = $db->prepare('INSERT INTO tbl_partner_submissions (partner_name,partner_slug,partner_type,short_description,long_description,website_url,discord_url,twitter_url,youtube_url,additional_info,contact_handle,logo_filename,banner_filename,gallery_images,status) VALUES (:partner_name,:partner_slug,:partner_type,:short_description,:long_description,:website_url,:discord_url,:twitter_url,:youtube_url,:additional_info,:contact_handle,:logo_filename,:banner_filename,:gallery_images,\'pending\')');
+    $stmt->bindValue(':partner_name', $name, SQLITE3_TEXT);
+    $stmt->bindValue(':partner_slug', $slug, SQLITE3_TEXT);
+    $stmt->bindValue(':partner_type', $type, SQLITE3_TEXT);
+    $stmt->bindValue(':short_description', $shortDesc, SQLITE3_TEXT);
+    $stmt->bindValue(':long_description', $longDesc, SQLITE3_TEXT);
+    $stmt->bindValue(':website_url', $websiteUrl, SQLITE3_TEXT);
+    $stmt->bindValue(':discord_url', $discordUrl, SQLITE3_TEXT);
+    $stmt->bindValue(':twitter_url', $twitterUrl, SQLITE3_TEXT);
+    $stmt->bindValue(':youtube_url', $youtubeUrl, SQLITE3_TEXT);
+    $stmt->bindValue(':additional_info', $additionalInfo, SQLITE3_TEXT);
+    $stmt->bindValue(':contact_handle', $contactHandle, SQLITE3_TEXT);
+    $stmt->bindValue(':logo_filename', $logoFilename, SQLITE3_TEXT);
+    $stmt->bindValue(':banner_filename', $bannerFilename, SQLITE3_TEXT);
+    $stmt->bindValue(':gallery_images', json_encode($gallery, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), SQLITE3_TEXT);
+    $stmt->execute();
+    $stmt->close();
+
+    return [
+        'submission_id' => (int)$db->lastInsertRowID(),
+        'partner_name' => $name,
+        'partner_slug' => $slug,
+        'status' => 'pending',
+    ];
+}
+
+/** @return array{submission_id:int,status:string,approved_partner_id:?int} */
+function narrrfs_partner_intake_set_status(SQLite3 $db, int $submissionId, string $status, ?int $approvedPartnerId = null): array
+{
+    if ($submissionId < 1 || !in_array($status, ['pending', 'approved', 'archived'], true)) {
+        throw new OwnerPartnerManagementException(400, 'invalid_submission_status');
+    }
+    narrrfs_partner_intake_ensure_schema($db);
+    $stmt = $db->prepare('UPDATE tbl_partner_submissions SET status = :status, approved_partner_id = COALESCE(:pid, approved_partner_id), reviewed_at = CURRENT_TIMESTAMP WHERE submission_id = :id');
+    $stmt->bindValue(':status', $status, SQLITE3_TEXT);
+    $stmt->bindValue(':pid', $approvedPartnerId, $approvedPartnerId === null ? SQLITE3_NULL : SQLITE3_INTEGER);
+    $stmt->bindValue(':id', $submissionId, SQLITE3_INTEGER);
+    $stmt->execute();
+    $stmt->close();
+    if ($db->changes() < 1) {
+        throw new OwnerPartnerManagementException(404, 'submission_not_found');
+    }
+    return ['submission_id' => $submissionId, 'status' => $status, 'approved_partner_id' => $approvedPartnerId];
+}

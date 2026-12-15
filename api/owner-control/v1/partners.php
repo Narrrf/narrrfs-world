@@ -20,10 +20,11 @@ try {
     $db = new SQLite3($path, SQLITE3_OPEN_READONLY);
     if (!$db->exec('PRAGMA query_only = ON')) throw new RuntimeException('Read-only enforcement unavailable.');
     $result = narrrfs_owner_partner_list($db, $_GET);
+    $intake = (($_GET['include_intake'] ?? '') === '1') ? narrrfs_partner_intake_list($db) : [];
     echo json_encode([
         'success' => true, 'capability' => 'owner_control_partner_management_read',
         'version' => 1, 'writes' => false,
-    ] + $result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    ] + $result + $intake, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 } catch (OwnerPartnerManagementException $e) {
     http_response_code($e->status);
     echo json_encode(['success' => false, 'error' => $e->publicCode]);

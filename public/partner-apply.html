@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>🤝 2027 Partner Intake Form — Narrrf's World</title>
+  <link rel="icon" type="image/png" href="favicon-phantom.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="winter-theme.css?v=20261126-winter-v3" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at top, #13233b 0%, #09111e 60%, #050912 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .intake-card {
+      background: linear-gradient(180deg, rgba(12, 24, 38, .96), rgba(8, 15, 28, .98));
+      border: 1px solid rgba(56, 189, 248, .32);
+      border-radius: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+    }
+    .field-input {
+      width: 100%;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, .85);
+      border: 1px solid rgba(148, 163, 184, .28);
+      padding: 10px 14px;
+      color: #f8fafc;
+      font-size: .95rem;
+    }
+    .field-input:focus {
+      outline: none;
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, .18);
+    }
+    @media (max-width: 640px) {
+      input, textarea, select, button { font-size: 16px; min-height: 44px; }
+    }
+  </style>
+</head>
+<body class="winter-theme">
+  <header class="border-b border-yellow-400/20 bg-slate-950/75 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <a href="partners.html" class="text-yellow-300 font-black text-lg tracking-wide flex items-center gap-2">
+        <span>🤝</span><span>Narrrf's World · 2027 Partner Intake</span>
+      </a>
+      <nav class="flex flex-wrap gap-3 text-sm font-semibold text-slate-200">
+        <a href="index.html" class="hover:text-yellow-300">🏠 Home</a>
+        <a href="partners.html" class="hover:text-yellow-300">🌐 View Partners Page</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-8">
+    <section class="text-center mb-7">
+      <p class="text-xs uppercase tracking-[0.22em] text-cyan-300 font-bold mb-2">NARRRFS WORLD · PARTNER NETWORK 2027</p>
+      <h1 class="text-3xl md:text-5xl font-black text-white mb-3">Partner Directory Update</h1>
+      <p class="text-slate-300 text-sm md:text-base max-w-2xl mx-auto">
+        Submit your updated 2027 project details, links, and media assets for <strong class="text-yellow-300">partners.html</strong>.
+        All submissions are reviewed by Narrrf before going live.
+      </p>
+    </section>
+
+    <div id="loadingBox" class="intake-card p-8 text-center text-slate-300">
+      Checking Partner Intake availability…
+    </div>
+
+    <section id="closedBox" class="intake-card p-8 text-center hidden border-amber-400/40">
+      <div class="text-5xl mb-3">🔒</div>
+      <h2 class="text-2xl font-black text-amber-300 mb-2">2027 Partner Form Currently Closed</h2>
+      <p class="text-slate-300 text-sm max-w-md mx-auto mb-5">
+        This invitation-only intake form is currently paused. If you are a Narrrf's World partner with updates for 2027, ping Narrrf in Discord so we can open it for your submission.
+      </p>
+      <a href="partners.html" class="inline-flex items-center justify-center rounded-xl bg-yellow-400 text-slate-950 font-black px-5 py-2.5 hover:bg-yellow-300">
+        ← Back to Partners
+      </a>
+    </section>
+
+    <section id="successBox" class="intake-card p-8 text-center hidden border-emerald-400/50">
+      <div class="text-5xl mb-3">✅</div>
+      <h2 class="text-2xl font-black text-emerald-300 mb-2">Submission Received!</h2>
+      <p id="successMsg" class="text-slate-200 text-sm max-w-md mx-auto mb-5"></p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a href="partners.html" class="inline-flex items-center justify-center rounded-xl bg-yellow-400 text-slate-950 font-black px-5 py-2.5 hover:bg-yellow-300">
+          🌐 View Partners Page
+        </a>
+        <button id="submitAnotherBtn" type="button" class="rounded-xl border border-slate-600 bg-slate-900 px-5 py-2.5 text-sm font-bold text-slate-200 hover:border-yellow-300">
+          Submit Another Update
+        </button>
+      </div>
+    </section>
+
+    <form id="intakeForm" class="intake-card p-6 md:p-8 space-y-5 hidden" enctype="multipart/form-data">
+      <!-- Silent anti-spam honeypot -->
+      <div class="hidden" aria-hidden="true">
+        <label>Company Fax <input type="text" name="company_fax" tabindex="-1" autocomplete="off" /></label>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="partnerName">Partner / Project Name *</label>
+          <input id="partnerName" name="partner_name" type="text" maxlength="160" required class="field-input" placeholder="e.g. Bear or Bulls / Nightfox" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="partnerType">Category / Partner Type *</label>
+          <input id="partnerType" name="partner_type" type="text" maxlength="80" required class="field-input" placeholder="e.g. Game, NFT Collection, Community, Brand" />
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="partnerSlug">URL Slug (auto-filled)</label>
+          <input id="partnerSlug" name="partner_slug" type="text" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" class="field-input" placeholder="bear-or-bulls" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="contactHandle">Your Discord / X Contact</label>
+          <input id="contactHandle" name="contact_handle" type="text" maxlength="120" class="field-input" placeholder="e.g. @yourhandle (for follow-up)" />
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-300" for="shortDescription">Short Card Description * (max 600 chars)</label>
+          <span id="shortCount" class="text-xs text-slate-400">0 / 600</span>
+        </div>
+        <textarea id="shortDescription" name="short_description" rows="2" maxlength="600" required class="field-input" placeholder="1–2 punchy sentences shown on your main card on partners.html…"></textarea>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-300" for="longDescription">Full Story / Long Description (max 5,000 chars)</label>
+          <span id="longCount" class="text-xs text-slate-400">0 / 5000</span>
+        </div>
+        <textarea id="longDescription" name="long_description" rows="4" maxlength="5000" class="field-input" placeholder="Full project overview, 2027 roadmap, lore, and what our communities build together…"></textarea>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="websiteUrl">Website URL (HTTPS)</label>
+          <input id="websiteUrl" name="website_url" type="url" maxlength="500" class="field-input" placeholder="https://…" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="discordUrl">Discord Invite URL (HTTPS)</label>
+          <input id="discordUrl" name="discord_url" type="url" maxlength="500" class="field-input" placeholder="https://discord.gg/…" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="twitterUrl">X / Twitter URL (HTTPS)</label>
+          <input id="twitterUrl" name="twitter_url" type="url" maxlength="500" class="field-input" placeholder="https://x.com/…" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5" for="youtubeUrl">YouTube Channel / Trailer URL (HTTPS)</label>
+          <input id="youtubeUrl" name="youtube_url" type="url" maxlength="500" class="field-input" placeholder="https://youtube.com/…" />
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-300" for="additionalInfo">2027 Collab Perks &amp; Additional Info (max 2,000 chars)</label>
+          <span id="addCount" class="text-xs text-slate-400">0 / 2000</span>
+        </div>
+        <textarea id="additionalInfo" name="additional_info" rows="2" maxlength="2000" class="field-input" placeholder="Holder perks, weekly events, game bridges, mint dates, or special notes…"></textarea>
+      </div>
+
+      <div class="rounded-2xl border border-slate-700/80 bg-slate-950/60 p-4 space-y-4">
+        <h3 class="text-sm font-black uppercase tracking-wider text-yellow-300">🖼️ Media Assets (Optional)</h3>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1" for="logoFile">Logo Image (PNG/JPG/GIF/WebP · max 5 MB)</label>
+            <input id="logoFile" name="logo_file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="field-input text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1" for="bannerFile">Banner Image (PNG/JPG/GIF/WebP · max 5 MB)</label>
+            <input id="bannerFile" name="banner_file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="field-input text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1" for="galleryFiles">Gallery Images or Videos (up to 7 items · Image ≤ 5 MB, MP4/WebM ≤ 25 MB)</label>
+          <input id="galleryFiles" name="gallery_files[]" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" class="field-input text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1" for="galleryYoutube">Or Paste YouTube Links for Gallery (one per line, counts toward max 7)</label>
+          <textarea id="galleryYoutube" name="gallery_youtube_urls" rows="2" class="field-input text-xs" placeholder="https://youtu.be/…"></textarea>
+        </div>
+      </div>
+
+      <div id="formError" class="hidden rounded-xl border border-red-400/50 bg-red-500/15 px-4 py-3 text-sm text-red-200"></div>
+
+      <button id="submitBtn" type="submit" class="w-full rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-400 hover:from-yellow-300 hover:to-amber-300 text-slate-950 font-black py-3.5 text-base shadow-xl transition">
+        🚀 Submit 2027 Partner Info →
+      </button>
+    </form>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = id => document.getElementById(id);
+      const loadingBox = $('loadingBox');
+      const closedBox = $('closedBox');
+      const successBox = $('successBox');
+      const form = $('intakeForm');
+      const errBox = $('formError');
+      let slugManuallyEdited = false;
+
+      $('partnerSlug').addEventListener('input', () => { slugManuallyEdited = true; });
+      $('partnerName').addEventListener('input', e => {
+        if (slugManuallyEdited) return;
+        $('partnerSlug').value = String(e.target.value || '')
+          .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+      });
+
+      const bindCount = (inputId, labelId, max) => {
+        const el = $(inputId), out = $(labelId);
+        el.addEventListener('input', () => { out.textContent = `${el.value.length} / ${max}`; });
+      };
+      bindCount('shortDescription', 'shortCount', 600);
+      bindCount('longDescription', 'longCount', 5000);
+      bindCount('additionalInfo', 'addCount', 2000);
+
+      async function checkStatus() {
+        try {
+          const res = await fetch('/api/user/partner-intake.php', { cache: 'no-store' });
+          const json = await res.json();
+          loadingBox.classList.add('hidden');
+          if (res.ok && json.success && json.intake_enabled === true) {
+            form.classList.remove('hidden');
+          } else {
+            closedBox.classList.remove('hidden');
+          }
+        } catch {
+          loadingBox.classList.add('hidden');
+          closedBox.classList.remove('hidden');
+        }
+      }
+
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        errBox.classList.add('hidden');
+        const btn = $('submitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Uploading & Submitting…';
+        try {
+          const fd = new FormData(form);
+          const res = await fetch('/api/user/partner-intake.php', { method: 'POST', body: fd });
+          const json = await res.json();
+          if (!res.ok || !json.success) {
+            const msgMap = {
+              partner_intake_closed: 'The 2027 partner intake form was just closed by the team.',
+              invalid_website_url: 'Website URL must start with https://',
+              invalid_discord_url: 'Discord URL must start with https://',
+              invalid_twitter_url: 'X/Twitter URL must start with https://',
+              invalid_youtube_url: 'YouTube URL must start with https://',
+              invalid_youtube_gallery_url: 'One of the gallery YouTube links is invalid.',
+              invalid_gallery_items: 'Maximum 7 gallery items allowed.',
+              media_too_large: 'One uploaded file exceeds the size limit (5 MB image / 25 MB video).',
+              invalid_media: 'Unsupported media file type.',
+              invalid_image: 'Uploaded image could not be verified (max 4096x4096).',
+            };
+            throw new Error(msgMap[json.error] || `Submission failed (${json.error || res.status}).`);
+          }
+          form.classList.add('hidden');
+          $('successMsg').textContent = `Thanks! "${json.submission.partner_name}" (Submission #${json.submission.submission_id}) is queued for Narrrf's review.`;
+          successBox.classList.remove('hidden');
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🚀 Submit 2027 Partner Info →';
+        }
+      });
+
+      $('submitAnotherBtn').addEventListener('click', () => {
+        form.reset();
+        slugManuallyEdited = false;
+        $('shortCount').textContent = '0 / 600';
+        $('longCount').textContent = '0 / 5000';
+        $('addCount').textContent = '0 / 2000';
+        successBox.classList.add('hidden');
+        form.classList.remove('hidden');
+      });
+
+      checkStatus();
+    })();
+  </script>
+</body>
+</html>
