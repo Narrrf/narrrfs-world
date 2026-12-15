@@ -13562,7 +13562,8 @@ function renderActiveResearchQueue() {
         ? Math.min(100, Math.round((elapsedMs / totalMs) * 100))
         : 0;
 
-      const queueLabelBase = `Active Upgrade: ${activeRow.trait_type} • ${activeRow.trait_value}`;
+      const targetLevel = Math.max(currentLevel + 1, safeNumber(activeRow.target_level, currentLevel + 1));
+      const queueLabelBase = `Active Upgrade: ${activeRow.trait_type} • ${activeRow.trait_value} (Lv ${currentLevel} → Lv ${targetLevel})`;
 
       progressBlock = `
         <div
