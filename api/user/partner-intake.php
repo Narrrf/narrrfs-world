@@ -13,6 +13,7 @@ require_once __DIR__ . '/../lib/owner-partner-management-v1.php';
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $db = null;
 $uploadedPaths = [];
+$transactionOpen = false;
 
 try {
     $path = getDatabasePath();
@@ -44,9 +45,24 @@ try {
     }
 
     $db = new SQLite3($path, SQLITE3_OPEN_READWRITE);
-    narrrfs_partner_intake_ensure_schema($db);
+    $db->enableExceptions(true);
+    $db->busyTimeout(5000);
+    // Anonymous requests cannot create tables or write anything while closed.
     if (!narrrfs_partner_intake_is_enabled($db)) {
         throw new OwnerPartnerManagementException(403, 'partner_intake_closed');
+    }
+    // Serialize the gate and queue limit with the insert: concurrent public
+    // uploads cannot evade the cap. The owner must review/archive old entries.
+    $db->exec('BEGIN IMMEDIATE');
+    $transactionOpen = true;
+    if (!narrrfs_partner_intake_is_enabled($db)) {
+        throw new OwnerPartnerManagementException(403, 'partner_intake_closed');
+    }
+    if (!narrrfs_partner_intake_table_exists($db, 'tbl_partner_submissions')) {
+        throw new RuntimeException('Partner intake schema unavailable.');
+    }
+    if ((int)$db->querySingle("SELECT COUNT(*) FROM tbl_partner_submissions WHERE status = 'pending'") >= 100) {
+        throw new OwnerPartnerManagementException(429, 'partner_intake_queue_full');
     }
 
     $contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
@@ -128,6 +144,8 @@ try {
     ];
 
     $saved = narrrfs_partner_intake_submit($db, $payload);
+    $db->exec('COMMIT');
+    $transactionOpen = false;
     echo json_encode([
         'success' => true,
         'submission' => $saved,
@@ -152,5 +170,6 @@ try {
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'partner_intake_unavailable']);
 } finally {
+    if ($db instanceof SQLite3 && $transactionOpen) { try { $db->exec('ROLLBACK'); } catch (Throwable) {} }
     if ($db instanceof SQLite3) $db->close();
 }
