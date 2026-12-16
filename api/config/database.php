@@ -59,6 +59,7 @@ function getDatabaseConnection() {
     try {
         $pdo = new PDO("sqlite:$db_path");
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('PRAGMA busy_timeout = 5000');
         return $pdo;
     } catch (PDOException $e) {
         error_log('Database connection failed: ' . $e->getMessage());
@@ -105,5 +106,59 @@ function validateDatabasePath($path) {
     }
     
     return strpos($real_path, $allowed_dir) === 0;
+}
+
+/**
+ * Track and manage explicit SQLite BEGIN IMMEDIATE transactions on PDO instances
+ * so concurrent writers serialize cleanly instead of racing on DEFERRED locks.
+ */
+function &narrrfs_sqlite_transaction_registry(): array {
+    static $registry = [];
+    return $registry;
+}
+
+function narrrfs_sqlite_begin_immediate(PDO $pdo, int $busyTimeoutMs = 5000): void {
+    $timeout = max(100, $busyTimeoutMs);
+    $pdo->exec('PRAGMA busy_timeout = ' . $timeout);
+    $pdo->exec('BEGIN IMMEDIATE');
+    $registry = &narrrfs_sqlite_transaction_registry();
+    $registry[spl_object_id($pdo)] = true;
+}
+
+function narrrfs_sqlite_in_transaction(PDO $pdo): bool {
+    $registry = &narrrfs_sqlite_transaction_registry();
+    return !empty($registry[spl_object_id($pdo)]) || $pdo->inTransaction();
+}
+
+function narrrfs_sqlite_commit(PDO $pdo): void {
+    $registry = &narrrfs_sqlite_transaction_registry();
+    $id = spl_object_id($pdo);
+    if (!empty($registry[$id])) {
+        unset($registry[$id]);
+        $pdo->exec('COMMIT');
+        return;
+    }
+    if ($pdo->inTransaction()) {
+        $pdo->commit();
+    }
+}
+
+function narrrfs_sqlite_rollback(PDO $pdo): void {
+    $registry = &narrrfs_sqlite_transaction_registry();
+    $id = spl_object_id($pdo);
+    if (!empty($registry[$id])) {
+        unset($registry[$id]);
+        try {
+            $pdo->exec('ROLLBACK');
+        } catch (Throwable $ignore) {
+        }
+        return;
+    }
+    if ($pdo->inTransaction()) {
+        try {
+            $pdo->rollBack();
+        } catch (Throwable $ignore) {
+        }
+    }
 }
 ?>

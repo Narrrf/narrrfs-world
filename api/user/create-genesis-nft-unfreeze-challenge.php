@@ -330,7 +330,7 @@ try {
         $expiresAt
     );
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     expire_old_unfreeze_challenges($pdo, $userId, $stake['token_id']);
 
@@ -373,7 +373,7 @@ try {
 
     $challengeId = (int)$pdo->lastInsertId();
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -409,8 +409,8 @@ try {
         ]
     ]);
 } catch (Exception $e) {
-    if ($pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

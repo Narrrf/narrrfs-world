@@ -1434,12 +1434,12 @@ try {
         ], 409);
     }
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // Re-load all mutable state inside the transaction to avoid stale decisions.
     $box = fetch_reward_box($pdo, $boxId);
     if (!$box) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Reward box not found'
@@ -1452,7 +1452,7 @@ try {
     $disabledState = calculate_disabled_state($pdo, $box, $userState, $userId, $availableDspoinc, $openedAtUtc);
 
     if ((bool)($disabledState['is_disabled'] ?? false)) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => (string)($disabledState['disabled_reason'] ?? 'This reward box cannot be opened right now'),
@@ -1491,7 +1491,7 @@ try {
         }
 
         if ($availableDspoinc < $boxPrice) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             json_response([
                 'success' => false,
                 'error' => 'Not enough DSPOINC',
@@ -1650,7 +1650,7 @@ $resolvedDeliveryPayload = grant_store_item_to_user($pdo, $userId, $storeItem, 1
     if ($boxType === 'free_dspoinc_box') {
         $rewardAmount = roll_free_box_dspoinc_amount($box);
         if ((int)$rewardAmount <= 0) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             json_response([
                 'success' => false,
                 'error' => 'Free reward box reward range is invalid'
@@ -1664,7 +1664,7 @@ $resolvedDeliveryPayload = grant_store_item_to_user($pdo, $userId, $storeItem, 1
         );
     } elseif ($boxType === 'paid_random_box' || $boxType === 'free_random_box') {
     if ($boxType === 'paid_random_box' && $boxPrice <= 0) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             json_response([
                 'success' => false,
                 'error' => 'Invalid paid box price configuration'
@@ -1675,7 +1675,7 @@ $resolvedDeliveryPayload = grant_store_item_to_user($pdo, $userId, $storeItem, 1
         $canFallback = (int)($box['fallback_dspoinc_enabled'] ?? 0) === 1;
 
         if (empty($poolEntries) && !$canFallback) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             json_response([
                 'success' => false,
                 'error' => 'Reward pool is empty for this box'
@@ -1693,7 +1693,7 @@ $resolvedDeliveryPayload = grant_store_item_to_user($pdo, $userId, $storeItem, 1
 
         if (!$selectedEntry && !$usedFallback) {
             if (!$canFallback) {
-                $pdo->rollBack();
+                narrrfs_sqlite_rollback($pdo);
                 json_response([
                     'success' => false,
                     'error' => 'Unable to select a reward from the pool'
@@ -1796,7 +1796,7 @@ if (!$usedFallback && !in_array($resolved['reward_type'], ['duplicate_genetic_tr
         }
     } elseif ($boxType === 'premium_claim_box') {
         if ($boxPrice <= 0) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             json_response([
                 'success' => false,
                 'error' => 'Invalid premium claim box price configuration'
@@ -1809,7 +1809,7 @@ if (!$usedFallback && !in_array($resolved['reward_type'], ['duplicate_genetic_tr
         $selectedEntry = pick_weighted_reward_entry($poolEntries);
 
         if (!$selectedEntry) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             json_response([
                 'success' => false,
                 'error' => 'No premium claim reward is configured for this box'
@@ -1830,7 +1830,7 @@ if (!$usedFallback && !in_array($resolved['reward_type'], ['duplicate_genetic_tr
 
         $openStatus = REWARD_BOX_STATUS_PENDING;
     } else {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Unsupported reward box type: ' . $boxType
@@ -1871,7 +1871,7 @@ if (!$usedFallback && !in_array($resolved['reward_type'], ['duplicate_genetic_tr
     );
 
     increment_reward_box_global_open_count($pdo, $boxId);
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     $refreshedBox = fetch_reward_box($pdo, $boxId);
     $refreshedBalance = get_user_available_dspoinc($pdo, $userId);
@@ -1909,8 +1909,8 @@ if (!$usedFallback && !in_array($resolved['reward_type'], ['duplicate_genetic_tr
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🎁 Open Reward Box PDO ERROR: ' . $e->getMessage());
@@ -1922,8 +1922,8 @@ if (!$usedFallback && !in_array($resolved['reward_type'], ['duplicate_genetic_tr
     'line' => $e->getLine()
 ], 500);
 } catch (Throwable $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🎁 Open Reward Box ERROR: ' . $e->getMessage());

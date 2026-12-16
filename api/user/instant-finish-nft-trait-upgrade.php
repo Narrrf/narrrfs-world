@@ -751,12 +751,12 @@ try {
         $currentLevel
     );
 
-$pdo->beginTransaction();
+narrrfs_sqlite_begin_immediate($pdo);
 
 // Re-check current upgrade row inside transaction to reduce double-finish risk.
 $lockedRow = get_existing_upgrade_row($pdo, $token_id, 'genesis', $trait_type, $trait_value);
 if (!$lockedRow) {
-    $pdo->rollBack();
+    narrrfs_sqlite_rollback($pdo);
     json_response([
         'success' => false,
         'error' => 'Upgrade row no longer exists'
@@ -769,7 +769,7 @@ $lockedStatus = resolve_runtime_status(
 );
 
 if ($lockedStatus !== 'upgrading') {
-    $pdo->rollBack();
+    narrrfs_sqlite_rollback($pdo);
     json_response([
         'success' => false,
         'error' => 'This trait is no longer actively upgrading'
@@ -780,7 +780,7 @@ if ($lockedStatus !== 'upgrading') {
 $lockedBalance = get_user_balance_snapshot($pdo, $user_id);
 
 if ((int)$lockedBalance['available_balance'] < $finalCost) {
-    $pdo->rollBack();
+    narrrfs_sqlite_rollback($pdo);
     json_response([
         'success' => false,
         'error' => 'Not enough available DSPOINC for instant finish',
@@ -813,7 +813,7 @@ $finishStmt->execute([
 
     $updatedBalance = get_user_balance_snapshot($pdo, $user_id);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -841,8 +841,8 @@ $finishStmt->execute([
         ]
     ]);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

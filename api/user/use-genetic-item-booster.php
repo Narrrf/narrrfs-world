@@ -419,12 +419,12 @@ try {
         (string)($item['trait_value'] ?? '')
     );
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // Re-fetch in transaction for safer state validation.
     $item = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$item) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Genetic item not found'
@@ -436,7 +436,7 @@ try {
     $isListedForSale = (int)($item['is_listed_for_sale'] ?? 0) === 1;
 
     if ($isListedForSale) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Listed genetic items cannot receive boosters'
@@ -444,7 +444,7 @@ try {
     }
 
     if ($upgradeStatus !== 'upgrading') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Booster can only be used on an actively upgrading Genetic Item'
@@ -455,7 +455,7 @@ try {
     $nowTs = time();
 
     if (!$endTs || $endTs <= $nowTs) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This Genetic Item is already ready to claim or has no valid active timer'
@@ -464,7 +464,7 @@ try {
 
     $inventoryRow = get_inventory_row($pdo, $userId, $itemId);
     if (!$inventoryRow || (int)($inventoryRow['quantity'] ?? 0) < 1) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'You do not own this Lab booster item'
@@ -565,7 +565,7 @@ try {
         ]
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -589,8 +589,8 @@ try {
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧪 Use Genetic Booster PDO ERROR: ' . $e->getMessage());
@@ -601,8 +601,8 @@ try {
         'details' => $e->getMessage()
     ], 500);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧪 Use Genetic Booster ERROR: ' . $e->getMessage());

@@ -376,7 +376,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
         ], 409);
     }
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // Re-load listing inside transaction.
     $listingStmt = $pdo->prepare("
@@ -402,7 +402,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     $listing = $listingStmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$listing) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Marketplace listing not found'
@@ -410,7 +410,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     }
 
     if (strtolower(trim((string)($listing['listing_status'] ?? ''))) !== 'active') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This marketplace listing is no longer active'
@@ -418,7 +418,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     }
 
     if (trim((string)($listing['seller_user_id'] ?? '')) !== $sellerUserId) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Marketplace seller mismatch detected'
@@ -426,7 +426,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     }
 
     if (user_reached_genetic_trait_limit($pdo, $buyerUserId, $traitType, $traitValue)) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'You already own the maximum 2 copies of this genetic trait'
@@ -435,7 +435,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
 
     $currentBalance = get_user_available_dspoinc($pdo, $buyerUserId);
     if ($currentBalance < $price) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Not enough DSPOINC',
@@ -474,7 +474,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     $ownedItem = $itemStmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$ownedItem) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Marketplace item no longer exists'
@@ -482,7 +482,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     }
 
     if (trim((string)($ownedItem['user_id'] ?? '')) !== $sellerUserId) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Marketplace item owner mismatch detected'
@@ -490,7 +490,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     }
 
     if ((int)($ownedItem['is_listed_for_sale'] ?? 0) !== 1) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Marketplace item is not currently marked as listed'
@@ -498,7 +498,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     }
 
     if ((int)($ownedItem['listed_listing_id'] ?? 0) !== $listingId) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Marketplace item listing reference mismatch detected'
@@ -569,7 +569,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     ]);
 
     if ($transferStmt->rowCount() !== 1) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Ownership transfer failed'
@@ -593,7 +593,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
     ]);
 
     if ($listingUpdateStmt->rowCount() !== 1) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Listing finalization failed'
@@ -602,7 +602,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
 
     $remainingBalance = get_user_available_dspoinc($pdo, $buyerUserId);
     if ($remainingBalance < 0) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Purchase verification failed. Please contact an administrator.'
@@ -663,7 +663,7 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
         null
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -687,8 +687,8 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     if (strpos(strtolower($e->getMessage()), 'unique') !== false) {
@@ -706,8 +706,8 @@ if (!$buyerUserId || trim($buyerUserId) === '') {
         'details' => $e->getMessage()
     ], 500);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Marketplace Buy ERROR: ' . $e->getMessage());

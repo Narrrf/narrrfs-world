@@ -351,12 +351,12 @@ if (!$geneticAccess['can_upgrade']) {
 
     $durationHours = calculate_genetic_upgrade_duration_hours($currentLevel);
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // Re-fetch inside transaction for safer state validation.
     $item = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$item) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Genetic item not found'
@@ -368,7 +368,7 @@ if (!$geneticAccess['can_upgrade']) {
     $isListedForSale = (int)($item['is_listed_for_sale'] ?? 0) === 1;
 
     if ($currentLevel >= GENETIC_ITEM_MAX_LEVEL) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait is already at max level'
@@ -376,7 +376,7 @@ if (!$geneticAccess['can_upgrade']) {
     }
 
     if ($isListedForSale) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Listed genetic items cannot be upgraded'
@@ -384,7 +384,7 @@ if (!$geneticAccess['can_upgrade']) {
     }
 
     if ($upgradeStatus !== 'idle') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait is not idle and cannot start a new upgrade'
@@ -393,7 +393,7 @@ if (!$geneticAccess['can_upgrade']) {
 
     $upgradeSlots = get_user_genetic_upgrade_slot_state($pdo, $userId, $geneticItemId);
     if ($upgradeSlots['active'] >= $upgradeSlots['limit']) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'All Genetic Item upgrade slots are currently occupied.',
@@ -423,7 +423,7 @@ if (!$geneticAccess['can_upgrade']) {
 
     $updatedItem = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$updatedItem) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Failed to reload updated genetic item'
@@ -450,7 +450,7 @@ if (!$geneticAccess['can_upgrade']) {
         ]
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     $upgradeSlots = get_user_genetic_upgrade_slot_state($pdo, $userId);
 
@@ -477,8 +477,8 @@ if (!$geneticAccess['can_upgrade']) {
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Start Genetic Upgrade PDO ERROR: ' . $e->getMessage());
@@ -489,8 +489,8 @@ if (!$geneticAccess['can_upgrade']) {
         'details' => $e->getMessage()
     ], 500);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Start Genetic Upgrade ERROR: ' . $e->getMessage());

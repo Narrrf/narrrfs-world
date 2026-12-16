@@ -927,13 +927,13 @@ try {
     $tokenId = (string)$selectedNft['token_id'];
     $collection = GENESIS_ABILITY_COLLECTION;
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     seed_missing_nft_ability_rows($pdo, $userId, $tokenId, $collection);
     $autoCompleted = auto_finalize_expired_nft_ability_upgrades($pdo, $tokenId, $collection);
     $abilityRows = fetch_nft_ability_rows($pdo, $tokenId, $collection);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     $highestTraitLevel = get_highest_genesis_trait_level($pdo, $tokenId, $collection);
     $unlockMap = get_nft_ability_unlock_map($highestTraitLevel);
@@ -965,8 +965,8 @@ try {
         ]
     ]);
 } catch (Throwable $error) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

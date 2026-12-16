@@ -52,7 +52,7 @@ function spoinc_abandoned_claim_close_local(
     int $busyTimeoutMs = SPOINC_ABANDONED_CLAIM_BUSY_TIMEOUT_MS
 ): bool {
     spoinc_abandoned_claim_set_busy_timeout($pdo, $busyTimeoutMs);
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     try {
         $update = $pdo->prepare("UPDATE tbl_spoinc_bridge_intents
@@ -76,15 +76,15 @@ function spoinc_abandoned_claim_close_local(
             ':route_key' => $routeKey
         ]);
         if ($update->rowCount() !== 1) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
             return false;
         }
 
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
         return true;
     } catch (Throwable $error) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        if (narrrfs_sqlite_in_transaction($pdo)) {
+            narrrfs_sqlite_rollback($pdo);
         }
         throw $error;
     }

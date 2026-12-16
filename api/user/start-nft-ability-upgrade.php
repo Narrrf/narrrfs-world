@@ -816,7 +816,7 @@ try {
 
     $collection = normalize_collection_label((string)($selectedNft['collection'] ?? GENESIS_ABILITY_COLLECTION));
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // Keep ownership and state fresh inside the transaction
     $verifiedGenesisNfts = fetch_verified_genesis_nfts($pdo, $userId);
@@ -829,7 +829,7 @@ try {
     }
 
     if (!$selectedNft) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Requested token_id is no longer part of the user verified Genesis set'
@@ -852,7 +852,7 @@ try {
     $highestTraitLevel = get_highest_genesis_trait_level_for_nft($pdo, $selectedNft);
 
     if (!is_nft_ability_category_unlocked($category, $highestTraitLevel)) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This ability category is still locked for the selected Genesis mouse',
@@ -864,7 +864,7 @@ try {
     }
 
     if (nft_has_active_ability_upgrade($pdo, $tokenId, $collection)) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This Genesis mouse already has an active ability upgrade'
@@ -873,7 +873,7 @@ try {
 
     $abilityRow = fetch_nft_ability_row_by_key($pdo, $tokenId, $collection, $category, $abilityKey);
     if (!$abilityRow) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Ability row not found for the selected Genesis mouse'
@@ -885,7 +885,7 @@ try {
     $abilityUpgradeId = (int)($abilityRow['ability_upgrade_id'] ?? 0);
 
     if ($upgradeStatus !== NFT_ABILITY_STATUS_IDLE) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This ability row is not idle right now'
@@ -893,7 +893,7 @@ try {
     }
 
     if ($currentLevel >= NFT_ABILITY_MAX_LEVEL) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This ability stat is already at max level'
@@ -905,7 +905,7 @@ try {
     $durationSeconds = get_nft_ability_upgrade_duration_seconds($currentLevel);
 
     if ($availableDspoinc < $upgradeCost) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Not enough available DSPOINC for this ability upgrade',
@@ -995,7 +995,7 @@ try {
 
     $updatedAbilityRow = fetch_nft_ability_row_by_key($pdo, $tokenId, $collection, $category, $abilityKey);
     if (!$updatedAbilityRow) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Ability upgrade row could not be reloaded after start'
@@ -1016,7 +1016,7 @@ try {
         null
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -1037,8 +1037,8 @@ try {
     ], 200);
 
 } catch (Throwable $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('❌ Start NFT Ability Upgrade Error: ' . $e->getMessage());

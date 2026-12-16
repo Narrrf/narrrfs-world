@@ -370,7 +370,7 @@ try {
     $expiresAt = date('Y-m-d H:i:s', time() + (GENESIS_NFT_FREEZE_CHALLENGE_TTL_MINUTES * 60));
     $message = build_freeze_challenge_message($userId, $wallet, $tokenId, $nonce, $expiresAt);
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     expire_old_freeze_challenges($pdo, $userId, $tokenId);
 
@@ -413,7 +413,7 @@ try {
 
     $challengeId = (int)$pdo->lastInsertId();
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -446,8 +446,8 @@ try {
         ]
     ]);
 } catch (Exception $e) {
-    if ($pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

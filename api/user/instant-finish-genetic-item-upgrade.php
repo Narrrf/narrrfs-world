@@ -475,12 +475,12 @@ if (!$geneticAccess['can_instant_finish']) {
 
     $newLevel = min(GENETIC_ITEM_MAX_LEVEL, $currentLevel + 1);
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // Re-fetch inside transaction for safer state validation.
     $item = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$item) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Genetic item not found'
@@ -493,7 +493,7 @@ if (!$geneticAccess['can_instant_finish']) {
     $upgradeEndsAt = $item['upgrade_ends_at'] ?? null;
 
     if ($currentLevel >= GENETIC_ITEM_MAX_LEVEL) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait is already at max level'
@@ -501,7 +501,7 @@ if (!$geneticAccess['can_instant_finish']) {
     }
 
     if ($isListedForSale) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Listed genetic items cannot be instant-finished'
@@ -509,7 +509,7 @@ if (!$geneticAccess['can_instant_finish']) {
     }
 
     if ($upgradeStatus !== 'upgrading' && $upgradeStatus !== 'ready_to_claim') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait has no active upgrade to instantly finish'
@@ -517,7 +517,7 @@ if (!$geneticAccess['can_instant_finish']) {
     }
 
     if ($upgradeEndsAt === null) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Upgrade end time is missing'
@@ -526,7 +526,7 @@ if (!$geneticAccess['can_instant_finish']) {
 
     $endTs = strtotime((string)$upgradeEndsAt);
     if ($endTs === false) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Upgrade end time is invalid'
@@ -536,7 +536,7 @@ if (!$geneticAccess['can_instant_finish']) {
     $remainingSeconds = max(0, $endTs - time());
 
     if ($remainingSeconds === 0 || $upgradeStatus === 'ready_to_claim') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait is already ready to claim. Use the normal claim action instead.'
@@ -547,7 +547,7 @@ if (!$geneticAccess['can_instant_finish']) {
     $currentBalance = get_user_available_dspoinc($pdo, $userId);
 
     if ($currentBalance < $instantFinishCost) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Not enough DSPOINC to instantly finish this upgrade'
@@ -593,7 +593,7 @@ if (!$geneticAccess['can_instant_finish']) {
 
     $updatedItem = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$updatedItem) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Failed to reload updated genetic item'
@@ -623,7 +623,7 @@ if (!$geneticAccess['can_instant_finish']) {
         ]
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -647,8 +647,8 @@ if (!$geneticAccess['can_instant_finish']) {
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Instant Finish Genetic Upgrade PDO ERROR: ' . $e->getMessage());
@@ -659,8 +659,8 @@ if (!$geneticAccess['can_instant_finish']) {
         'details' => $e->getMessage()
     ], 500);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Instant Finish Genetic Upgrade ERROR: ' . $e->getMessage());

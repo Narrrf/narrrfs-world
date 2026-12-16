@@ -8,6 +8,7 @@ ini_set('display_errors', 0);
 date_default_timezone_set('UTC');
 
 header('Content-Type: application/json');
+require_once __DIR__ . '/../config/database.php';
 
 /**
  * Resolve the SQLite database path in local/dev and server environments.
@@ -138,7 +139,7 @@ try {
     }
 
     $pdo = getMarketplaceDatabaseConnection();
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // 🔒 Load owned item
     $stmt = $pdo->prepare("
@@ -185,7 +186,7 @@ try {
     $activeListing = $activeListingStmt->fetch(PDO::FETCH_ASSOC);
 
     if ($activeListing) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Item is already listed for sale'
@@ -265,7 +266,7 @@ $update = $pdo->prepare("
 ");
 $update->execute([$listingId, $geneticItemId]);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -278,8 +279,8 @@ $update->execute([$listingId, $geneticItemId]);
     ]);
 
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
     error_log('🧬 Marketplace Listing ERROR: ' . $e->getMessage());
 

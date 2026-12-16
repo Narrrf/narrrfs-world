@@ -1025,7 +1025,7 @@ try {
         ], 409);
     }
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     try {
         /**
@@ -1080,10 +1080,10 @@ try {
             );
         }
 
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
     } catch (Throwable $inner) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        if (narrrfs_sqlite_in_transaction($pdo)) {
+            narrrfs_sqlite_rollback($pdo);
         }
 
         $message = $inner->getMessage();

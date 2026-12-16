@@ -771,7 +771,7 @@ try {
         $startedAt = gmdate('Y-m-d H:i:s');
         $endsAt = gmdate('Y-m-d H:i:s', time() + ($durationHours * 3600));
 
-        $pdo->beginTransaction();
+        narrrfs_sqlite_begin_immediate($pdo);
 
         $updateStmt = $pdo->prepare("
             UPDATE tbl_nft_trait_upgrades
@@ -796,7 +796,7 @@ try {
             $trait_value
         );
 
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
 
         json_response([
             'success' => true,
@@ -838,7 +838,7 @@ try {
     $startedAt = gmdate('Y-m-d H:i:s');
     $endsAt = gmdate('Y-m-d H:i:s', time() + ($durationHours * 3600));
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     $insertStmt = $pdo->prepare("
         INSERT INTO tbl_nft_trait_upgrades (
@@ -881,7 +881,7 @@ try {
         $trait_value
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -904,8 +904,8 @@ try {
         ]
     ]);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

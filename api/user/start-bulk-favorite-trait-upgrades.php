@@ -690,7 +690,7 @@ try {
     $skipped = [];
     $spentTotal = 0;
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     foreach ($eligibleTargets as $target) {
     $cost = (int)$target['cost_dspoinc'];
@@ -792,7 +792,7 @@ try {
     ];
 }
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -809,8 +809,8 @@ try {
     ]);
 
 } catch (Throwable $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

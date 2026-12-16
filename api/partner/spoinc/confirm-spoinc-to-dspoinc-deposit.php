@@ -579,7 +579,7 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
     }
 
     if ($requestedStatus === 'failed') {
-        $pdo->beginTransaction();
+        narrrfs_sqlite_begin_immediate($pdo);
         mark_spoinc_claim_intent_failed($pdo, (int)$intent['intent_id'], 'Frontend reported transaction failed. No DSPOINC credited.', [
             'confirm_endpoint' => $confirmEndpoint,
             'confirm_request' => $confirmRequest,
@@ -588,7 +588,7 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
             'gensuki_confirm_raw_body' => $gensukiConfirmResult['raw_body'] ?? '',
             'gensuki_confirm_error' => $gensukiConfirmResult['error'] ?? ''
         ]);
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
 
         spoinc_bridge_json_response([
             'success' => true,
@@ -614,10 +614,10 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
         'solana_signature_status' => $solanaSignatureStatus
     ]);
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     if (spoinc_bridge_signature_was_used($pdo, $transactionHash)) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
 
         spoinc_bridge_json_response([
             'success' => false,
@@ -630,7 +630,7 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
     $latestIntentState = $reloadStmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
     if (($latestIntentState['status'] ?? '') === 'settled' || ($latestIntentState['narrrfs_status'] ?? '') === 'settled') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
 
         spoinc_bridge_json_response([
             'success' => false,
@@ -761,15 +761,15 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
         ':intent_id' => (int)$intent['intent_id']
     ]);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     spoinc_bridge_json_response([
         'success' => true,
         'data' => $responseData
     ]);
 } catch (Throwable $error) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('❌ SPOINC_TO_DSPOINC Gensuki confirm error: ' . $error->getMessage());

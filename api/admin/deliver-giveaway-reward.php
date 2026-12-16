@@ -547,7 +547,7 @@ if (!in_array($rewardType, ['store_item', 'genetic_trait'], true)) {
 
 try {
     $pdo = get_giveaway_database_connection();
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     if (!$isTestGiveaway && sqlite_table_exists($pdo, 'tbl_giveaways')) {
         $stmt = $pdo->prepare('SELECT * FROM tbl_giveaways WHERE giveaway_id = ? LIMIT 1');
@@ -647,7 +647,7 @@ if (!$isTestGiveaway) {
         update_winner_delivery_row($pdo, $giveawayId, $winnerUserId, $responsePayload);
     }
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
         json_response([
         'success' => true,
@@ -663,8 +663,8 @@ if (!$isTestGiveaway) {
         'used_fallback_dspoinc' => (bool)($deliveryPayload['used_fallback_dspoinc'] ?? false)
     ]);
 } catch (Throwable $error) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     $code = 500;

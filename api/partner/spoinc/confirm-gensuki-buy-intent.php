@@ -403,14 +403,14 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
     ]);
 
     if ($requestedStatus === 'failed') {
-        $pdo->beginTransaction();
+        narrrfs_sqlite_begin_immediate($pdo);
 
         $pdo->prepare("\n            UPDATE tbl_spoinc_bridge_intents\n            SET status = 'failed',\n                gensuki_status = 'buy_failed_by_user',\n                narrrfs_status = 'buy_failed_no_ledger_movement',\n                failed_at = CURRENT_TIMESTAMP,\n                updated_at = CURRENT_TIMESTAMP,\n                raw_response_json = :raw_response_json\n            WHERE intent_id = :intent_id\n        ")->execute([
             ':raw_response_json' => $rawConfirmJson,
             ':intent_id' => $intentId
         ]);
 
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
 
         spoinc_bridge_json_response([
             'success' => true,
@@ -425,13 +425,13 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
     }
 
     if (!$gensukiConfirmSuccess) {
-        $pdo->beginTransaction();
+        narrrfs_sqlite_begin_immediate($pdo);
         $pdo->prepare("\n            UPDATE tbl_spoinc_bridge_intents\n            SET status = 'confirm_failed',\n                gensuki_status = 'buy_confirm_failed',\n                narrrfs_status = 'buy_confirm_failed_no_ledger_movement',\n                error_message = :error_message,\n                raw_response_json = :raw_response_json,\n                updated_at = CURRENT_TIMESTAMP\n            WHERE intent_id = :intent_id\n        ")->execute([
             ':error_message' => 'Gensuki confirm failed. No DSPOINC movement happened.',
             ':raw_response_json' => $rawConfirmJson,
             ':intent_id' => $intentId
         ]);
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
 
         spoinc_bridge_json_response([
             'success' => false,
@@ -441,10 +441,10 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
         ], 502);
     }
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     if (spoinc_bridge_transaction_hash_was_used($pdo, $transactionHash)) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         spoinc_bridge_json_response([
             'success' => false,
             'error' => 'This Solana transaction signature was already used for a bridge confirmation.'
@@ -479,7 +479,7 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
         ':intent_id' => $intentId
     ]);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     spoinc_bridge_json_response([
         'success' => true,
@@ -495,8 +495,8 @@ $solanaSignatureStatus = spoinc_bridge_wait_for_solana_signature_status($transac
         ]
     ]);
 } catch (Throwable $error) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
         error_log('❌ SPOINC Gensuki buy confirm error: ' . $error->getMessage());

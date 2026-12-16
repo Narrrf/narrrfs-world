@@ -448,7 +448,7 @@ try {
         'created_by_endpoint' => basename(__FILE__)
     ]);
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     $insertStmt = $pdo->prepare("\n        INSERT INTO tbl_spoinc_bridge_intents (\n            idempotency_id,\n            partner_name,\n            project_id,\n            discord_id,\n            wallet,\n            route_key,\n            direction,\n            input_token,\n            output_token,\n            input_amount,\n            expected_output_amount,\n            minimum_output_amount,\n            dspoinc_amount,\n            spoinc_amount,\n            conversion_rate_dspoinc_per_spoinc,\n            status,\n            gensuki_status,\n            narrrfs_status,\n            raw_request_json,\n            expires_at\n        ) VALUES (\n            :idempotency_id,\n            :partner_name,\n            :project_id,\n            :discord_id,\n            :wallet,\n            :route_key,\n            :direction,\n            :input_token,\n            :output_token,\n            :input_amount,\n            :expected_output_amount,\n            :minimum_output_amount,\n            :dspoinc_amount,\n            :spoinc_amount,\n            :conversion_rate,\n            :status,\n            :gensuki_status,\n            :narrrfs_status,\n            :raw_request_json,\n            :expires_at\n        )\n    ");
 
@@ -476,7 +476,7 @@ try {
     ]);
 
     $intentId = (int)$pdo->lastInsertId();
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     $gensukiResult = spoinc_bridge_post_gensuki_json($gensukiEndpoint, $apiKey, $gensukiClaimRequest);
     $gensukiJson = $gensukiResult['json'] ?? [];
@@ -530,7 +530,7 @@ try {
         ]
     ];
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     $updateResponseStmt = $pdo->prepare("\n        UPDATE tbl_spoinc_bridge_intents\n        SET status = :status,\n            gensuki_status = :gensuki_status,\n            narrrfs_status = :narrrfs_status,\n            raw_response_json = :raw_response_json,\n            error_message = :error_message,\n            updated_at = CURRENT_TIMESTAMP\n        WHERE intent_id = :intent_id\n    ");
 
@@ -549,7 +549,7 @@ try {
         ':intent_id' => $intentId
     ]);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     if (!$gensukiSuccess) {
         spoinc_bridge_json_response([
@@ -566,8 +566,8 @@ try {
         'data' => $responseData
     ]);
 } catch (Throwable $error) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('❌ SPOINC_TO_DSPOINC Gensuki claim intent error: ' . $error->getMessage());

@@ -15,6 +15,7 @@ ini_set('display_errors', 0);
 date_default_timezone_set('UTC');
 
 header('Content-Type: application/json');
+require_once __DIR__ . '/../config/database.php';
 
 /**
  * Resolve the SQLite database path in local/dev and server environments.
@@ -206,7 +207,7 @@ FROM tbl_genetic_market_listings
     $item = $itemStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$item) {
-        $pdo->beginTransaction();
+        narrrfs_sqlite_begin_immediate($pdo);
 
         // 🧯 Recovery-safe stale listing cleanup.
         // Plain language for DEVS:
@@ -228,7 +229,7 @@ FROM tbl_genetic_market_listings
         $staleCancelStmt->execute([$listingId, $userId]);
 
         if ($staleCancelStmt->rowCount() !== 1) {
-            $pdo->rollBack();
+            narrrfs_sqlite_rollback($pdo);
 
             json_response([
                 'success' => false,
@@ -236,7 +237,7 @@ FROM tbl_genetic_market_listings
             ], 409);
         }
 
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
 
         json_response([
             'success' => true,
@@ -263,7 +264,7 @@ FROM tbl_genetic_market_listings
         ], 409);
     }
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     // 🧠 Cancel listing but preserve row for history/audit
     $cancelStmt = $pdo->prepare("
@@ -279,7 +280,7 @@ WHERE listing_id = ?
     $cancelStmt->execute([$listingId, $userId]);
 
     if ($cancelStmt->rowCount() !== 1) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
 
         json_response([
             'success' => false,
@@ -298,7 +299,7 @@ $unlistStmt = $pdo->prepare("
 ");
     $unlistStmt->execute([$geneticItemId]);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
 json_response([
     'success' => true,
@@ -316,8 +317,8 @@ json_response([
     ]
 ]);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Cancel Genetic Marketplace Listing ERROR: ' . $e->getMessage());

@@ -590,7 +590,7 @@ try {
     $newLevel = $currentLevel + 1;
     $claimedAt = gmdate('Y-m-d H:i:s');
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
 $claimStmt = $pdo->prepare("
     UPDATE tbl_nft_trait_upgrades
@@ -616,7 +616,7 @@ if ($claimStmt->rowCount() < 1) {
     throw new Exception('Claim update did not modify any upgrade row.');
 }
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -641,8 +641,8 @@ if ($claimStmt->rowCount() < 1) {
 ]
     ]);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Complete Trait Upgrade ERROR: ' . $e->getMessage());

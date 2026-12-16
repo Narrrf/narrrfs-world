@@ -178,7 +178,7 @@ try {
     }
 
     $pdo = get_db();
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     $existingStmt = $pdo->prepare("
         SELECT
@@ -269,7 +269,7 @@ try {
     $favoritesStmt->execute([$userId]);
     $favoriteRows = $favoritesStmt->fetchAll();
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     $favorites = array_map(static function(array $row): array {
         return [
@@ -288,8 +288,8 @@ try {
     ]);
 
 } catch (Throwable $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     json_response([

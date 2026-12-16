@@ -102,7 +102,7 @@ $total_rewards_paid = 0;
 
 foreach ($due_stakes as $stake) {
     try {
-        $pdo->beginTransaction();
+        narrrfs_sqlite_begin_immediate($pdo);
 
         $stake_id = (int)$stake['id'];
         $stake_user_id = $stake['user_id'];
@@ -126,7 +126,7 @@ if (staking_is_v2_stake($stake)) {
     ");
     $updateV2Stmt->execute([$now, $stake_id]);
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     $processed_stakes[] = $stake_id;
     continue;
@@ -180,14 +180,14 @@ if (staking_is_v2_stake($stake)) {
             ':reason' => $reason
         ]);
 
-        $pdo->commit();
+        narrrfs_sqlite_commit($pdo);
 
         $processed_stakes[] = $stake_id;
         $total_rewards_paid += $actual_reward;
 
     } catch (Exception $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        if (narrrfs_sqlite_in_transaction($pdo)) {
+            narrrfs_sqlite_rollback($pdo);
         }
         error_log("Error processing stake {$stake_id}: " . $e->getMessage());
         // Continue with next stake

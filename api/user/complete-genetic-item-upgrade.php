@@ -306,11 +306,11 @@ if (!$geneticAccess['can_claim']) {
 
     $newLevel = min(GENETIC_ITEM_MAX_LEVEL, $currentLevel + 1);
 
-    $pdo->beginTransaction();
+    narrrfs_sqlite_begin_immediate($pdo);
 
     $item = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$item) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Genetic item not found'
@@ -323,7 +323,7 @@ if (!$geneticAccess['can_claim']) {
     $upgradeEndsAt = $item['upgrade_ends_at'] ?? null;
 
     if ($currentLevel >= GENETIC_ITEM_MAX_LEVEL) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait is already at max level'
@@ -331,7 +331,7 @@ if (!$geneticAccess['can_claim']) {
     }
 
     if ($isListedForSale) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Listed genetic items cannot be claimed through upgrade flow'
@@ -339,7 +339,7 @@ if (!$geneticAccess['can_claim']) {
     }
 
     if ($upgradeStatus !== 'upgrading' && $upgradeStatus !== 'ready_to_claim') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait has no claimable upgrade running'
@@ -348,7 +348,7 @@ if (!$geneticAccess['can_claim']) {
 
     $endTs = strtotime((string)$upgradeEndsAt);
     if ($endTs === false) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Upgrade end time is invalid'
@@ -356,7 +356,7 @@ if (!$geneticAccess['can_claim']) {
     }
 
     if ($endTs > time() && $upgradeStatus !== 'ready_to_claim') {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'This genetic trait is still upgrading'
@@ -389,7 +389,7 @@ if (!$geneticAccess['can_claim']) {
 
     $updatedItem = fetch_user_genetic_item($pdo, $userId, $geneticItemId);
     if (!$updatedItem) {
-        $pdo->rollBack();
+        narrrfs_sqlite_rollback($pdo);
         json_response([
             'success' => false,
             'error' => 'Failed to reload updated genetic item'
@@ -414,7 +414,7 @@ if (!$geneticAccess['can_claim']) {
         ]
     );
 
-    $pdo->commit();
+    narrrfs_sqlite_commit($pdo);
 
     json_response([
         'success' => true,
@@ -435,8 +435,8 @@ if (!$geneticAccess['can_claim']) {
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Complete Genetic Upgrade PDO ERROR: ' . $e->getMessage());
@@ -447,8 +447,8 @@ if (!$geneticAccess['can_claim']) {
         'details' => $e->getMessage()
     ], 500);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) {
+        narrrfs_sqlite_rollback($pdo);
     }
 
     error_log('🧬 Complete Genetic Upgrade ERROR: ' . $e->getMessage());
