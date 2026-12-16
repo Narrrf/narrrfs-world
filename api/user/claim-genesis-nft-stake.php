@@ -298,10 +298,13 @@ try {
 
     $ownership = verify_claim_genesis_nft_ownership($pdo, $stake);
 
+    $transactionOpen = false;
     if (!$ownership) {
-        $pdo->beginTransaction();
+        $pdo->exec('BEGIN IMMEDIATE');
+        $transactionOpen = true;
         pause_genesis_nft_stake_for_lost_ownership($pdo, $stakeId);
-        $pdo->commit();
+        $pdo->exec('COMMIT');
+        $transactionOpen = false;
 
         json_response([
             'success' => false,
@@ -364,7 +367,38 @@ try {
     $currentSeason = get_claim_genesis_nft_current_season($pdo);
     $claimMetadata = build_genesis_nft_claim_metadata($stake, $ownership, $activeIndex);
 
-    $pdo->beginTransaction();
+    $pdo->exec('BEGIN IMMEDIATE');
+    $transactionOpen = true;
+
+    $expectedLastClaimedAt = (string)($stake['last_claimed_at'] ?? '');
+    $updateStakeStmt = $pdo->prepare("
+        UPDATE tbl_genesis_nft_stakes
+        SET last_claimed_at = :claim_to,
+            total_claimed = total_claimed + :final_reward_amount,
+            ownership_check_status = 'verified',
+            ownership_checked_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = :stake_id
+          AND user_id = :user_id
+          AND status = 'active'
+          AND COALESCE(last_claimed_at, '') = :expected_last_claimed_at
+    ");
+    $updateStakeStmt->execute([
+        ':claim_to' => $claimTo,
+        ':final_reward_amount' => $finalRewardAmount,
+        ':stake_id' => $stakeId,
+        ':user_id' => $userId,
+        ':expected_last_claimed_at' => $expectedLastClaimedAt
+    ]);
+
+    if ($updateStakeStmt->rowCount() !== 1) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'Stake was already claimed or is no longer active.'
+        ], 409);
+    }
 
     $scoreStmt = $pdo->prepare("
         INSERT INTO tbl_user_scores (
@@ -493,25 +527,8 @@ try {
 
     $claimId = (int)$pdo->lastInsertId();
 
-    $updateStakeStmt = $pdo->prepare("
-        UPDATE tbl_genesis_nft_stakes
-        SET last_claimed_at = :claim_to,
-            total_claimed = total_claimed + :final_reward_amount,
-            ownership_check_status = 'verified',
-            ownership_checked_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = :stake_id
-          AND user_id = :user_id
-          AND status = 'active'
-    ");
-    $updateStakeStmt->execute([
-        ':claim_to' => $claimTo,
-        ':final_reward_amount' => $finalRewardAmount,
-        ':stake_id' => $stakeId,
-        ':user_id' => $userId
-    ]);
-
-    $pdo->commit();
+    $pdo->exec('COMMIT');
+    $transactionOpen = false;
 
     json_response([
         'success' => true,
@@ -542,8 +559,9 @@ try {
         ]
     ]);
 } catch (Exception $e) {
-    if ($pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($pdo instanceof PDO && !empty($transactionOpen)) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        $transactionOpen = false;
     }
 
     json_response([

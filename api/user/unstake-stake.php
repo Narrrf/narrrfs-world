@@ -169,9 +169,11 @@ $original_amount = (int)$stake['amount'];
 $penalty_amount = (int)floor($original_amount * 0.15); // 15% penalty, rounded down
 $returned_amount = $original_amount - $penalty_amount; // 85% returned
 
-// Begin transaction
+// Begin immediate write transaction
+$transactionOpen = false;
 try {
-    $pdo->beginTransaction();
+    $pdo->exec('BEGIN IMMEDIATE');
+    $transactionOpen = true;
 
     $now = date('Y-m-d H:i:s');
 
@@ -236,7 +238,8 @@ if ($genesisExitData !== null) {
 }
 
 if ($updateStmt->rowCount() !== 1) {
-    $pdo->rollBack();
+    $pdo->exec('ROLLBACK');
+    $transactionOpen = false;
     json_response([
         'success' => false,
         'error' => 'Stake is no longer active or was already unstaked'
@@ -289,7 +292,8 @@ if ($updateStmt->rowCount() !== 1) {
     $balanceRow = $balanceStmt->fetch(PDO::FETCH_ASSOC);
     $new_balance = (int)($balanceRow['total_balance'] ?? 0);
 
-    $pdo->commit();
+    $pdo->exec('COMMIT');
+    $transactionOpen = false;
 
     json_response([
         'success' => true,
@@ -305,8 +309,9 @@ if ($updateStmt->rowCount() !== 1) {
     ]);
 
 } catch (Exception $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($transactionOpen) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        $transactionOpen = false;
     }
     
     error_log("Error unstaking stake {$stake_id}: " . $e->getMessage());

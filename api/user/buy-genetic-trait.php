@@ -336,11 +336,14 @@ if ($currentBalance < $price) {
     ], 409);
 }
 
-$pdo->beginTransaction();
+$transactionOpen = false;
+$pdo->exec('BEGIN IMMEDIATE');
+$transactionOpen = true;
 
 // Re-check ownership inside the transaction for safer duplicate prevention.
 if (user_reached_genetic_trait_limit($pdo, $userId, $traitType, $traitValue)) {
-    $pdo->rollBack();
+    $pdo->exec('ROLLBACK');
+    $transactionOpen = false;
     json_response([
         'success' => false,
         'error' => 'You already own the maximum 2 copies of this genetic trait',
@@ -354,7 +357,8 @@ if (user_reached_genetic_trait_limit($pdo, $userId, $traitType, $traitValue)) {
 $currentBalance = get_user_available_dspoinc($pdo, $userId);
 
 if ($currentBalance < $price) {
-    $pdo->rollBack();
+    $pdo->exec('ROLLBACK');
+    $transactionOpen = false;
     json_response([
         'success' => false,
         'error' => 'Not enough DSPOINC',
@@ -416,7 +420,8 @@ insert_dspoinc_spend(
         ]
     );
 
-    $pdo->commit();
+    $pdo->exec('COMMIT');
+    $transactionOpen = false;
 
     json_response([
         'success' => true,
@@ -436,8 +441,9 @@ insert_dspoinc_spend(
         ]
     ]);
 } catch (PDOException $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && !empty($transactionOpen)) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        $transactionOpen = false;
     }
 
     // SQLite unique constraint collision fallback.
@@ -459,8 +465,9 @@ if (strpos(strtolower($e->getMessage()), 'unique') !== false) {
         'details' => $e->getMessage()
     ], 500);
 } catch (Exception $e) {
-    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (isset($pdo) && $pdo instanceof PDO && !empty($transactionOpen)) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        $transactionOpen = false;
     }
 
     error_log('🧬 Buy Genetic Trait ERROR: ' . $e->getMessage());

@@ -209,9 +209,11 @@ if (staking_is_v2_stake($stake)) {
 
 $total_returned = $original_amount + $reward_amount;
 
-// Begin transaction
+// Begin immediate write transaction so concurrent claim requests serialize cleanly
+$transactionOpen = false;
 try {
-    $pdo->beginTransaction();
+    $pdo->exec('BEGIN IMMEDIATE');
+    $transactionOpen = true;
     
     // Double-check reward_paid after transaction starts (prevent race condition)
     $recheckStmt = $pdo->prepare("SELECT reward_paid FROM tbl_dspoinc_stakes WHERE id = ? AND user_id = ?");
@@ -219,7 +221,8 @@ try {
     $recheckStake = $recheckStmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$recheckStake || (int)$recheckStake['reward_paid'] !== 0) {
-        $pdo->rollBack();
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
         json_response([
             'success' => false,
             'error' => 'Reward has already been claimed for this stake',
@@ -240,7 +243,8 @@ try {
     $claimCheck = $checkClaimStmt->fetch(PDO::FETCH_ASSOC);
     
     if ((int)$claimCheck['count'] > 0) {
-        $pdo->rollBack();
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
         json_response([
             'success' => false,
             'error' => 'This reward was just claimed. Please wait a moment and refresh.',
@@ -291,20 +295,7 @@ try {
         );
     }
 
-    // Add amount to tbl_user_scores
-    $scoreStmt = $pdo->prepare("
-        INSERT INTO tbl_user_scores (user_id, score, game, source, season)
-        VALUES (:user_id, :score, :game, :source, :season)
-    ");
-    $scoreStmt->execute([
-        ':user_id' => $user_id,
-        ':score' => $amount_to_add,
-        ':game' => 'staking',
-        ':source' => $source_type,
-        ':season' => $currentSeason
-    ]);
-
-    // Update stake reward_paid to store the actual reward amount (matches complete-stake.php pattern)
+    // Atomically mark stake reward_paid BEFORE crediting tbl_user_scores
     if ($genesisExitData !== null) {
     $updateStmt = $pdo->prepare("
         UPDATE tbl_dspoinc_stakes
@@ -316,7 +307,7 @@ try {
             genesis_terms_penalty_amount = ?,
             final_reward_amount = ?,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND user_id = ?
+        WHERE id = ? AND user_id = ? AND reward_paid = 0
     ");
     $updateStmt->execute([
         $reward_amount,
@@ -334,10 +325,33 @@ try {
         UPDATE tbl_dspoinc_stakes
         SET reward_paid = ?,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND user_id = ?
+        WHERE id = ? AND user_id = ? AND reward_paid = 0
     ");
     $updateStmt->execute([$reward_amount, $stake_id, $user_id]);
 }
+
+    if ($updateStmt->rowCount() !== 1) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'Reward has already been claimed for this stake',
+            'stake_id' => $stake_id
+        ], 409);
+    }
+
+    // Add amount to tbl_user_scores
+    $scoreStmt = $pdo->prepare("
+        INSERT INTO tbl_user_scores (user_id, score, game, source, season)
+        VALUES (:user_id, :score, :game, :source, :season)
+    ");
+    $scoreStmt->execute([
+        ':user_id' => $user_id,
+        ':score' => $amount_to_add,
+        ':game' => 'staking',
+        ':source' => $source_type,
+        ':season' => $currentSeason
+    ]);
 
     // Create audit trail entry
     $adjustStmt = $pdo->prepare("
@@ -359,7 +373,8 @@ try {
     $balanceRow = $balanceStmt->fetch(PDO::FETCH_ASSOC);
     $new_balance = (int)($balanceRow['total_balance'] ?? 0);
 
-    $pdo->commit();
+    $pdo->exec('COMMIT');
+    $transactionOpen = false;
 
     json_response([
         'success' => true,
@@ -376,8 +391,9 @@ try {
     ]);
 
 } catch (Exception $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($transactionOpen) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        $transactionOpen = false;
     }
     
     error_log("Error claiming stake reward {$stake_id}: " . $e->getMessage());

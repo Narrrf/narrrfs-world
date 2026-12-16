@@ -372,7 +372,9 @@ try {
     $memoSignature = validate_unfreeze_activation_proof($requestData, $challenge);
     $metadata = build_genesis_nft_unstake_metadata($stake, $challenge, $ownership);
 
-    $pdo->beginTransaction();
+    $transactionOpen = false;
+    $pdo->exec('BEGIN IMMEDIATE');
+    $transactionOpen = true;
 
     $updateStakeStmt = $pdo->prepare("
         UPDATE tbl_genesis_nft_stakes
@@ -406,7 +408,17 @@ try {
     ");
     $updateChallengeStmt->execute([$memoSignature, $challengeId]);
 
-    $pdo->commit();
+    if ($updateStakeStmt->rowCount() !== 1 || $updateChallengeStmt->rowCount() !== 1) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'Stake is no longer active or unfreeze challenge was already used.'
+        ], 409);
+    }
+
+    $pdo->exec('COMMIT');
+    $transactionOpen = false;
 
     json_response([
         'success' => true,
@@ -430,8 +442,9 @@ try {
         ]
     ]);
 } catch (Exception $e) {
-    if ($pdo instanceof PDO && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($pdo instanceof PDO && !empty($transactionOpen)) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        $transactionOpen = false;
     }
 
     json_response([
