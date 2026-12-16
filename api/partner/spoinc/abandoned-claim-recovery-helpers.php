@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../config/database.php';
 /**
  * Local persistence helpers for an abandoned SPOINC_TO_DSPOINC claim.
  *

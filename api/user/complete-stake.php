@@ -24,19 +24,16 @@ function json_response($payload, $code = 200) {
     exit;
 }
 
-// Optional: Check for admin authentication (for manual trigger)
-// For now, allow any authenticated user (can be restricted later)
-session_start();
-$user_id = $_SERVER['HTTP_X_ADMIN_ID'] ?? $_SESSION['discord_id'] ?? '';
+// Authorize CLI cron, secret-verified cron header, or authenticated Admin request.
+// Never accept arbitrary caller-supplied X-Cron-Key presence or X-Admin-Id headers.
+$isCli = (PHP_SAPI === 'cli');
+$providedCronKey = (string)($_SERVER['HTTP_X_CRON_KEY'] ?? '');
+$expectedCronKey = (string)(getenv('NARRRFS_STAKING_CRON_KEY') ?: getenv('CRON_SECRET') ?: '');
+$isVerifiedCron = ($expectedCronKey !== '' && $providedCronKey !== '' && hash_equals($expectedCronKey, $providedCronKey));
 
-// For cron jobs, allow without session (can be secured with API key later)
-$is_cron = isset($_SERVER['HTTP_X_CRON_KEY']);
-
-if (!$user_id && !$is_cron) {
-    json_response([
-        'success' => false,
-        'error' => 'Not authorized'
-    ], 401);
+if (!$isCli && !$isVerifiedCron) {
+    require_once __DIR__ . '/../config/admin-authorization.php';
+    narrrfs_require_admin_request('staking.complete_stake.v1');
 }
 
 try {
@@ -104,6 +101,16 @@ foreach ($due_stakes as $stake) {
     try {
         narrrfs_sqlite_begin_immediate($pdo);
 
+        // The candidate list is read before this lock. Re-read the due row
+        // under the writer lock so parallel completions or an early unstake
+        // cannot credit a stale stake a second time.
+        $freshStmt = $pdo->prepare("SELECT * FROM tbl_dspoinc_stakes WHERE id = ? AND status = 'active' AND unfreeze_at <= ? LIMIT 1");
+        $freshStmt->execute([(int)$stake['id'], $now]);
+        $stake = $freshStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$stake) {
+            narrrfs_sqlite_rollback($pdo);
+            continue;
+        }
         $stake_id = (int)$stake['id'];
         $stake_user_id = $stake['user_id'];
         $stake_amount = (int)$stake['amount'];
@@ -122,9 +129,14 @@ if (staking_is_v2_stake($stake)) {
         SET status = 'completed',
             completed_at = ?,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
+        WHERE id = ? AND status = 'active'
     ");
     $updateV2Stmt->execute([$now, $stake_id]);
+
+    if ($updateV2Stmt->rowCount() !== 1) {
+        narrrfs_sqlite_rollback($pdo);
+        continue;
+    }
 
     narrrfs_sqlite_commit($pdo);
 
@@ -135,6 +147,22 @@ if (staking_is_v2_stake($stake)) {
         // Use expected_reward as actual reward (can be adjusted if rates changed)
         $actual_reward = $expected_reward;
         $total_return = $stake_amount + $actual_reward;
+
+        // Atomically mark legacy stake completed BEFORE crediting tbl_user_scores
+        $updateStmt = $pdo->prepare("
+            UPDATE tbl_dspoinc_stakes
+            SET status = 'completed',
+                completed_at = ?,
+                reward_paid = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND status = 'active' AND COALESCE(reward_paid, 0) = 0
+        ");
+        $updateStmt->execute([$now, $actual_reward, $stake_id]);
+
+        if ($updateStmt->rowCount() !== 1) {
+            narrrfs_sqlite_rollback($pdo);
+            continue;
+        }
 
         // Add original amount + reward to tbl_user_scores (unfreeze + reward)
         $scoreStmt = $pdo->prepare("
@@ -148,17 +176,6 @@ if (staking_is_v2_stake($stake)) {
             ':source' => 'unfreeze_reward',
             ':season' => $currentSeason
         ]);
-
-        // Update stake status to completed
-        $updateStmt = $pdo->prepare("
-            UPDATE tbl_dspoinc_stakes 
-            SET status = 'completed',
-                completed_at = ?,
-                reward_paid = ?,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-        ");
-        $updateStmt->execute([$now, $actual_reward, $stake_id]);
 
         // Track adjustment history (audit trail)
         $adjustStmt = $pdo->prepare("

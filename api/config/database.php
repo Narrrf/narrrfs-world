@@ -112,53 +112,45 @@ function validateDatabasePath($path) {
  * Track and manage explicit SQLite BEGIN IMMEDIATE transactions on PDO instances
  * so concurrent writers serialize cleanly instead of racing on DEFERRED locks.
  */
-function &narrrfs_sqlite_transaction_registry(): array {
-    static $registry = [];
+function narrrfs_sqlite_transaction_registry(): WeakMap {
+    static $registry = null;
+    if ($registry === null) $registry = new WeakMap();
     return $registry;
 }
 
+/** Begin a tracked immediate transaction. Keep ownership on the PDO object. */
 function narrrfs_sqlite_begin_immediate(PDO $pdo, int $busyTimeoutMs = 5000): void {
     $timeout = max(100, $busyTimeoutMs);
     $pdo->exec('PRAGMA busy_timeout = ' . $timeout);
     $pdo->exec('BEGIN IMMEDIATE');
-    $registry = &narrrfs_sqlite_transaction_registry();
-    $registry[spl_object_id($pdo)] = true;
+    narrrfs_sqlite_transaction_registry()[$pdo] = true;
 }
 
+/** Detect both tracked SQL transactions and native PDO transactions. */
 function narrrfs_sqlite_in_transaction(PDO $pdo): bool {
-    $registry = &narrrfs_sqlite_transaction_registry();
-    return !empty($registry[spl_object_id($pdo)]) || $pdo->inTransaction();
+    return isset(narrrfs_sqlite_transaction_registry()[$pdo]) || $pdo->inTransaction();
 }
 
+/** Preserve the rollback marker until COMMIT succeeds, including failed commits. */
 function narrrfs_sqlite_commit(PDO $pdo): void {
-    $registry = &narrrfs_sqlite_transaction_registry();
-    $id = spl_object_id($pdo);
-    if (!empty($registry[$id])) {
-        unset($registry[$id]);
+    $registry = narrrfs_sqlite_transaction_registry();
+    if (isset($registry[$pdo])) {
         $pdo->exec('COMMIT');
+        unset($registry[$pdo]);
         return;
     }
-    if ($pdo->inTransaction()) {
-        $pdo->commit();
-    }
+    if ($pdo->inTransaction()) $pdo->commit();
 }
 
+/** Roll back tracked or native transactions; retain marker if rollback fails. */
 function narrrfs_sqlite_rollback(PDO $pdo): void {
-    $registry = &narrrfs_sqlite_transaction_registry();
-    $id = spl_object_id($pdo);
-    if (!empty($registry[$id])) {
-        unset($registry[$id]);
-        try {
-            $pdo->exec('ROLLBACK');
-        } catch (Throwable $ignore) {
-        }
+    $registry = narrrfs_sqlite_transaction_registry();
+    if (isset($registry[$pdo])) {
+        $pdo->exec('ROLLBACK');
+        unset($registry[$pdo]);
         return;
     }
-    if ($pdo->inTransaction()) {
-        try {
-            $pdo->rollBack();
-        } catch (Throwable $ignore) {
-        }
-    }
+    if ($pdo->inTransaction()) $pdo->rollBack();
 }
+
 ?>
