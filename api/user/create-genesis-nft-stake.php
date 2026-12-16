@@ -373,12 +373,84 @@ try {
     }
 
     $memoSignature = validate_freeze_activation_proof($requestData, $challenge);
-    $dailyReward = genesis_nft_staking_int($tier['daily_reward'] ?? 0);
-    $metadata = build_genesis_nft_freeze_metadata($challenge, $ownership, $tier, $hasVip);
 
     $transactionOpen = false;
     $pdo->exec('BEGIN IMMEDIATE');
     $transactionOpen = true;
+
+    // Re-verify ownership, active-stake uniqueness, and slot capacity inside BEGIN IMMEDIATE
+    // so concurrent requests cannot race past the last available slot or duplicate-freeze.
+    $ownership = load_exact_verified_genesis_ownership($pdo, $userId, $wallet, $tokenId);
+    if (!$ownership) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'Verified Genesis ownership no longer matches this challenge.'
+        ], 409);
+    }
+
+    if (create_genesis_nft_has_active_stake($pdo, $tokenId)) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'This Genesis NFT is already actively frozen.'
+        ], 409);
+    }
+
+    $genesisCount = genesis_nft_staking_count_verified_collection($pdo, $userId, GENESIS_NFT_COLLECTION_KEY);
+    $vipCount = genesis_nft_staking_count_verified_collection($pdo, $userId, VIP_NFT_COLLECTION_KEY);
+    $hasVip = $vipCount > 0;
+
+    $tier = genesis_nft_staking_get_tier($genesisCount);
+    $totalSlots = genesis_nft_staking_calculate_slots($tier, $hasVip);
+    $usedSlots = count_create_genesis_nft_active_stakes($pdo, $userId);
+
+    if ($totalSlots <= 0) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'No Genesis Mouse Freezer slots available for this account.'
+        ], 403);
+    }
+
+    if ($usedSlots >= $totalSlots) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'All Genesis Mouse Freezer slots are already used.',
+            'slots' => [
+                'used' => $usedSlots,
+                'total' => $totalSlots,
+                'available' => 0
+            ]
+        ], 409);
+    }
+
+    $updateChallengeStmt = $pdo->prepare("
+        UPDATE tbl_genesis_nft_stake_challenges
+        SET status = 'used',
+            memo_signature = ?,
+            used_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+          AND status = 'pending'
+    ");
+    $updateChallengeStmt->execute([$memoSignature, $challengeId]);
+
+    if ($updateChallengeStmt->rowCount() !== 1) {
+        $pdo->exec('ROLLBACK');
+        $transactionOpen = false;
+        json_response([
+            'success' => false,
+            'error' => 'Freeze challenge was already used'
+        ], 409);
+    }
+
+    $dailyReward = genesis_nft_staking_int($tier['daily_reward'] ?? 0);
+    $metadata = build_genesis_nft_freeze_metadata($challenge, $ownership, $tier, $hasVip);
 
     $insertStakeStmt = $pdo->prepare("
         INSERT INTO tbl_genesis_nft_stakes (
@@ -455,25 +527,6 @@ try {
 ]);
 
     $stakeId = (int)$pdo->lastInsertId();
-
-    $updateChallengeStmt = $pdo->prepare("
-        UPDATE tbl_genesis_nft_stake_challenges
-        SET status = 'used',
-            memo_signature = ?,
-            used_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND status = 'pending'
-    ");
-    $updateChallengeStmt->execute([$memoSignature, $challengeId]);
-
-    if ($updateChallengeStmt->rowCount() !== 1) {
-        $pdo->exec('ROLLBACK');
-        $transactionOpen = false;
-        json_response([
-            'success' => false,
-            'error' => 'Freeze challenge was already used'
-        ], 409);
-    }
 
     $pdo->exec('COMMIT');
     $transactionOpen = false;
