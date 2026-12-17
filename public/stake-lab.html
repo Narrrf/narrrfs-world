@@ -869,17 +869,17 @@ require_once 'discord-invite.php';
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-gradient-to-br from-blue-800/30 to-cyan-800/30 rounded-xl p-4 border border-blue-400/30">
               <div class="text-sm text-blue-300 mb-1">Total Balance</div>
-              <div id="total-balance" class="text-3xl font-bold text-blue-100">0</div>
+              <div id="total-balance" class="text-3xl font-bold text-blue-100">—</div>
               <div class="text-xs text-blue-400 mt-1">dSPOINC</div>
             </div>
             <div class="bg-gradient-to-br from-green-800/30 to-emerald-800/30 rounded-xl p-4 border border-green-400/30">
               <div class="text-sm text-green-300 mb-1">Available</div>
-              <div id="available-balance" class="text-3xl font-bold text-green-100">0</div>
+              <div id="available-balance" class="text-3xl font-bold text-green-100">—</div>
               <div class="text-xs text-green-400 mt-1">dSPOINC</div>
             </div>
             <div class="bg-gradient-to-br from-cyan-800/30 to-blue-800/30 rounded-xl p-4 border border-cyan-400/30">
               <div class="text-sm text-cyan-300 mb-1">Frozen</div>
-              <div id="frozen-balance" class="text-3xl font-bold text-cyan-100">0</div>
+              <div id="frozen-balance" class="text-3xl font-bold text-cyan-100">—</div>
               <div class="text-xs text-cyan-400 mt-1">dSPOINC</div>
             </div>
           </div>
@@ -1511,6 +1511,7 @@ let genesisFreezerConfirmResolver = null;
     let genesisFreezerShowAllFrozen = false;
     let activeStakeRewardInterval = null;
     let isStakeLabLoggedIn = false;
+    let verifiedStakeLabUserId = null;
 
     // Access Control - Check for logged in user
     async function checkAccess() {
@@ -1561,21 +1562,20 @@ let genesisFreezerConfirmResolver = null;
         }
       }
 
-      // Production or normal check
+      // Use the same session endpoint as the login indicator. Profile data is
+      // not needed to establish identity and may be temporarily unavailable.
       try {
-        const response = await fetch(`${API_BASE_URL}/api/user/profile.php`, {
+        const response = await fetch(`${API_BASE_URL}/api/user/get-session.php`, {
           credentials: 'include',
+          cache: 'no-store',
           headers: { 'Accept': 'application/json' }
         });
-
-        if (!response.ok) {
-          console.log('Access Check: Profile API not accessible');
-          return false;
-        }
-
-        const userData = await response.json();
-        return userData.discord_id || userData.user_id || false;
-
+        if (!response.ok) throw new Error('Session check unavailable');
+        const session = await response.json();
+        const discordId = String(session.discord_id || '').trim();
+        if (!/^\d{17,20}$/.test(discordId)) return false;
+        verifiedStakeLabUserId = discordId;
+        return true;
       } catch (error) {
         console.error('Access Check: Error:', error);
         return false;
@@ -1585,6 +1585,7 @@ let genesisFreezerConfirmResolver = null;
     // Get user ID (from localStorage or session)
     function getUserId() {
       // Check localStorage first (set by local bypass or Discord login)
+      if (verifiedStakeLabUserId) return verifiedStakeLabUserId;
       const localUserId = localStorage.getItem('discord_id');
       if (localUserId) {
         return localUserId;
