@@ -10813,6 +10813,23 @@ function ensureSelectedNft() {
       });
     }
 
+/** Keep the visible Ability Matrix switcher in place during synchronous UI changes.
+ * Measure immediately around each render so delayed responses never undo a
+ * player's intentional scrolling. This affects presentation only.
+ */
+function preserveVisibleAbilitySwitcher(render) {
+  const anchor = document.querySelector('#genesisAbilityMatrixSection .ability-mouse-switcher-pro');
+  const before = anchor?.getBoundingClientRect();
+  const visible = before && before.bottom > 0 && before.top < window.innerHeight;
+  try { return render(); }
+  finally {
+    if (visible && anchor.isConnected) {
+      const shift = anchor.getBoundingClientRect().top - before.top;
+      if (Math.abs(shift) > 0.5) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
+  }
+}
+
 function selectNftByTokenId(tokenId, options = {}) {
   const { scrollToResearch = false } = options;
   const normalizedTokenId = String(tokenId || '').trim();
@@ -10841,12 +10858,16 @@ function selectNftByTokenId(tokenId, options = {}) {
   // Presentation/navigation only: no Lab progression or backend state changes.
   syncAbilityMouseSwitcherSelection();
 
-  renderNftGrid();
-  renderSelectedNftPanel();
-  renderSelectedTraitSummary();
-  renderTraitGrid();
-  renderLabBoosterPanel();
-  renderActiveResearchQueue();
+  const renderSelection = () => {
+    renderNftGrid();
+    renderSelectedNftPanel();
+    renderSelectedTraitSummary();
+    renderTraitGrid();
+    renderLabBoosterPanel();
+    renderActiveResearchQueue();
+  };
+  if (options.preserveAbilitySwitcher) preserveVisibleAbilitySwitcher(renderSelection);
+  else renderSelection();
 
   if (scrollToResearch) {
     requestAnimationFrame(() => {
@@ -13802,7 +13823,7 @@ function switchAbilityMatrixMouse(direction) {
     return;
   }
 
-  selectNftByTokenId(nextTokenId, { scrollToResearch: false });
+  selectNftByTokenId(nextTokenId, { scrollToResearch: false, preserveAbilitySwitcher: true });
 
     window.setTimeout(() => {
     const abilitySection = document.getElementById('genesisAbilityMatrixSection');
@@ -13841,7 +13862,7 @@ function selectAbilityMatrixMouseByTokenId(tokenId) {
     return;
   }
 
-  selectNftByTokenId(safeTokenId, { scrollToResearch: false });
+  selectNftByTokenId(safeTokenId, { scrollToResearch: false, preserveAbilitySwitcher: true });
 
    window.setTimeout(() => {
     const abilitySection = document.getElementById('genesisAbilityMatrixSection');
@@ -15604,7 +15625,9 @@ async function loadGenesisAbilityMatrix(tokenId, options = {}) {
   const noRenderedCardsYet = !cardsEl || !String(cardsEl.innerHTML || '').trim();
 
   if (!silent && cardsEl && (tokenChanged || !hasCachedSameTokenData || noRenderedCardsYet)) {
-    cardsEl.innerHTML = `<div class="ability-note">Loading Genesis Ability Matrix...</div>`;
+    preserveVisibleAbilitySwitcher(() => {
+      cardsEl.innerHTML = `<div class="ability-note">Loading Genesis Ability Matrix...</div>`;
+    });
   }
 
   if (tokenChanged && queueEl) {
@@ -15672,7 +15695,7 @@ async function loadGenesisAbilityMatrix(tokenId, options = {}) {
     genesisAbilityState.loading = false;
 
     if (genesisAbilityState.data) {
-      renderGenesisAbilityMatrix();
+      preserveVisibleAbilitySwitcher(() => renderGenesisAbilityMatrix());
 
       if (typeof renderNftGrid === 'function') {
         renderNftGrid(state.selectedNft);
