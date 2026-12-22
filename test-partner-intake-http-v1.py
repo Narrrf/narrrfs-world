@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='partner-intake-http-') as name:
  (d/'api/config/database.php').write_text("<?php function getDatabasePath(){return "+json.dumps(db.as_posix())+";}",encoding='utf-8')
  with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
  with socket.socket() as sock:sock.bind(('127.0.0.1',0));port2=sock.getsockname()[1]
- servers=[subprocess.Popen([str(php),'-S',f'127.0.0.1:{p}','-t',str(d)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) for p in (port,port2)]
+ servers=[subprocess.Popen([str(php),'-d','upload_max_filesize=1K','-d','post_max_size=8M','-S',f'127.0.0.1:{p}','-t',str(d)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) for p in (port,port2)]
  def request(target=None):
   target=target or port
   payload={'partner_name':'Fixture Partner','partner_type':'Community','short_description':'Fixture description'}
@@ -31,6 +31,20 @@ with tempfile.TemporaryDirectory(prefix='partner-intake-http-') as name:
   with closing(sqlite3.connect(db)) as con:assert not con.execute("SELECT 1 FROM sqlite_master WHERE name LIKE 'tbl_partner_%'").fetchone()
   code="require $argv[1];$db=new SQLite3($argv[2]);narrrfs_partner_intake_ensure_schema($db);$db->exec('UPDATE tbl_partner_intake_settings SET intake_enabled=1 WHERE id=1');"
   subprocess.run([str(php),'-r',code,str(d/'api/lib/owner-partner-management-v1.php'),str(db)],check=True)
+  # A real multipart upload above PHP's per-file limit must return a useful JSON error.
+  with urlopen(f'http://127.0.0.1:{port}/api/user/partner-intake.php',timeout=10) as response:
+   limits=json.load(response)['limits']
+  assert limits['php_upload_max_bytes'] > 0 and limits['php_post_max_bytes'] > 0
+  assert limits['text_length_mode'] in ('characters','utf8_bytes')
+  # The test server runs with explicit 1 KiB file and 8 MiB request limits.
+  assert limits['php_upload_max_bytes'] == 1024
+  payload=(b'--X\r\nContent-Disposition: form-data; name="logo_file"; filename="oversize.png"\r\nContent-Type: image/png\r\n\r\n'+b'a'*2048+b'\r\n--X--\r\n')
+  req=Request(f'http://127.0.0.1:{port}/api/user/partner-intake.php',data=payload,headers={'Content-Type':'multipart/form-data; boundary=X'},method='POST')
+  try:
+   urlopen(req,timeout=10)
+   raise AssertionError('Oversize upload unexpectedly accepted')
+  except HTTPError as error:
+   data=json.load(error);assert error.code==422 and data['error']=='media_too_large',(error.code,data)
   code,body=request();assert code==200 and body['submission']['status']=='pending',(code,body)
   with closing(sqlite3.connect(db)) as con:
    con.executemany("INSERT INTO tbl_partner_submissions(partner_name,partner_slug,partner_type,short_description) VALUES('Fixture','fixture','Community','Fixture')",[() for _ in range(98)])

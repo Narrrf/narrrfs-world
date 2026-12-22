@@ -10,6 +10,14 @@ header('Referrer-Policy: no-referrer');
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../lib/owner-partner-management-v1.php';
 
+/** Convert a PHP upload limit to bytes; zero means no configured limit. */
+function narrrfs_partner_ini_bytes(string $value): int {
+    $value = trim($value);
+    if (!preg_match('/^(\d+)\s*([KMG]?)$/i', $value, $match)) return 0;
+    $factor = ['' => 1, 'K' => 1024, 'M' => 1048576, 'G' => 1073741824][strtoupper($match[2])];
+    return (int)$match[1] * $factor;
+}
+
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $db = null;
 $uploadedPaths = [];
@@ -33,6 +41,9 @@ try {
                 'image_max_bytes' => NARRRFS_OWNER_PARTNER_IMAGE_MAX_BYTES,
                 'video_max_bytes' => NARRRFS_OWNER_PARTNER_VIDEO_MAX_BYTES,
                 'max_gallery_items' => NARRRFS_OWNER_PARTNER_MAX_GALLERY_ITEMS,
+                'php_upload_max_bytes' => narrrfs_partner_ini_bytes((string)ini_get('upload_max_filesize')),
+                'php_post_max_bytes' => narrrfs_partner_ini_bytes((string)ini_get('post_max_size')),
+                'text_length_mode' => function_exists('mb_strlen') ? 'characters' : 'utf8_bytes',
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         exit;

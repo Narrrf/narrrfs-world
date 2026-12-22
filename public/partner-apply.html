@@ -126,7 +126,8 @@
           <label class="text-xs font-bold uppercase tracking-wider text-slate-300" for="shortDescription">Short Card Description * (max 600 chars)</label>
           <span id="shortCount" class="text-xs text-slate-400">0 / 600</span>
         </div>
-        <textarea id="shortDescription" name="short_description" rows="2" maxlength="600" required class="field-input" placeholder="1–2 punchy sentences shown on your main card on partners.html…"></textarea>
+        <textarea id="shortDescription" name="short_description" rows="2" required class="field-input" placeholder="1–2 punchy sentences shown on your main card on partners.html…"></textarea>
+        <p class="text-xs text-slate-400 mt-1">For longer copy, use Full Story below. Your pasted text will stay here if it exceeds the limit.</p>
       </div>
 
       <div>
@@ -134,7 +135,7 @@
           <label class="text-xs font-bold uppercase tracking-wider text-slate-300" for="longDescription">Full Story / Long Description (max 5,000 chars)</label>
           <span id="longCount" class="text-xs text-slate-400">0 / 5000</span>
         </div>
-        <textarea id="longDescription" name="long_description" rows="4" maxlength="5000" class="field-input" placeholder="Full project overview, 2027 roadmap, lore, and what our communities build together…"></textarea>
+        <textarea id="longDescription" name="long_description" rows="4" class="field-input" placeholder="Full project overview, 2027 roadmap, lore, and what our communities build together…"></textarea>
       </div>
 
       <div class="grid md:grid-cols-2 gap-4">
@@ -161,11 +162,12 @@
           <label class="text-xs font-bold uppercase tracking-wider text-slate-300" for="additionalInfo">2027 Collab Perks &amp; Additional Info (max 2,000 chars)</label>
           <span id="addCount" class="text-xs text-slate-400">0 / 2000</span>
         </div>
-        <textarea id="additionalInfo" name="additional_info" rows="2" maxlength="2000" class="field-input" placeholder="Holder perks, weekly events, game bridges, mint dates, or special notes…"></textarea>
+        <textarea id="additionalInfo" name="additional_info" rows="2" class="field-input" placeholder="Holder perks, weekly events, game bridges, mint dates, or special notes…"></textarea>
       </div>
 
       <div class="rounded-2xl border border-slate-700/80 bg-slate-950/60 p-4 space-y-4">
         <h3 class="text-sm font-black uppercase tracking-wider text-yellow-300">🖼️ Media Assets (Optional)</h3>
+        <p id="uploadLimits" class="text-sm text-slate-300" aria-live="polite">Checking upload limits…</p>
         <div class="grid md:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1" for="logoFile">Logo Image (PNG/JPG/GIF/WebP · max 5 MB)</label>
@@ -204,6 +206,7 @@
       const form = $('intakeForm');
       const errBox = $('formError');
       let slugManuallyEdited = false;
+      let serverLimits = null;
 
       $('partnerSlug').addEventListener('input', () => { slugManuallyEdited = true; });
       $('partnerName').addEventListener('input', e => {
@@ -212,20 +215,62 @@
           .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
       });
 
-      const bindCount = (inputId, labelId, max) => {
-        const el = $(inputId), out = $(labelId);
-        el.addEventListener('input', () => { out.textContent = `${el.value.length} / ${max}`; });
-      };
-      bindCount('shortDescription', 'shortCount', 600);
-      bindCount('longDescription', 'longCount', 5000);
-      bindCount('additionalInfo', 'addCount', 2000);
+      const descriptionFields = [
+        ['shortDescription', 'shortCount', 600],
+        ['longDescription', 'longCount', 5000],
+        ['additionalInfo', 'addCount', 2000]
+      ];
+      // Preserve pasted text instead of silently truncating it. Validate in the
+      // same units as the server, including UTF-8 bytes when mbstring is absent.
+      function validateDescriptions() {
+        let first = null;
+        for (const [inputId, labelId, max] of descriptionFields) {
+          const el = $(inputId);
+          const value = el.value.trim();
+          const length = serverLimits?.text_length_mode === 'characters'
+            ? Array.from(value).length : new TextEncoder().encode(value).length;
+          $(labelId).textContent = `${length} / ${max}${serverLimits?.text_length_mode === 'utf8_bytes' ? ' bytes' : ''}`;
+          const invalid = length > max;
+          el.setCustomValidity(invalid ? `This text is ${length - max} ${serverLimits?.text_length_mode === 'utf8_bytes' ? 'bytes' : 'characters'} over the limit. Please shorten it; your pasted text is still here.` : '');
+          if (invalid && !first) first = el;
+        }
+        return first;
+      }
+      for (const [inputId] of descriptionFields) $(inputId).addEventListener('input', validateDescriptions);
+      function validateFiles() {
+        if (!serverLimits) throw new Error('Upload limits are unavailable. Reload the page before submitting.');
+        const uploadMax = serverLimits.php_upload_max_bytes || Infinity;
+        const postMax = serverLimits.php_post_max_bytes || Infinity;
+        const gallery = Array.from($('galleryFiles').files);
+        if (gallery.length > serverLimits.max_gallery_items) throw new Error('Please select at most 7 gallery files.');
+        let total = 0;
+        for (const id of ['logoFile', 'bannerFile', 'galleryFiles']) {
+          for (const file of $(id).files) {
+            const video = id === 'galleryFiles' && /\.(mp4|webm)$/i.test(file.name);
+            const limit = Math.min(uploadMax, video ? serverLimits.video_max_bytes : serverLimits.image_max_bytes);
+            if (file.size > limit) throw new Error(`${file.name} is too large. Current maximum: ${(limit / 1048576).toFixed(1)} MB.`);
+            total += file.size;
+          }
+        }
+        // Multipart headers and text need space in addition to the file bytes.
+        if (total + 65536 > postMax) throw new Error(`Selected files are too large together. Current request limit: ${(postMax / 1048576).toFixed(1)} MB. Remove or compress a file.`);
+      }
 
       async function checkStatus() {
         try {
           const res = await fetch('/api/user/partner-intake.php', { cache: 'no-store' });
           const json = await res.json();
           loadingBox.classList.add('hidden');
-          if (res.ok && json.success && json.intake_enabled === true) {
+          if (res.ok && json.success && json.intake_enabled === true && json.limits) {
+            serverLimits = json.limits;
+            const effectiveImage = Math.min(serverLimits.image_max_bytes, serverLimits.php_upload_max_bytes || Infinity);
+            const effectiveVideo = Math.min(serverLimits.video_max_bytes, serverLimits.php_upload_max_bytes || Infinity);
+            const totalLimit = serverLimits.php_post_max_bytes ? `${(serverLimits.php_post_max_bytes / 1048576).toFixed(1)} MB total per submission` : 'no PHP request-size limit';
+            $('uploadLimits').textContent = `Current limits: images ${(effectiveImage / 1048576).toFixed(1)} MB each; videos ${(effectiveVideo / 1048576).toFixed(1)} MB each; ${totalLimit}.`;
+            document.querySelector('label[for="logoFile"]').textContent = `Logo Image (PNG/JPG/GIF/WebP · max ${(effectiveImage / 1048576).toFixed(1)} MB)`;
+            document.querySelector('label[for="bannerFile"]').textContent = `Banner Image (PNG/JPG/GIF/WebP · max ${(effectiveImage / 1048576).toFixed(1)} MB)`;
+            document.querySelector('label[for="galleryFiles"]').textContent = `Gallery (up to 7 files · images ${(effectiveImage / 1048576).toFixed(1)} MB, MP4/WebM ${(effectiveVideo / 1048576).toFixed(1)} MB each)`;
+            validateDescriptions();
             form.classList.remove('hidden');
           } else {
             closedBox.classList.remove('hidden');
@@ -238,14 +283,19 @@
 
       form.addEventListener('submit', async e => {
         e.preventDefault();
+        const invalidText = validateDescriptions();
+        if (invalidText) { invalidText.reportValidity(); invalidText.focus(); return; }
         errBox.classList.add('hidden');
         const btn = $('submitBtn');
         btn.disabled = true;
         btn.textContent = 'Uploading & Submitting…';
         try {
+          validateFiles();
           const fd = new FormData(form);
           const res = await fetch('/api/user/partner-intake.php', { method: 'POST', body: fd });
-          const json = await res.json();
+          let json;
+          try { json = await res.json(); }
+          catch { throw new Error('The server returned an unexpected response. Your submission may have reached us; please contact the team before trying again.'); }
           if (!res.ok || !json.success) {
             const msgMap = {
               partner_intake_closed: 'The 2027 partner intake form was just closed by the team.',
@@ -256,6 +306,7 @@
               invalid_youtube_gallery_url: 'One of the gallery YouTube links is invalid.',
               invalid_gallery_items: 'Maximum 7 gallery items allowed.',
               media_too_large: 'One uploaded file exceeds the size limit (5 MB image / 25 MB video).',
+              invalid_upload: 'The upload could not be completed. Check file size and try again.',
               invalid_media: 'Unsupported media file type.',
               invalid_image: 'Uploaded image could not be verified (max 4096x4096).',
             };

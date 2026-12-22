@@ -355,6 +355,7 @@ function narrrfs_owner_partner_store_media(array $file, string $slot, ?callable 
     if (!in_array($slot, ['logo', 'banner', 'gallery'], true)) throw new OwnerPartnerManagementException(400, 'invalid_media_slot');
     $isUploaded ??= 'is_uploaded_file'; $move ??= 'move_uploaded_file';
     $error=$file['error']??UPLOAD_ERR_NO_FILE; $tmp=$file['tmp_name']??null; $size=$file['size']??null;
+    if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) throw new OwnerPartnerManagementException(422,'media_too_large');
     if (!is_int($error)||$error!==UPLOAD_ERR_OK||!is_string($tmp)||$tmp===''||!is_int($size)||$size<1||!$isUploaded($tmp)) throw new OwnerPartnerManagementException(422,'invalid_upload');
     $finfo=finfo_open(FILEINFO_MIME_TYPE); $mime=$finfo===false?false:finfo_file($finfo,$tmp); if($finfo!==false)finfo_close($finfo);
     $extensions=['image/png'=>'png','image/jpeg'=>'jpg','image/gif'=>'gif','image/webp'=>'webp','video/mp4'=>'mp4','video/webm'=>'webm'];
