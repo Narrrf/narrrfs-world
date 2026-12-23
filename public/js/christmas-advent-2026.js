@@ -126,6 +126,14 @@
         ? 'Your saved Advent reward was retrieved safely from your claim receipt.'
         : 'Your daily Advent reward is credited and saved to your account.';
       renderReceiptSummary(doorData.receipt);
+      if (doorData.receipt.completion_reward) {
+        if (modalKicker) modalKicker.textContent = '🧀 ALL 24 DOORS OPENED!';
+        if (modalTitle) modalTitle.textContent = 'You did it, Lab Legend!';
+        modalDescription.textContent = 'Extra Cheesy Lab Drop: 1× Narrrf Genesis NFT Road to 2k has been added to your inventory. Use /useitem in Discord to request your smarter mouse NFT.';
+      } else if (day === 24 && serverState.completionPending && claimActionBtn) {
+        claimActionBtn.hidden = false;
+        claimActionBtn.textContent = '🎁 Claim your extra Lab drop';
+      }
       if (modalLocked) {
         modalLocked.textContent = doorData.receipt.claimed_at
           ? `✅ Claim saved · ${doorData.receipt.claimed_at} UTC`
@@ -237,6 +245,7 @@
       serverState = {
         mode: 'live',
         claimsEnabled: payload.claims_enabled === true,
+        completionPending: payload.completion_pending === true,
         csrfToken: typeof payload.csrf_token === 'string' ? payload.csrf_token : null,
         eventState: String(payload.event_state || 'pre_event'),
         doorMap: map
@@ -267,7 +276,8 @@
         throw new Error('csrf_rejected');
       }
 
-      const res = await fetch('/api/user/christmas-advent-2026-claim.php', {
+      const recoverCompletion = activeModalDay === 24 && serverState.completionPending === true && serverState.doorMap.get(24)?.state === 'claimed';
+      const res = await fetch(recoverCompletion ? '/api/user/christmas-advent-2026-completion.php' : '/api/user/christmas-advent-2026-claim.php', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -284,6 +294,7 @@
       }
 
       const receipt = body.claim;
+      serverState.completionPending = false;
       const existing = serverState.doorMap.get(receipt.day_number) || { day: receipt.day_number };
       serverState.doorMap.set(receipt.day_number, {
         ...existing,

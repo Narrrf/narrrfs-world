@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/christmas-advent-2026.php';
 require_once __DIR__ . '/christmas-advent-2026-policy-v1.php';
+require_once __DIR__ . '/christmas-advent-2026-completion-v1.php';
 
 const CHRISTMAS26_PAYOUT_GATE = 'NARRRFS_CHRISTMAS_ADVENT_2026_PAYOUT_ENABLED';
 const CHRISTMAS26_POLICY_VERSION_ENV = 'NARRRFS_CHRISTMAS_ADVENT_2026_POLICY_VERSION';
@@ -344,6 +345,9 @@ function christmas26_player_receipts_v1(SQLite3 $db, string $userId): array
     while ($res instanceof SQLite3Result && ($row = $res->fetchArray(SQLITE3_ASSOC)) !== false) {
         $out[(int)$row['day_number']] = christmas26_format_receipt_v1($row, false);
     }
+    if (isset($out[24]) && (int)$db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tbl_christmas_advent_2026_completion_receipts'") === 1) {
+        $out[24]['completion_reward'] = christmas26_completion_receipt($db, $userId);
+    }
     return $out;
 }
 
@@ -467,6 +471,9 @@ function christmas26_claim_execute_v1(
             $replay = christmas26_replay_receipt_v1($db, $userId, $day, $date);
             if ($replay === null) {
                 throw new Christmas26ClaimException(503, 'claim_integrity_failed');
+            }
+            if ($day === 24) {
+                $replay['completion_reward'] = christmas26_completion_try_locked($db, $userId);
             }
             $db->exec('COMMIT');
             $tx = false;
@@ -718,11 +725,13 @@ function christmas26_claim_execute_v1(
         if (!isset(christmas26_verified_claims($db, $userId)[$day])) {
             throw new Christmas26ClaimException(503, 'claim_integrity_failed');
         }
+        // The extra voucher and its immutable receipt commit with the 24th daily claim.
+        $completionReward = $day === 24 ? christmas26_completion_try_locked($db, $userId) : null;
         $claimedAt = (string)$db->querySingle("SELECT claimed_at FROM tbl_christmas_advent_2026_claims WHERE claim_id = {$claimId}");
         $db->exec('COMMIT');
         $tx = false;
 
-        return christmas26_format_receipt_v1([
+        $result = christmas26_format_receipt_v1([
             'claim_id' => $claimId,
             'day_number' => $day,
             'calendar_date' => $date,
@@ -734,6 +743,8 @@ function christmas26_claim_execute_v1(
             'bonus_item_name' => $bonusItemName,
             'bonus_quantity' => $bonusQty,
         ], false);
+        if ($completionReward !== null) $result['completion_reward'] = $completionReward;
+        return $result;
     } catch (Throwable $e) {
         if ($tx) {
             try { $db->exec('ROLLBACK'); } catch (Throwable) {}

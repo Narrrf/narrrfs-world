@@ -81,6 +81,12 @@ try {
             $approvedPolicy = null;
         }
     }
+    $completionPending = false;
+    if ($payoutGateEnabled && isset($receipts[24])
+        && (int)$db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tbl_christmas_advent_2026_completion_receipts'") === 1
+        && empty($receipts[24]['completion_reward'])) {
+        $completionPending = christmas26_completion_has_all_days($db, $userId);
+    }
     $db->close();
 
     $claimsEnabled = $payoutGateEnabled && is_array($approvedPolicy);
@@ -97,7 +103,7 @@ try {
         $doors[] = $door;
     }
 
-    $csrfToken = $hasAvailableToday ? christmas26_claim_issue_csrf($_SESSION) : null;
+    $csrfToken = ($hasAvailableToday || $completionPending) ? christmas26_claim_issue_csrf($_SESSION) : null;
     session_write_close();
 
     christmas26_context_json(200, [
@@ -107,6 +113,7 @@ try {
         'server_time_vienna' => $status['server_time_vienna'],
         'claims_enabled' => $claimsEnabled,
         'csrf_token' => $csrfToken,
+        'completion_pending' => $completionPending,
         'doors' => $doors,
     ]);
 } catch (Throwable) {
