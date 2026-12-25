@@ -61,6 +61,7 @@
       input, button { font-size: 16px; min-height: 44px; }
     }
   </style>
+<script src="js/genesis-image-fallback-v1.js?v=202612-image-v1"></script>
 </head>
 <body class="winter-theme">
   <header class="border-b border-yellow-400/20 bg-slate-950/75 backdrop-blur sticky top-0 z-30">
@@ -159,11 +160,7 @@
       const num = v => new Intl.NumberFormat('en-US').format(Number(v || 0));
 
       function resolveImage(url) {
-        let raw = String(url || '').trim();
-        if (raw.startsWith('ipfs://')) raw = 'https://gensuki.4everland.link/ipfs/' + raw.slice(7);
-        const w3s = raw.match(/^https?:\/\/([^.]+)\.ipfs\.w3s\.link\/(.+)$/i);
-        if (w3s) raw = `https://gensuki.4everland.link/ipfs/${w3s[1]}/${w3s[2]}`;
-        return raw || 'favicon.png';
+        return NarrrfsGenesisImages.candidates(url)[0] || 'favicon.png';
       }
 
       function renderMouse(m) {
@@ -192,7 +189,7 @@
 
             <div class="grid md:grid-cols-[240px_1fr] gap-6 items-start">
               <div class="text-center">
-                <img id="mousePortrait" src="${esc(imgSrc)}" alt="${esc(displayTitle)}"
+                <img id="mousePortrait" src="${esc(imgSrc)}" alt="${esc(displayTitle)}" onerror="NarrrfsGenesisImages.retry(this, 'favicon.png')"
                      class="w-56 h-56 mx-auto object-cover rounded-2xl border border-slate-700 bg-slate-950 mb-3" />
                 <h2 class="text-xl font-black text-white">${esc(displayTitle)}</h2>
                 <p class="text-yellow-300 font-black text-xl mt-1">⚡ ${num(m.mousepower)} POWER</p>
@@ -232,17 +229,6 @@
             </div>
           </article>`;
 
-        const portrait = $('#mousePortrait');
-        if (portrait) {
-          portrait.addEventListener('error', () => {
-            if (!portrait.dataset.fb && portrait.src.includes('gensuki.4everland.link/ipfs/')) {
-              portrait.dataset.fb = '1';
-              portrait.src = portrait.src.replace('https://gensuki.4everland.link/ipfs/', 'https://ipfs.io/ipfs/');
-            } else if (!portrait.src.endsWith('/favicon.png')) {
-              portrait.src = 'favicon.png';
-            }
-          });
-        }
       }
 
       async function lookup(q) {

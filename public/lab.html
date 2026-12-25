@@ -8104,6 +8104,7 @@ body.lab-season12-shell {
 </style>
 <link rel="stylesheet" href="winter-theme.css?v=20261125-winter-v2" />
 <script defer src="js/winter-snow-2026.js?v=20261125-winter-v2"></script>
+<script src="js/genesis-image-fallback-v1.js?v=202612-image-v1"></script>
 </head>
 <body id="top" class="winter-theme lab-season12-shell">
   <div class="bg-grid"></div>
@@ -10559,9 +10560,7 @@ function promptRenameGenesisMouse(tokenId) {
   originalNameEl.textContent = originalName || 'Genesis Mouse';
   tokenIdEl.textContent = safeTokenId;
 
-  artEl.innerHTML = imageUrl
-    ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(originalName || 'Genesis Mouse')}" loading="lazy" onerror="this.remove();">`
-    : '🐭';
+  artEl.innerHTML = imageUrl ? renderGenesisLabImage(nft, originalName || 'Genesis Mouse') : '🐭';
 
   modal.hidden = false;
 
@@ -13229,41 +13228,7 @@ function getSafeNftImageUrl(nft) {
  * token identity, ownership, traits, staking, rewards, or Lab progression.
  */
 function getGenesisLabImageFallbackUrls(imageUrl) {
-  const safeImageUrl = normalizeNftMediaUrl(imageUrl);
-
-  if (!safeImageUrl) {
-    return [];
-  }
-
-  const urls = [safeImageUrl];
-
-  const gensukiMatch = safeImageUrl.match(
-    /^https:\/\/gensuki\.4everland\.link\/ipfs\/([^/]+)\/([^/?#]+)([?#].*)?$/i
-  );
-
-  if (gensukiMatch) {
-    const cid = gensukiMatch[1];
-    const fileName = gensukiMatch[2];
-
-    urls.push(`https://${cid}.ipfs.w3s.link/${fileName}`);
-    urls.push(`https://${cid}.ipfs.dweb.link/${fileName}`);
-    urls.push(`https://ipfs.io/ipfs/${cid}/${fileName}`);
-  }
-
-  const w3sMatch = safeImageUrl.match(
-    /^https:\/\/([^/]+)\.ipfs\.w3s\.link\/([^/?#]+)([?#].*)?$/i
-  );
-
-  if (w3sMatch) {
-    const cid = w3sMatch[1];
-    const fileName = w3sMatch[2];
-
-    urls.push(`https://gensuki.4everland.link/ipfs/${cid}/${fileName}`);
-    urls.push(`https://${cid}.ipfs.dweb.link/${fileName}`);
-    urls.push(`https://ipfs.io/ipfs/${cid}/${fileName}`);
-  }
-
-  return [...new Set(urls.filter(Boolean))];
+  return NarrrfsGenesisImages.candidates(normalizeNftMediaUrl(imageUrl));
 }
 
 /**
@@ -13316,9 +13281,8 @@ function renderGenesisLabImage(nft, altText, className = 'nft-image') {
     return `<div class="empty-art">🐭</div>`;
   }
 
-  const escapedUrls = urls.map((url) => escapeHtml(url));
-  const primaryUrl = escapedUrls[0];
-  const fallbackJson = escapeHtml(JSON.stringify(escapedUrls.slice(1)));
+  const primaryUrl = escapeHtml(urls[0]);
+  const fallbackJson = escapeHtml(JSON.stringify(urls.slice(1)));
 
   return `
     <img
@@ -13553,7 +13517,7 @@ function renderActiveResearchQueue() {
     const boosterBadge = getQueueBoosterBadgeMarkup(activeRow);
     const boosterLight = getQueueBoosterLightMarkup(activeRow);
 
-    const nftImageUrl = getSafeNftImageUrl(nft);
+    const nftImageUrl = NarrrfsGenesisImages.candidates(getSafeNftImageUrl(nft))[0];
     const nftImageMarkup = nftImageUrl
       ? `
         <div class="queue-nft-ghost-wrap" aria-hidden="true">
@@ -13562,6 +13526,7 @@ function renderActiveResearchQueue() {
             alt=""
             class="queue-nft-ghost"
             loading="lazy"
+            onerror="NarrrfsGenesisImages.retry(this)"
           />
         </div>
       `
