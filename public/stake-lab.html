@@ -3374,6 +3374,34 @@ function rerenderGenesisMouseFreezerPreviewSafely(options = {}) {
   });
 }
 
+/** Explain capacity without starting a wallet transaction or changing a tier. */
+function showGenesisFreezerTierLimitModal(slotsOverride = null) {
+  const data = genesisMouseFreezerPreview || {};
+  const slots = slotsOverride || data.slots || {};
+  const tierName = String(data.tier?.label || 'current Genesis tier');
+  const total = Math.max(0, Number(slots.total || 0));
+  const used = Math.max(0, Number(slots.used || 0));
+  const message = total > 0
+    ? `Your ${tierName} allows ${total} Freezer slot(s), and you are using ${used}. You cannot freeze another mouse right now. Unfreeze a mouse to make room, or verify your current Genesis and VIP holdings to refresh your tier and slot allowance.`
+    : 'Your current verified holdings do not provide any Freezer slots. Verify your Genesis NFTs first, then refresh the Stake Lab to see your tier and available slots.';
+  return showGenesisFreezerConfirmModal('❄️ Freezer limit reached', message, 'Got it', {
+    hideCancel: true,
+    links: [{href:'stake-lab.html?open=verify-nfts', label:'Verify my NFTs →'}]
+  });
+}
+
+function genesisFreezerAtCapacity() {
+  const available = Number(genesisMouseFreezerPreview?.slots?.available);
+  return Number.isFinite(available) && available <= 0;
+}
+
+function showGenesisFreezerCapacityError(error) {
+  if (!/No Genesis Mouse Freezer slots available|All Genesis Mouse Freezer slots are already used/i.test(String(error?.message || ''))) return false;
+  const slots = error.freezerSlots || (/No Genesis Mouse Freezer slots available/i.test(error.message) ? {total:0, used:0, available:0} : null);
+  showGenesisFreezerTierLimitModal(slots);
+  return true;
+}
+
 /**
  * Select or deselect one available Genesis mouse in the freezer selector.
  *
@@ -3405,6 +3433,11 @@ function toggleGenesisFreezerAvailableMouse(tokenKey) {
     return;
   }
 
+  if (genesisFreezerAtCapacity()) {
+    showGenesisFreezerTierLimitModal();
+    return;
+  }
+
   selectedGenesisFreezerTokenKeys.clear();
   selectedGenesisFreezerTokenKeys.add(safeTokenKey);
 
@@ -3428,6 +3461,10 @@ function clearGenesisFreezerAvailableSelection() {
  * selection from the frontend.
  */
 function selectAllVisibleGenesisFreezerAvailableMice() {
+  if (genesisFreezerAtCapacity()) {
+    showGenesisFreezerTierLimitModal();
+    return;
+  }
   const data = genesisMouseFreezerPreview || {};
   const availableNfts = Array.isArray(data.available_nfts) ? data.available_nfts : [];
   const searchQuery = String(genesisFreezerAvailableSearch || '').trim().toLowerCase();
@@ -4014,6 +4051,10 @@ function getGenesisFreezerFriendlyErrorMessage(error, selectedWallet) {
  * real Solana transaction signature and exact challenge Memo messages.
  */
 async function freezeSelectedGenesisMiceWithWalletMemo() {
+  if (genesisFreezerAtCapacity()) {
+    showGenesisFreezerTierLimitModal();
+    return;
+  }
   const selectedMice = getSelectedGenesisFreezerAvailableMice();
   const button = document.getElementById('genesis-freezer-freeze-selected-btn');
   const originalText = button ? button.textContent : '';
@@ -4138,7 +4179,9 @@ async function freezeSelectedGenesisMiceWithWalletMemo() {
       const challengeResult = await challengeResponse.json();
 
       if (!challengeResponse.ok || !challengeResult.success) {
-        throw new Error(challengeResult.error || `Could not create freeze challenge for ${selectedMouse.nft_name || selectedMouse.token_id}.`);
+        const error = new Error(challengeResult.error || `Could not create freeze challenge for ${selectedMouse.nft_name || selectedMouse.token_id}.`);
+        error.freezerSlots = challengeResult.slots || challengeResult.data?.slots;
+        throw error;
       }
 
       const challengeData = challengeResult.data || challengeResult;
@@ -4196,7 +4239,9 @@ async function freezeSelectedGenesisMiceWithWalletMemo() {
         const stakeResult = await stakeResponse.json();
 
         if (!stakeResponse.ok || !stakeResult.success) {
-          throw new Error(stakeResult.error || `Could not freeze ${preparedChallenge.mouse.nft_name || preparedChallenge.mouse.token_id}.`);
+          const error = new Error(stakeResult.error || `Could not freeze ${preparedChallenge.mouse.nft_name || preparedChallenge.mouse.token_id}.`);
+          error.freezerSlots = stakeResult.slots || stakeResult.data?.slots;
+          throw error;
         }
 
         successCount++;
@@ -4232,6 +4277,8 @@ async function freezeSelectedGenesisMiceWithWalletMemo() {
       return;
     }
 
+    if (failedMice.some(failure => showGenesisFreezerCapacityError(failure.error))) return;
+
     showGenesisFreezerToast(
       'error',
       'Genesis mouse freeze failed',
@@ -4239,6 +4286,7 @@ async function freezeSelectedGenesisMiceWithWalletMemo() {
     );
   } catch (error) {
     console.error('Genesis Mouse Freezer production freeze failed:', error);
+    if (showGenesisFreezerCapacityError(error)) return;
 
     showGenesisFreezerToast(
       'error',
@@ -4366,6 +4414,10 @@ async function unfreezeGenesisMouseFreezerWithWalletMemo(stakeId) {
  * stake flow with the backend local_dev_confirm guard.
  */
 async function freezeSelectedGenesisMiceLocal() {
+  if (genesisFreezerAtCapacity()) {
+    showGenesisFreezerTierLimitModal();
+    return;
+  }
   const selectedMice = getSelectedGenesisFreezerAvailableMice();
   const data = genesisMouseFreezerPreview || {};
   const slots = data.slots || {};
@@ -4443,7 +4495,7 @@ async function freezeSelectedGenesisMiceLocal() {
         const challengeResult = await challengeResponse.json();
 
         if (!challengeResult.success) {
-          throw new Error(challengeResult.error || 'Could not create freeze challenge.');
+          throw new Error(challengeResult.error || `Could not create freeze challenge for ${selectedMouse.nft_name || selectedMouse.token_id}.`);
         }
 
         const challengeId = Number(
@@ -5224,9 +5276,9 @@ ${frozenMiceToggleMarkup}
     <button
       type="button"
       id="genesis-freezer-select-visible-btn"
-      ${filteredAvailableNfts.length > 0 && availableSlots > 0 ? '' : 'disabled'}
+      ${filteredAvailableNfts.length > 0 ? '' : 'disabled'}
       class="rounded-xl border px-3 py-2 text-xs font-black transition ${
-        filteredAvailableNfts.length > 0 && availableSlots > 0
+        filteredAvailableNfts.length > 0
           ? 'border-yellow-300/35 bg-yellow-300/15 text-yellow-100 hover:bg-yellow-300/25'
           : 'cursor-not-allowed border-slate-500/40 bg-slate-700/40 text-slate-300 opacity-80'
       }"
@@ -5293,20 +5345,20 @@ ${frozenMiceToggleMarkup}
   <button
       type="button"
       id="genesis-freezer-freeze-selected-btn"
-      ${selectedAvailableCount === 1 && selectedCanFitOpenSlots ? '' : 'disabled'}
+      ${availableSlots <= 0 || (selectedAvailableCount === 1 && selectedCanFitOpenSlots) ? '' : 'disabled'}
       class="mt-4 w-full rounded-2xl border px-4 py-3 text-sm font-black transition ${
-        selectedAvailableCount === 1 && selectedCanFitOpenSlots
+        availableSlots <= 0 || (selectedAvailableCount === 1 && selectedCanFitOpenSlots)
           ? 'border-cyan-300/45 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30 hover:scale-[1.01]'
           : 'cursor-not-allowed border-slate-500/40 bg-slate-700/40 text-slate-300 opacity-80'
       }"
       title="${
-        isLocalFreezeEnabled
+        availableSlots <= 0 ? 'View Freezer limit' : isLocalFreezeEnabled
           ? 'Local test only: freeze selected Genesis mice.'
           : 'Sign one Solana Memo transaction to freeze one selected Genesis mouse.'
       }"
     >
       ${
-        isLocalFreezeEnabled
+        availableSlots <= 0 ? 'View Freezer limit' : isLocalFreezeEnabled
           ? (selectedAvailableCount === 1 ? 'Freeze 1 Selected Local Test' : selectedAvailableCount > 1 ? 'Choose only 1 mouse' : 'Select 1 mouse to freeze')
           : (selectedAvailableCount === 1 ? 'Freeze 1 Mouse with Wallet Memo' : selectedAvailableCount > 1 ? 'Choose only 1 mouse' : 'Select 1 mouse to freeze')
       }
