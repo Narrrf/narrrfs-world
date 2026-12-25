@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -4169,8 +4169,7 @@ Pending count: confirmation progress</code></pre>
 
       <h2>Ownership safety</h2>
       <p>
-        If a holder sells a frozen Genesis NFT, the claim path fails safely when ownership no longer matches.
-        Rewards pause instead of paying to the old owner. This protects the economy and keeps the backend authoritative.
+        Each Freezer entry belongs to the wallet used when it was created. If a claim confirms that the mouse has left that wallet (including a move to another wallet you own), the entry closes, its slot is freed and all unpaid rewards for that entry are forfeited. Previously claimed dSPOINC stays yours. If ownership cannot be checked, the entry and unpaid rewards stay unchanged; try again later.
       </p>
 
       <h2>Important boundary</h2>

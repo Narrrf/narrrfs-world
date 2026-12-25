@@ -1016,7 +1016,7 @@ require_once 'discord-invite.php';
     </p>
 
     <p class="mt-3">
-      If a member sells the frozen NFT before claiming, the claim fails safely. Rewards pause until ownership is verified again or the slot is resolved.
+      Each Freezer entry belongs to the wallet used when it was created. If a claim confirms that the mouse has left that wallet (including a move to another wallet you own), the entry closes, its slot is freed and all unpaid rewards for that entry are forfeited. Previously claimed dSPOINC stays yours. If ownership cannot be checked, the entry and unpaid rewards stay unchanged; try again later.
     </p>
 
     <div class="mt-4 rounded-2xl border border-emerald-300/25 bg-emerald-400/10 p-4">

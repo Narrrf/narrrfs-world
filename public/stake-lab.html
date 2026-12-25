@@ -842,7 +842,7 @@ require_once 'discord-invite.php';
 
                 <p>
                   <strong class="text-yellow-200">🧬 Genesis Mouse Freezer:</strong>
-                  Verified Genesis NFTs can be frozen in the Mouse Freezer for daily dSPOINC reward tracking. Your NFT stays in your wallet. Freeze and unfreeze actions are protected by backend ownership checks and Solana Memo wallet proof.
+                  Verified Genesis NFTs can be frozen in the Mouse Freezer for daily dSPOINC reward tracking. Your NFT stays in your wallet. Freeze and unfreeze actions are protected by backend ownership checks and Solana Memo wallet proof. Each Freezer entry belongs to the wallet used when it was created. If a claim confirms that the mouse has left that wallet (including a move to another wallet you own), the entry closes, its slot is freed and all unpaid rewards for that entry are forfeited. Previously claimed dSPOINC stays yours. If ownership cannot be checked, the entry and unpaid rewards stay unchanged; try again later.
                 </p>
 
                 <p>
@@ -2918,6 +2918,11 @@ async function claimGenesisMouseFreezerReward(stakeId) {
 
     const result = await response.json();
 
+    if (result.code === 'freezer_owner_changed' && result.stake_closed === true) {
+      await loadGenesisMouseFreezerPreview();
+      showGenesisFreezerToast('error', 'Freezer entry closed', result.error);
+      return;
+    }
     if (!result.success) {
       throw new Error(result.error || 'Claim failed');
     }
@@ -3501,6 +3506,7 @@ async function claimAllGenesisMouseFreezerRewards() {
 
   let successCount = 0;
   let failedCount = 0;
+  let closedCount = 0;
   let totalClaimed = 0;
 
   try {
@@ -3520,6 +3526,10 @@ async function claimAllGenesisMouseFreezerRewards() {
 
         const result = await response.json();
 
+        if (result.code === 'freezer_owner_changed' && result.stake_closed === true) {
+          closedCount += 1;
+          continue;
+        }
         if (!result.success) {
           throw new Error(result.error || 'Claim failed');
         }
@@ -3539,7 +3549,7 @@ async function claimAllGenesisMouseFreezerRewards() {
     showGenesisFreezerToast(
       failedCount > 0 ? 'error' : 'success',
       failedCount > 0 ? 'Genesis Freezer claim all partly complete' : 'Genesis Freezer claim all complete',
-      `Claimed ${totalClaimed.toLocaleString()} dSPOINC from ${successCount} frozen mouse/mice.${failedCount > 0 ? ` ${failedCount} claim(s) failed and can be retried.` : ''}`
+      `Claimed ${totalClaimed.toLocaleString()} dSPOINC from ${successCount} frozen mouse/mice.${closedCount > 0 ? ` ${closedCount} entry/entries closed after a wallet transfer; their unpaid rewards were forfeited.` : ''}${failedCount > 0 ? ` ${failedCount} claim(s) could not be completed. Refresh and check before retrying.` : ''}`
     );
   } finally {
     if (button) {

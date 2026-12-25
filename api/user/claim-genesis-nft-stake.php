@@ -27,12 +27,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/genesis-nft-staking-helpers.php';
+require_once __DIR__ . '/../lib/genesis-freezer-ownership-v1.php';
 
 /**
  * Return a JSON response and stop execution.
  */
 function json_response($payload, int $code = 200): void
 {
+    global $pdo;
+    if ($pdo instanceof PDO && narrrfs_sqlite_in_transaction($pdo)) narrrfs_sqlite_rollback($pdo);
     http_response_code($code);
     echo json_encode($payload);
     exit;
@@ -44,7 +47,10 @@ function json_response($payload, int $code = 200): void
 function is_localhost_request(): bool
 {
     $host = $_SERVER['HTTP_HOST'] ?? '';
-    return strpos($host, 'localhost') !== false || strpos($host, '127.0.0.1') !== false;
+    $peer = $_SERVER['REMOTE_ADDR'] ?? '';
+    return PHP_OS_FAMILY === 'Windows'
+        && (PHP_SAPI === 'cli' || in_array($peer, ['127.0.0.1', '::1'], true))
+        && preg_match('/\A(?:localhost|127\.0\.0\.1)(?::[0-9]+)?\z/D', $host) === 1;
 }
 
 /**
@@ -133,7 +139,7 @@ function load_claimable_genesis_nft_stake(PDO $pdo, int $stakeId, string $userId
  * Confirm the NFT is still verified for the exact same user + wallet + token.
  *
  * Plain language for DEVS:
- * This is the ownership proof for claims.
+ * This is the saved association check; fresh chain ownership is checked separately.
  * Memo TX is not required for claims, but ownership check is mandatory.
  */
 function verify_claim_genesis_nft_ownership(PDO $pdo, array $stake): ?array
@@ -219,33 +225,14 @@ function get_claim_genesis_nft_current_season(PDO $pdo): string
 }
 
 /**
- * Pause an active stake when ownership is no longer valid.
- *
- * Plain language for DEVS:
- * This does not pay DSPOINC. It prevents ongoing claims until the user
- * re-verifies ownership or support/admin resolves the state.
- */
-function pause_genesis_nft_stake_for_lost_ownership(PDO $pdo, int $stakeId): void
-{
-    $stmt = $pdo->prepare("
-        UPDATE tbl_genesis_nft_stakes
-        SET status = 'needs_reverify',
-            ownership_check_status = 'ownership_lost',
-            ownership_checked_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND status = 'active'
-    ");
-    $stmt->execute([$stakeId]);
-}
-
-/**
  * Build metadata for the claim audit row.
  */
-function build_genesis_nft_claim_metadata(array $stake, array $ownership, int $activeIndex): string
+function build_genesis_nft_claim_metadata(array $stake, array $ownership, int $activeIndex, array $proof): string
 {
     return json_encode([
         'source' => 'genesis_nft_staking',
+        'ownership_source' => $proof['source'],
+        'ownership_finalized_slot' => $proof['slot'],
         'stake_id' => (int)$stake['id'],
         'active_stake_index' => $activeIndex,
         'ownership_id' => $ownership['ownership_id'] ?? null,
@@ -255,6 +242,17 @@ function build_genesis_nft_claim_metadata(array $stake, array $ownership, int $a
     ]);
 }
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_response(['success'=>false,'error'=>'POST required'],405);
+header('Cache-Control: no-store');
+// JSON-only browser mutations prevent cross-site form submission. Production
+// identity always comes from the Discord session, never a caller's user_id.
+if (!is_localhost_request()) {
+    $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($contentType !== 'application/json' || ($origin !== '' && !in_array($origin, ['https://narrrfs.world','https://www.narrrfs.world'], true))) {
+        json_response(['success'=>false,'error'=>'Request origin or content type rejected'],403);
+    }
+}
 session_start();
 
 $requestData = get_claim_genesis_nft_stake_request_data();
@@ -282,7 +280,7 @@ try {
     json_response([
         'success' => false,
         'error' => 'Database connection failed',
-        'details' => $e->getMessage()
+        'code' => 'freezer_claim_unavailable'
     ], 500);
 }
 
@@ -290,28 +288,34 @@ try {
     $stake = load_claimable_genesis_nft_stake($pdo, $stakeId, $userId);
 
     if (!$stake) {
+        $closed = $pdo->prepare("SELECT id FROM tbl_genesis_nft_stakes WHERE id=? AND user_id=? AND status='closed_owner_changed' AND collection=?");
+        $closed->execute([$stakeId,$userId,GENESIS_NFT_COLLECTION_KEY]);
+        if ($closed->fetchColumn()) json_response(['success'=>false,'code'=>'freezer_owner_changed','stake_closed'=>true,'error'=>'This Freezer entry was closed because the mouse left its original wallet. Its unpaid rewards were forfeited.'],409);
         json_response([
             'success' => false,
             'error' => 'Active Genesis NFT stake not found for this user.'
         ], 404);
     }
 
-    $ownership = verify_claim_genesis_nft_ownership($pdo, $stake);
+    // Network evidence is obtained outside the write lock. RPC failure is never a sale.
+    try { $proof = freezer_observe_ownership($stake['wallet'], $stake['token_id'], freezer_ownership_rpc()); }
+    catch (Throwable $e) { $proof = ['state'=>'unknown']; }
+    if ($proof['state'] === 'unknown') json_response(['success'=>false,'error'=>'Ownership could not be verified. Your Freezer entry and unpaid rewards are unchanged. Please try again later.','code'=>'ownership_unknown'],503);
 
-    $transactionOpen = false;
-    if (!$ownership) {
-        $pdo->exec('BEGIN IMMEDIATE');
-        $transactionOpen = true;
-        pause_genesis_nft_stake_for_lost_ownership($pdo, $stakeId);
-        $pdo->exec('COMMIT');
+    narrrfs_sqlite_begin_immediate($pdo);
+    $transactionOpen = true;
+    $current = load_claimable_genesis_nft_stake($pdo, $stakeId, $userId);
+    if (!$current) json_response(['success'=>false,'error'=>'Freezer entry changed. Refresh and try again.','code'=>'stake_changed'],409);
+    freezer_assert_observation($stake, $current, $proof);
+    $stake = $current;
+    if ($proof['state'] === 'moved') {
+        freezer_close_moved_stake($pdo, $stake, $proof);
+        narrrfs_sqlite_commit($pdo);
         $transactionOpen = false;
-
-        json_response([
-            'success' => false,
-            'error' => 'Ownership changed. Rewards are paused. Reverify wallet ownership or unfreeze this slot.',
-            'ownership_check_status' => 'ownership_lost'
-        ], 409);
+        json_response(['success'=>false,'code'=>'freezer_owner_changed','stake_closed'=>true,'error'=>'This mouse is no longer in the wallet used to freeze it. Its Freezer entry has been closed and its unpaid rewards forfeited. Previously claimed dSPOINC is unchanged.'],409);
     }
+    $ownership = verify_claim_genesis_nft_ownership($pdo, $stake);
+    if (!$ownership) json_response(['success'=>false,'code'=>'ownership_reverify','error'=>'Your wallet still owns this mouse, but its saved verification needs refreshing. Verify your NFTs again. Your unpaid rewards are unchanged.'],409);
 
     $claimFrom = $stake['last_claimed_at'] ?: $stake['frozen_at'];
     $claimTo = date('Y-m-d H:i:s');
@@ -365,11 +369,9 @@ try {
     }
 
     $currentSeason = get_claim_genesis_nft_current_season($pdo);
-    $claimMetadata = build_genesis_nft_claim_metadata($stake, $ownership, $activeIndex);
+    $claimMetadata = build_genesis_nft_claim_metadata($stake, $ownership, $activeIndex, $proof);
 
-    $pdo->exec('BEGIN IMMEDIATE');
-    $transactionOpen = true;
-
+    freezer_assert_observation($stake, $stake, $proof);
     $expectedLastClaimedAt = (string)($stake['last_claimed_at'] ?? '');
     $updateStakeStmt = $pdo->prepare("
         UPDATE tbl_genesis_nft_stakes
@@ -392,7 +394,7 @@ try {
     ]);
 
     if ($updateStakeStmt->rowCount() !== 1) {
-        $pdo->exec('ROLLBACK');
+        narrrfs_sqlite_rollback($pdo);
         $transactionOpen = false;
         json_response([
             'success' => false,
@@ -527,7 +529,7 @@ try {
 
     $claimId = (int)$pdo->lastInsertId();
 
-    $pdo->exec('COMMIT');
+    narrrfs_sqlite_commit($pdo);
     $transactionOpen = false;
 
     json_response([
@@ -558,15 +560,15 @@ try {
             ]
         ]
     ]);
-} catch (Exception $e) {
+} catch (Throwable $e) {
     if ($pdo instanceof PDO && !empty($transactionOpen)) {
-        try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignore) {}
+        try { narrrfs_sqlite_rollback($pdo); } catch (Throwable $ignore) {}
         $transactionOpen = false;
     }
 
     json_response([
         'success' => false,
         'error' => 'Genesis NFT stake claim failed',
-        'details' => $e->getMessage()
+        'code' => 'freezer_claim_unavailable'
     ], 500);
 }
