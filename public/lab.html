@@ -10817,13 +10817,18 @@ function ensureSelectedNft() {
  * player's intentional scrolling. This affects presentation only.
  */
 function preserveVisibleAbilitySwitcher(render) {
-  const anchor = document.querySelector('#genesisAbilityMatrixSection .ability-mouse-switcher-pro');
+  const selectors = ['#genesisAbilityMatrixSection .ability-mouse-switcher-pro', '#genesisAbilityCards'];
+  const selector = selectors.find((item) => {
+    const rect = document.querySelector(item)?.getBoundingClientRect();
+    return rect && rect.bottom > 0 && rect.top < window.innerHeight;
+  });
+  const anchor = selector ? document.querySelector(selector) : null;
   const before = anchor?.getBoundingClientRect();
-  const visible = before && before.bottom > 0 && before.top < window.innerHeight;
   try { return render(); }
   finally {
-    if (visible && anchor.isConnected) {
-      const shift = anchor.getBoundingClientRect().top - before.top;
+    const current = anchor?.isConnected ? anchor : (selector ? document.querySelector(selector) : null);
+    if (before && current) {
+      const shift = current.getBoundingClientRect().top - before.top;
       if (Math.abs(shift) > 0.5) window.scrollBy({ top: shift, behavior: 'instant' });
     }
   }
@@ -14561,7 +14566,7 @@ const durationText = formatAbilityDuration(durationSeconds);
         console.error('❌ Genesis ability upgrade click failed:', error);
       } finally {
         if (genesisAbilityState.data) {
-          renderGenesisAbilityMatrix();
+          preserveVisibleAbilitySwitcher(() => renderGenesisAbilityMatrix());
         }
       }
 
@@ -14625,7 +14630,6 @@ async function startGenesisAbilityUpgrade(tokenId, category, abilityKey) {
     return false;
   }
 
-  const savedScrollY = window.scrollY;
   const abilityCardsEl = document.getElementById('genesisAbilityCards');
   if (abilityCardsEl && abilityCardsEl.offsetHeight > 0) {
     abilityCardsEl.style.minHeight = `${abilityCardsEl.offsetHeight}px`;
@@ -14633,8 +14637,7 @@ async function startGenesisAbilityUpgrade(tokenId, category, abilityKey) {
 
   try {
     genesisAbilityState.loading = true;
-    renderGenesisAbilityMatrix();
-    window.scrollTo(0, savedScrollY);
+    preserveVisibleAbilitySwitcher(() => renderGenesisAbilityMatrix());
 
     logLab(`Starting ${safeAbilityKey} research for ${safeCategory}...`, 'info');
 
@@ -14681,17 +14684,13 @@ throw new Error(
     logLab(`${safeAbilityKey} research started successfully.`, 'success');
 
     await loadGenesisAbilityMatrix(safeTokenId, { silent: true });
-    renderGenesisAbilityMatrix();
-
-    if (typeof renderSelectedNftPanel === 'function' && state?.selectedNft) {
-      renderSelectedNftPanel(state.selectedNft);
-    }
-
-    if (abilityCardsEl) {
-      abilityCardsEl.style.minHeight = '';
-    }
-    window.scrollTo(0, savedScrollY);
-    requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+    preserveVisibleAbilitySwitcher(() => {
+      renderGenesisAbilityMatrix();
+      if (typeof renderSelectedNftPanel === 'function' && state?.selectedNft) {
+        renderSelectedNftPanel(state.selectedNft);
+      }
+      if (abilityCardsEl) abilityCardsEl.style.minHeight = '';
+    });
 
     if (typeof startGenesisAbilityPollingIfNeeded === 'function') {
       startGenesisAbilityPollingIfNeeded();
@@ -14699,9 +14698,9 @@ throw new Error(
 
     return true;
   } catch (error) {
-    if (abilityCardsEl) {
-      abilityCardsEl.style.minHeight = '';
-    }
+    preserveVisibleAbilitySwitcher(() => {
+      if (abilityCardsEl) abilityCardsEl.style.minHeight = '';
+    });
     const message = String(error?.message || 'Failed to start Genesis ability upgrade.').trim();
 
     console.error('startGenesisAbilityUpgrade error:', error);
@@ -14737,7 +14736,7 @@ note: isDspoincProblem
     return false;
   } finally {
     genesisAbilityState.loading = false;
-    renderGenesisAbilityMatrix();
+    preserveVisibleAbilitySwitcher(() => renderGenesisAbilityMatrix());
   }
 }
 
