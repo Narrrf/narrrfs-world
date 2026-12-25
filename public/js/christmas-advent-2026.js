@@ -242,6 +242,9 @@
           map.set(door.day, door);
         }
       }
+      // Archive the calendar after the event, but keep the owner-approved
+      // completion-reward retry accessible when the server reports it pending.
+      calendar.hidden = payload.completion_pending !== true;
       serverState = {
         mode: 'live',
         claimsEnabled: payload.claims_enabled === true,

@@ -10,6 +10,7 @@
   color: #fffaf0;
   font-family: inherit;
 }
+.christmas26[hidden] { display: none !important; }
 .christmas26 * { box-sizing: border-box; }
 .christmas26-hero {
   position: relative;
