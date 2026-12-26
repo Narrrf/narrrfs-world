@@ -287,6 +287,7 @@ import { PlayerModel } from "./player-model.js";
 import { GUISystem } from "./gui-system.js?v=2026-09-17-genesis-character-ui-v3";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
 import { buildCheeseMetroWalkMap } from "./levels/level5-cheese-walk.js";
+import { buildLevel2GeneticGallery, buildLevel2DisabledGeneticCorridor, disposeLevel2GeneticGallery } from "./levels/level2-genetic-gallery.js";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -33281,6 +33282,16 @@ function createLevel2AnchorLabels() {
 }
 
 function createPrimaryWeaponRows() {
+  return buildLevel2GeneticGallery({
+    scene,
+    origin: level2Config.origin,
+    rowConfig: LEVEL2_WEAPON_ROW_CONFIG,
+    level2State,
+    apiBaseUrl: API_BASE_URL,
+    loadModel,
+    resolveAssetPath,
+    ownedItems: genesisBootstrapState?.snapshot?.geneticInventory?.items || []
+  });
   if (!LEVEL2_PRIMARY_WEAPON_SLOTS.length) return;
   // CRITICAL: Check if models are already loaded, not just pedestals (prevents duplicate loading)
   if (level2State.primaryWeaponModels && level2State.primaryWeaponModels.length > 0) {
@@ -33528,6 +33539,16 @@ function createPrimaryWeaponRows() {
 }
 
 function createAccessoryCorridor() {
+  return buildLevel2DisabledGeneticCorridor({
+    scene,
+    origin: level2Config.origin,
+    rowConfig: LEVEL2_ACCESSORY_ROW_CONFIG,
+    level2State,
+    apiBaseUrl: API_BASE_URL,
+    loadModel,
+    resolveAssetPath,
+    ownedItems: genesisBootstrapState?.snapshot?.geneticInventory?.items || []
+  });
   if (!LEVEL2_ACCESSORY_SLOTS.length) return;
   // CRITICAL: Check if models are already loaded, not just pedestals (prevents duplicate loading)
   if (level2State.accessoryModels && level2State.accessoryModels.length > 0) {
@@ -38233,6 +38254,11 @@ if (playerControls && !isVRSessionActive()) {
           });
         }
         
+        // Level 5 walls/towers/glyphs must always stay solid (no climbing pass-through)
+        if (currentLevel === LEVEL_IDS.LEVEL5) {
+          canClimbWall = false;
+        }
+
         // CRITICAL: Check if wall is climbable AND character can climb (Mouse or Animation Library)
         // 🚨 CRITICAL FIX: Also check distance >= 0.1 to avoid self-intersection
         if (isVertical && closestHitDistance < 1.5 && closestHitDistance >= 0.1 && canClimbWall) {
@@ -38251,35 +38277,26 @@ if (playerControls && !isVRSessionActive()) {
           }
           isClimbing = true;
           climbSurfaceNormal = wallNormal;
-          // Don't block movement - allow climbing
-        } else if (!isClimbing) {
-          // Not a climbable wall - block movement normally (only if not already climbing)
-          // CRITICAL: Disabled debug logging for performance (was causing FPS drops)
-          if (DEBUG_SETTINGS.logClimbChecks && canClimbWall && hasMovementInputForClimb && Math.random() < 0.01) {
-            console.log("🧗 [CLIMB] Wall not climbable:", {
-              isVertical: isVertical,
-              distance: closestHitDistance.toFixed(3),
-              normalY: wallNormal.y.toFixed(3),
-              canClimbWall: canClimbWall,
-              characterType: playerModelModule ? playerModelModule.characterType : 'unknown',
-              reason: !isVertical ? "Not vertical (normalY too high)" : 
-                      closestHitDistance >= 1.5 ? "Too far away" : 
-                      !canClimbWall ? "Character cannot climb" : "Unknown"
-            });
+          // Block horizontal penetration into the wall while climbing vertically
+          if (closestHitDistance < playerRadius + 0.15) {
+            deltaPosition.x = 0;
+            deltaPosition.z = 0;
           }
-          // Not a climbable wall - block movement normally (only if not already climbing)
-          if (DEBUG_SETTINGS.logCollisionChecks && isMouseCharacterForClimb && hasMovementInputForClimb && Math.random() < 0.01) {
-            console.log("🧗 [CLIMB] Wall not climbable:", {
-              isVertical: isVertical,
-              distance: closestHitDistance.toFixed(3),
-              normalY: wallNormal.y.toFixed(3),
-              reason: !isVertical ? "Not vertical (normalY too high)" : "Too far away"
-            });
-          }
+        } else {
+          // Solid wall collision - always block horizontal movement
+          isClimbing = false;
+          climbSurfaceNormal = null;
           playerVelocity.x = 0;
           playerVelocity.z = 0;
           deltaPosition.x = 0;
           deltaPosition.z = 0;
+          const minSafeDistance = playerRadius + 0.1;
+          if (closestHitDistance < minSafeDistance) {
+            const pushBackDistance = minSafeDistance - closestHitDistance;
+            const pushBack = moveDir.clone().multiplyScalar(pushBackDistance);
+            playerCollider.start.sub(pushBack);
+            playerCollider.end.sub(pushBack);
+          }
         }
       } else if (wallBlocked) {
         // Normal wall collision - block movement (not climbing or not Mouse character)
