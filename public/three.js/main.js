@@ -286,6 +286,7 @@ import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction s
 import { PlayerModel } from "./player-model.js";
 import { GUISystem } from "./gui-system.js?v=2026-09-17-genesis-character-ui-v3";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
+import { buildCheeseMetroWalkMap } from "./levels/level5-cheese-walk.js";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -24691,88 +24692,20 @@ async function buildLevel5TheWalk() {
   // Level group is already created in level5State initialization
   level5State.group.name = "Level5_TheWalk";
   
-  // Load Klagenfurt map
+  // Load modular Cheese Metro Walk map (replaces klagenfurt.gltf with solid MeshBVH geometry)
   try {
-    const loader = new GLTFLoader();
-    const gltf = await new Promise((resolve, reject) => {
-      const mapPath = resolveAssetPath("textures/3d models/Maps/klagenfurt.gltf");
-      console.log("🗺️ [LEVEL 5] Loading Klagenfurt map from:", mapPath);
-      loader.load(
-        mapPath,
-        (gltf) => {
-          console.log("✅ [LEVEL 5] GLTF file loaded successfully");
-          resolve(gltf);
-        },
-        (progress) => {
-          if (progress.lengthComputable) {
-            const percentComplete = (progress.loaded / progress.total) * 100;
-            console.log(`📦 [LEVEL 5] Loading map: ${percentComplete.toFixed(1)}%`);
-          }
-        },
-        (error) => {
-          console.error("❌ [LEVEL 5] GLTF loader error:", error);
-          reject(error);
-        }
-      );
-    });
-    
-    console.log("✅ [LEVEL 5] Klagenfurt map loaded:", gltf);
-    console.log("📊 [LEVEL 5] Map structure:", {
-      children: gltf.scene.children.length,
-      hasAnimations: gltf.animations.length > 0,
-      scene: gltf.scene
-    });
-    
+    const gltf = buildCheeseMetroWalkMap();
+    console.log("✅ [LEVEL 5] Cheese Metro Walk map built:", gltf.scene.children.length, "groups/meshes");
+
     // Ensure all children are visible and ready
     gltf.scene.traverse((child) => {
       if (child.isMesh) {
         child.visible = true;
         child.frustumCulled = true;
-        // Ensure materials are set up correctly
-        if (child.material) {
-          if (Array.isArray(child.material)) {
-            child.material.forEach(mat => {
-              if (mat) mat.needsUpdate = true;
-            });
-          } else {
-            child.material.needsUpdate = true;
-          }
-        }
       }
     });
-    
-    // Calculate scale based on map bounding box (includes all children/meshes)
-    const box = new THREE.Box3().setFromObject(gltf.scene);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const maxDimension = Math.max(size.x, size.y, size.z);
-    
-    console.log("📏 [LEVEL 5] Map dimensions:", {
-      size: size,
-      center: center,
-      maxDimension: maxDimension,
-      boundingBox: box
-    });
-    
-    // Scale to be 5x larger than typical level size (~60 units)
-    // Adjust base size based on actual map dimensions
-    const baseLevelSize = 60;
-    const targetSize = baseLevelSize * 5; // 300 units
-    const scaleFactor = maxDimension > 0 ? targetSize / maxDimension : 1.0;
-    
-    // Apply scale (multiply by level5State.mapScale for additional scaling)
-    const finalScale = scaleFactor * level5State.mapScale;
-    gltf.scene.scale.setScalar(finalScale);
-    
-    // First, calculate the bounding box BEFORE positioning
-    let scaledBox = new THREE.Box3().setFromObject(gltf.scene);
-    const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
-    
-    // Position map so it's centered at origin (subtract the center offset)
-    gltf.scene.position.sub(scaledCenter);
-    
-    // Recalculate bounding box AFTER positioning to get accurate ground level
-    scaledBox = new THREE.Box3().setFromObject(gltf.scene);
+
+    const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
     const scaledSize = scaledBox.getSize(new THREE.Vector3());
     const scaledMin = scaledBox.min;
     const scaledMax = scaledBox.max;
@@ -24864,8 +24797,6 @@ async function buildLevel5TheWalk() {
     });
     
     console.log(`✅ [LEVEL 5] Map positioned and centered`);
-    
-    console.log(`✅ [LEVEL 5] Map scaled by ${finalScale.toFixed(2)}x`);
     console.log(`📏 [LEVEL 5] Final map dimensions:`, {
       size: scaledSize,
       min: scaledMin,
@@ -24873,8 +24804,6 @@ async function buildLevel5TheWalk() {
       spawnPosition: level5State.spawnPosition,
       spawnY: spawnY
     });
-    
-    console.log(`✅ [LEVEL 5] Map scaled by ${finalScale.toFixed(2)}x, original size:`, size, "scaled size:", scaledSize);
     
     // Create huge cheese walls around the play zone (borders on all 4 sides)
     console.log("🧀 [LEVEL 5] Creating cheese border walls around the play zone...");
@@ -25113,20 +25042,25 @@ async function buildLevel5TheWalk() {
         const normalizeGeometryAttributes = (geometry) => {
           const vertexCount = geometry.attributes.position.count;
           
-          // Ensure geometry has indices
+          // Ensure ALL geometries share Uint32Array indices so mergeGeometries never fails
           if (!geometry.index || geometry.index.count === 0) {
-            // Non-indexed geometry - create index buffer
             const triangleCount = Math.floor(vertexCount / 3);
             const indexCount = triangleCount * 3;
-            
-            // Create sequential indices assuming triangles (0,1,2, 3,4,5, 6,7,8, ...)
             const indices = new Uint32Array(indexCount);
             for (let i = 0; i < indexCount; i++) {
               indices[i] = i;
             }
             geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+          } else if (!(geometry.index.array instanceof Uint32Array)) {
+            geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(geometry.index.array), 1));
           }
           
+          // Strip extra attributes (color/tangent/uv1/etc.) on individual geometry
+          for (const attrKey of Object.keys(geometry.attributes)) {
+            if (attrKey !== 'position' && attrKey !== 'normal' && attrKey !== 'uv') {
+              geometry.deleteAttribute(attrKey);
+            }
+          }
           // Ensure geometry has normals
           if (!geometry.attributes.normal) {
             geometry.computeVertexNormals();
@@ -25233,9 +25167,7 @@ async function buildLevel5TheWalk() {
               const sy = Math.max(2.0, size.y + expand);
               const sz = Math.max(1.0, size.z + expand);
               
-              const proxy = new THREE.BoxGeometry(sx, sy, sz);
-              proxy.translate(center.x, center.y, center.z);
-              normalizeGeometryAttributes(proxy);
+              const proxy = normalizeGeometryAttributes(new THREE.BoxGeometry(sx, sy, sz).translate(center.x, center.y, center.z));
               
               geometriesToMerge.push(proxy);
               glyphProxiesAdded++;
@@ -25320,6 +25252,12 @@ async function buildLevel5TheWalk() {
             }
           });
           
+          // Strip extra attributes (color/tangent/uv1/etc.) on mergedGeometry
+          for (const attrKey of Object.keys(mergedGeometry.attributes)) {
+            if (attrKey !== 'position' && attrKey !== 'normal' && attrKey !== 'uv') {
+              mergedGeometry.deleteAttribute(attrKey);
+            }
+          }
           // Ensure geometry has normals for proper collision
           if (!mergedGeometry.attributes || !mergedGeometry.attributes.normal) {
             console.log("🔧 [LEVEL 5] Computing vertex normals...");
@@ -25345,8 +25283,8 @@ async function buildLevel5TheWalk() {
             throw bvhError; // Re-throw to trigger outer catch
           }
           
-          // Create invisible collision mesh
-          collisionMesh = new THREE.Mesh(mergedGeometry, new THREE.MeshBasicMaterial({ visible: false }));
+          // Create invisible double-sided collision mesh so fast God Mode movement never clips
+          collisionMesh = new THREE.Mesh(mergedGeometry, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
           collisionMesh.visible = false;
           collisionMesh.name = "Level5_CollisionMesh";
           
@@ -25490,7 +25428,7 @@ async function createLevel5Glyphs() {
   // Distance from spawn: 25 units (within 20-45 unit range)
   // Distance between glyphs: ~30 units (circle pattern with 72° spacing)
   // Y position: ✅ CORRECT (15.0 elevation offset above ground)
-  const spawnDistance = 45.0; // Distance from spawn (20-45 units range)
+  const spawnDistance = 18.0; // Clear ring inside central Cheese Metro plaza (46x46)
   const angleStep = (Math.PI * 2) / 5; // Divide circle into 5 segments (72 degrees each)
 
   const glyphConfigs = [
@@ -25504,124 +25442,78 @@ async function createLevel5Glyphs() {
   // Scale for huge stone monuments (15 units tall)
   const glyphScale = 15.0;
 
-  // Load and create each glyph
-  for (const config of glyphConfigs) {
+  // Load and create each glyph in parallel
+  await Promise.all(glyphConfigs.map(async (config, idx) => {
     try {
-      // CRITICAL: Use absolute path from web root (see 18_3D_MODEL_RENDERING_RULE.md)
-      const modelPath = `/public/glyph/glyph3d/${config.file}`;
-
-      if (DEBUG_SETTINGS.logLevel5Glyphs) {
-        console.log(`🎨 [LEVEL 5] Loading glyph: ${config.file} from ${modelPath}`);
-      }
-
+      const originBase = typeof window !== "undefined" ? window.location.origin : "";
+      const modelPath = `${originBase}/public/glyph/glyph3d/${config.file}`;
       const result = await loadModel(modelPath);
-      const glyphModel = result.scene.clone(true); // Clone for multiple instances (L and E reused)
+      const glyphModel = result.scene.clone(true);
 
-      // Calculate bounding box for positioning
-      const box = new THREE.Box3().setFromObject(glyphModel);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
+      // Normalize to exact 12-unit monument height resting flush on CheeseMetro_SpawnPlaza (Y = 0.75)
+      glyphModel.position.set(0, 0, 0);
+      glyphModel.scale.setScalar(1);
+      glyphModel.rotation.set(0, config.rotationY || 0, 0);
+      glyphModel.updateMatrixWorld(true);
 
-      if (DEBUG_SETTINGS.logLevel5Glyphs) {
-        console.log(`🎨 [LEVEL 5] Glyph "${config.file}" loaded:`, {
-          size: size,
-          center: center,
-          children: glyphModel.children.length
-        });
-      }
+      const rawBox = new THREE.Box3().setFromObject(glyphModel);
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.001);
+      const targetScale = 12.0 / maxDim;
+      glyphModel.scale.setScalar(targetScale);
+      glyphModel.updateMatrixWorld(true);
 
-      // Position glyph (adjust Y so base is elevated above ground)
-      glyphModel.position.copy(config.position);
+      const scaledBox = new THREE.Box3().setFromObject(glyphModel);
+      const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+      glyphModel.position.set(
+        config.position.x - scaledCenter.x,
+        0.75 - scaledBox.min.y,
+        config.position.z - scaledCenter.z
+      );
+      glyphModel.frustumCulled = false;
 
-      // Elevate glyphs significantly above ground (user request - January 11, 2026)
-      const elevationOffset = 15.0;
-
-      // If model center is not at base, adjust Y position
-      if (size.y > 0) {
-        glyphModel.position.y = config.position.y - (center.y - box.min.y) + elevationOffset;
-      } else {
-        glyphModel.position.y = config.position.y + elevationOffset;
-      }
-
-      // Scale to huge stone size
-      glyphModel.scale.setScalar(glyphScale);
-
-      // Rotation
-      glyphModel.rotation.y = config.rotationY || 0;
-
-      // Root: static + culled
-      glyphModel.matrixAutoUpdate = false;
-      glyphModel.frustumCulled = true;
-
-      // Process materials (GLB models - recommended material processing)
-      // 🔧 PERFORMANCE: Disable shadows & simplify materials for large glyph models
       glyphModel.traverse((child) => {
+        if (!child) return;
+        child.visible = true;
         if (!child.isMesh) return;
-
-        // Disable shadows – these big models are too expensive with shadows
         child.castShadow = false;
         child.receiveShadow = false;
-
-        // Make glyph meshes fully static and culled where possible
-        child.matrixAutoUpdate = false;
-        child.frustumCulled = true;
-
-        if (child.material) {
-          const materials = Array.isArray(child.material)
-            ? child.material
-            : [child.material];
-
-          const processedMaterials = materials.map((mat) => {
-            if (!mat) return mat;
-
-            // Keep your existing material pipeline
-            let finalMat = processWeaponMaterial(mat);
-
-            // 🔧 GLYPH-SPECIFIC PERFORMANCE TWEAK:
-            // Cheap stone: no env/normal/emissive, rough + non-metal
-            if ("metalness" in finalMat) finalMat.metalness = 0.0;
-            if ("roughness" in finalMat) finalMat.roughness = 1.0;
-
-            if ("envMap" in finalMat) finalMat.envMap = null;
-            if ("normalMap" in finalMat) finalMat.normalMap = null;
-            if ("emissiveMap" in finalMat) finalMat.emissiveMap = null;
-
-            finalMat.needsUpdate = true;
-            return finalMat;
-          });
-
-          child.material = Array.isArray(child.material)
-            ? processedMaterials
-            : processedMaterials[0];
-        }
+        child.frustumCulled = false;
+        const origMap = Array.isArray(child.material) ? child.material[0]?.map : child.material?.map;
+        child.material = new THREE.MeshStandardMaterial({
+          color: 0xfde68a,
+          map: origMap || null,
+          emissive: 0x78350f,
+          emissiveIntensity: 0.35,
+          roughness: 0.65,
+          metalness: 0.1,
+          side: THREE.DoubleSide
+        });
       });
 
-      // Ensure visibility
       glyphModel.visible = true;
-
-      // Add to Level 5 group BEFORE updating matrix
       level5State.group.add(glyphModel);
-
-      // Update matrices once (static object)
       glyphModel.updateMatrix();
       glyphModel.updateMatrixWorld(true);
 
-      // Store reference
       level5State.glyphs.push(glyphModel);
       level5State.glyphPositions.push(config.position);
-
-      if (DEBUG_SETTINGS.logLevel5Glyphs) {
-        console.log(`✅ [LEVEL 5] Glyph "${config.file}" created at:`, glyphModel.position);
-      }
+      console.log(`✅ [LEVEL 5] Glyph #${idx + 1} (${config.file}) placed at`, glyphModel.position.toArray().map(n => Number(n.toFixed(2))));
     } catch (error) {
       console.error(`❌ [LEVEL 5] Failed to load glyph ${config.file}:`, error);
-      console.error(`❌ [LEVEL 5] Error details:`, error.message, error.stack);
+      // Fallback monolith so puzzle/visual landmark is never invisible
+      const fallback = new THREE.Mesh(
+        new THREE.BoxGeometry(3, 10, 3),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207, emissiveIntensity: 0.4 })
+      );
+      fallback.position.set(config.position.x, 5.75, config.position.z);
+      level5State.group.add(fallback);
+      level5State.glyphs.push(fallback);
+      level5State.glyphPositions.push(config.position);
     }
-  }
+  }));
 
-  if (DEBUG_SETTINGS.logLevel5Glyphs) {
-    console.log(`✅ [LEVEL 5] Created ${level5State.glyphs.length} glyph stone monuments`);
-  }
+  console.log(`✅ [LEVEL 5] Created ${level5State.glyphs.length} glyph stone monuments`);
 }
 
 
