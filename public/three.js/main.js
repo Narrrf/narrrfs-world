@@ -286,6 +286,8 @@ import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction s
 import { PlayerModel } from "./player-model.js";
 import { GUISystem } from "./gui-system.js?v=2026-09-17-genesis-character-ui-v3";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
+import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
+import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
 import { buildCheeseMetroWalkMap } from "./levels/level5-cheese-walk.js";
 import { buildLevel2GeneticGallery, buildLevel2DisabledGeneticCorridor, disposeLevel2GeneticGallery } from "./levels/level2-genetic-gallery.js";
 import { WeaponSystem } from "./weapon-system.js";
@@ -1611,6 +1613,8 @@ function cancelGenesisBootstrapRequest() {
 function invalidateGenesisPlayerBootstrap(reason = "session_changed") {
   genesisBootstrapGeneration += 1;
   cancelGenesisBootstrapRequest();
+  resetLevel1BlueCheeseInteraction();
+  resetLevel5GoldGlyphInteraction();
   genesisAnimationLibraryGuest = false;
   genesisRuntimeSession.active = false;
   genesisRuntimeSession.profile = null;
@@ -25492,6 +25496,7 @@ async function createLevel5Glyphs() {
         });
       });
 
+      glyphModel.userData.glyphIndex = idx;
       glyphModel.visible = true;
       level5State.group.add(glyphModel);
       glyphModel.updateMatrix();
@@ -25508,6 +25513,7 @@ async function createLevel5Glyphs() {
         new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207, emissiveIntensity: 0.4 })
       );
       fallback.position.set(config.position.x, 5.75, config.position.z);
+      fallback.userData.glyphIndex = idx;
       level5State.group.add(fallback);
       level5State.glyphs.push(fallback);
       level5State.glyphPositions.push(config.position);
@@ -37170,10 +37176,43 @@ document.addEventListener("keydown", (event) => {
           handleRiddle3LeverClick();
         }
 
-        // 5️⃣ RIDDLE #4+5 LEVER (LEVEL 1)
+        // 5️⃣ LEVEL 1 BIG BLUE CHEESE + RIDDLE #4+5 LEVER (LEVEL 1)
         if (currentLevel === LEVEL_IDS.LEVEL1) {
+          const blueCheesePos = (playerCollider && playerCollider.start && playerCollider.end)
+            ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
+            : (camera && camera.position ? camera.position : null);
+          if (tryInteractLevel1BlueCheese({
+            currentLevel,
+            level1LevelId: LEVEL_IDS.LEVEL1,
+            blueCheese: level1State?.blueCheese,
+            blueCheesePosition: level1State?.blueCheesePosition,
+            playerPos: blueCheesePos,
+            genesisRuntimeSession,
+            guiSystem,
+            audioSystem
+          })) {
+            break;
+          }
           handleRiddle4LeverClick();
 		  handleRiddle5LeverClick();
+        }
+
+        // 6️⃣ LEVEL 5 ANCIENT GOLD GLYPH (LEVEL 5)
+        if (currentLevel === LEVEL_IDS.LEVEL5) {
+          const goldGlyphPlayerPos = (playerCollider && playerCollider.start && playerCollider.end)
+            ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
+            : (camera && camera.position ? camera.position : null);
+          if (tryInteractLevel5GoldGlyph({
+            currentLevel,
+            level5LevelId: LEVEL_IDS.LEVEL5,
+            level5State,
+            playerPos: goldGlyphPlayerPos,
+            genesisRuntimeSession,
+            guiSystem,
+            audioSystem
+          })) {
+            break;
+          }
         }
       }
       break;
@@ -38666,6 +38705,31 @@ if (chestSystem && currentLevel && !isGamePaused) {
       } else {
         desiredVisible = false;
       }
+    } else if (
+      currentLevel === LEVEL_IDS.LEVEL1 &&
+      isNearLevel1BlueCheese({
+        currentLevel,
+        level1LevelId: LEVEL_IDS.LEVEL1,
+        blueCheese: level1State?.blueCheese,
+        blueCheesePosition: level1State?.blueCheesePosition,
+        playerPos
+      })
+    ) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = "Press [E] to Inspect Blue Cheese";
+    } else if (
+      currentLevel === LEVEL_IDS.LEVEL5 &&
+      isNearLevel5GoldGlyph({
+        currentLevel,
+        level5LevelId: LEVEL_IDS.LEVEL5,
+        level5State,
+        playerPos
+      })
+    ) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = "Press [E] to Inspect Ancient Glyph";
     } else {
       nearestInteractableBoss = null;
       desiredVisible = false;
@@ -38691,7 +38755,7 @@ if (chestSystem && currentLevel && !isGamePaused) {
 
     // 📱 Mobile interact button toggling (optional, but keeps behavior consistent)
     if (isMobile && typeof updateMobileInteractButton === "function") {
-      const hasInteractable = !!nearestInteractableChest || !!nearestInteractableBoss;
+      const hasInteractable = !!nearestInteractableChest || !!nearestInteractableBoss || desiredVisible;
       updateMobileInteractButton(hasInteractable);
     }
   }

@@ -27,3 +27,7 @@ When editing `public/three.js/**` or `public/3d-riddle.html`, follow `threejs-ri
 6. **Gitignore (`three.js/`) & Asset Root Paths:**
    - `.gitignore` ignores `three.js/`. Any newly created module under `public/three.js/systems/*`, `levels/*`, or `worlds/*` **must** be staged with `git add -f` and flagged explicitly in `#17` handoffs.
    - `resolveAssetPath()` prepends `/public/three.js/` to root-relative paths outside `/public/three.js/public/`. Pass `${window.location.origin}/public/...` for shared assets under `/public/img/genetic/glb/` or `/public/glyph/glyph3d/`.
+   - Bump `?v=` in `public/three.js/3d-riddle-game.html` **and** on any updated `./systems/*` or `./levels/*` import in `main.js` so browsers never serve stale ES modules.
+7. **Canonical Riddle & Side-Mission Registry:**
+   - Every new **Main Progression Riddle** or **Hidden Side Mission** across Levels 1–6 or the 47 NFT Worlds **must** be registered with a unique `Riddle ID` in `threejs-riddle-foundry/references/riddle-and-side-mission-map.md`.
+   - Use `Box3` surface margin (`playerCollider` center, never `camera.position`) and the **Inspect → Equip → 2-Step Confirm → Execute** flow for one-time or level-scaled artefact offerings.
