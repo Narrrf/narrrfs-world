@@ -333,8 +333,11 @@ try {
         999
     );
 
-    $db = new PDO('sqlite:' . $dbPath);
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $db = new PDO('sqlite:' . $dbPath, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
+    ]);
+    $db->exec('PRAGMA query_only = ON');
 
     /**
      * Load only this Discord user's named Genesis mice with one current ownership row per token.
@@ -342,6 +345,8 @@ try {
      * Plain language for DEVS:
      * tbl_nft_ownership can contain historical rows. The current_ownership CTE
      * keeps MouseFight from showing duplicate or outdated mice.
+     * Custom names are user-scoped: never attach a former owner's name to
+     * the verified current owner, even when both named the same token.
      */
     $namedMiceStmt = $db->prepare("
         WITH current_ownership AS (
@@ -377,6 +382,7 @@ try {
         INNER JOIN current_ownership co
             ON co.token_id = cn.token_id
            AND co.collection = cn.collection
+           AND cn.user_id = co.user_id
         LEFT JOIN tbl_users u
             ON u.discord_id = COALESCE(co.user_id, cn.user_id)
         WHERE cn.collection = 'genesis'
