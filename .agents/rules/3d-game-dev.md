@@ -1,0 +1,29 @@
+---
+description: Three.js 3D Game Dev Mode (Practice Levels 1-6 and 47 NFT Background Adventure Worlds)
+globs:
+  - public/three.js/**
+  - public/3d-riddle.html
+alwaysApply: false
+---
+
+# 3D Game Dev Mode (`#19` Single-Commander + `#20–#27`)
+
+When editing `public/three.js/**` or `public/3d-riddle.html`, follow `threejs-riddle-foundry/SKILL.md` and these token-efficient engineering guardrails:
+
+1. **Zero-Scan Monolith Rule (`main.js`):**
+   - Never run exploratory scans over `public/three.js/main.js` (`~50k` lines). Run `node tools/map-threejs.cjs` first to get exact `[StartLine..EndLine]` slices.
+   - **No New Monolith Features:** Never build new levels, 47-world geometry, riddle state machines, or NFT item behaviors inline inside `main.js`. Put new code in `public/three.js/systems/*`, `public/three.js/levels/*`, or `public/three.js/worlds/*` and import only the lifecycle hook into `main.js`.
+2. **Engine Separation (`#7` HYTOPIA Excluded):**
+   - This is pure **Three.js + ES Modules**. Never import or reference Hytopia SDK types (`EntityManager`, `RigidBody`, `BlockEntity`, `SceneUI`).
+3. **Practice 1–6 vs. 47 NFT Worlds:**
+   - Levels 1–6 (`Cheese Temple`) remain the Practice/Training arc.
+   - Future 47 NFT Background Adventure Worlds consume read-only `genesisBootstrapState` (`traits`, `abilities`, `genetic_inventory`) in **Lane A**; any permanent drops, dSPOINC, or trait/ability mutations require **Lane B** (`#16` + `#4/#5/#15` + owner approval).
+4. **GPU Disposal, Raycast & Input Hygiene:**
+   - Every level/world module must implement `load()`, `update(dt)`, and `destroy()`/`dispose()` (freeing geometries, materials, textures, and listeners).
+   - Ground raycasts must explicitly exclude grass, player, chests, and boss meshes.
+   - Pause/overlay transitions must release pointer lock and clear movement keys; resume clicks must restore pointer lock cleanly.
+5. **Mandatory Syntax Gate:**
+   - Validate every modified `.js` module with `Get-Content -Raw <file> | node --input-type=module --check` and sync tested files to XAMPP before handoff.
+6. **Gitignore (`three.js/`) & Asset Root Paths:**
+   - `.gitignore` ignores `three.js/`. Any newly created module under `public/three.js/systems/*`, `levels/*`, or `worlds/*` **must** be staged with `git add -f` and flagged explicitly in `#17` handoffs.
+   - `resolveAssetPath()` prepends `/public/three.js/` to root-relative paths outside `/public/three.js/public/`. Pass `${window.location.origin}/public/...` for shared assets under `/public/img/genetic/glb/` or `/public/glyph/glyph3d/`.
