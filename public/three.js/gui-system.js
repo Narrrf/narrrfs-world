@@ -155,6 +155,7 @@
  */
 
 import * as THREE from "three";
+import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
 
 /**
  * GUI System
@@ -257,6 +258,10 @@ export class GUISystem {
     this.debugOverlay = null;
     this.crosshair = null;
     this.interactionPrompt = null;
+    this.zeldaPlayerHud = null;
+    this.zeldaInventoryDrawer = null;
+    this.zeldaHudState = null;
+    this.onToggleGeneticEquip = config.onToggleGeneticEquip || null;
     
     // Menu elements
     this.mainMenu = null;
@@ -1405,8 +1410,17 @@ export class GUISystem {
       resumeBtn.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        // Hide menu first, then toggle pause (which will resume music)
+        // Hide menu first, then toggle pause and immediately request pointer lock on desktop
         this.hidePauseMenu();
+        const activeCanvas = document.querySelector("canvas");
+        const isMob = typeof window.isMobile !== "undefined" ? window.isMobile : false;
+        if (!isMob && activeCanvas && typeof activeCanvas.requestPointerLock === "function" && document.pointerLockElement !== activeCanvas) {
+          try {
+            activeCanvas.requestPointerLock();
+          } catch (e) {
+            // User can still click the canvas to lock
+          }
+        }
       });
 
       const backBtn = document.createElement("button");
@@ -3650,7 +3664,7 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
    * Present only verified Genesis descriptors supplied by the Bootstrap V1
    * controller. This UI never stores a selection or reads player identity.
    */
-  showGenesisSelectionMenu({ state, message, genesis = [], preview = null, onSelect = null, onRetry = null, onPlay = null, onChooseAnother = null, onBack = null } = {}) {
+  showGenesisSelectionMenu({ state, message, genesis = [], preview = null, onSelect = null, onRetry = null, onPlay = null, onChooseAnother = null, onOpenLab = null, onPlayAnimationLibrary = null, onBack = null } = {}) {
     this.hideGenesisSelectionMenu();
 
     this.genesisSelectionMenu = document.createElement("div");
@@ -3723,8 +3737,71 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
       token.textContent = `Token: ${preview.descriptor.token_id}`;
       token.style.overflowWrap = "anywhere";
       information.append(name, token);
-      information.appendChild(this._createGenesisProjectionSection("Traits", preview.snapshot.traits, (trait) => `${trait.traitType}: ${trait.traitValue} · Lv ${trait.currentLevel}`));
+
+      const previewProfile = computeGenesisLoadoutProfile(preview.snapshot, []);
+
+      const genesisCard = document.createElement("div");
+      Object.assign(genesisCard.style, {
+        marginTop: "12px",
+        padding: "10px 12px",
+        borderRadius: "10px",
+        background: "rgba(15, 23, 42, 0.85)",
+        border: "1px solid rgba(96, 165, 250, 0.4)",
+        fontSize: "12px",
+        lineHeight: "1.55",
+        color: "#dbeafe",
+        maxWidth: "220px"
+      });
+      [
+        ["🧬 Genesis Traits", `${previewProfile.traits.length} (Power ${previewProfile.weightedTraitPower})`],
+        ["🧠 Trained Abilities", `Power ${previewProfile.abilityPower}`],
+        ["🗺️ Background", previewProfile.background || "Unknown"],
+        ["🎒 Genetic Relics", `${previewProfile.inventory.length} items`]
+      ].forEach(([label, val]) => {
+        const row = document.createElement("div");
+        const b = document.createElement("strong");
+        b.textContent = `${label}: `;
+        b.style.color = "#fde68a";
+        const s = document.createElement("span");
+        s.textContent = val;
+        row.append(b, s);
+        genesisCard.appendChild(row);
+      });
+      art.appendChild(genesisCard);
+
+      const powerBar = document.createElement("div");
+      Object.assign(powerBar.style, {
+        display: "flex", flexWrap: "wrap", gap: "8px", margin: "10px 0 6px"
+      });
+      [
+        `⚡ Power ${previewProfile.mousepower}`,
+        `❤️ ${previewProfile.modifiers.heartCount} Hearts (${previewProfile.modifiers.maxHp} HP)`,
+        `⚔️ ATK ${Math.round(previewProfile.modifiers.attackMultiplier * 100)}%`,
+        `🛡️ DEF ${Math.round(previewProfile.modifiers.defenseReduction * 100)}%`,
+        `💨 SPD ${Math.round(previewProfile.modifiers.speedMultiplier * 100)}%`,
+        `🦘 AIR ${Math.round(previewProfile.modifiers.jumpMultiplier * 100)}%`
+      ].forEach((label) => {
+        const pill = document.createElement("span");
+        pill.textContent = label;
+        Object.assign(pill.style, {
+          padding: "4px 9px", borderRadius: "6px", fontSize: "12px", fontWeight: "700",
+          background: "rgba(15, 23, 42, 0.9)", border: "1px solid rgba(250, 204, 21, 0.45)", color: "#fef08a"
+        });
+        powerBar.appendChild(pill);
+      });
+      information.appendChild(powerBar);
+
+      information.appendChild(this._createGenesisProjectionSection(
+        "🧬 Genesis Traits (Permanent NFT)",
+        previewProfile.traits,
+        (trait) => `${trait.traitType}: ${trait.traitValue} · Lv ${trait.currentLevel} (×${trait.multiplier})`
+      ));
       information.appendChild(this._createGenesisProjectionSection("Abilities", preview.snapshot.abilities, (ability) => `${ability.category}: ${ability.abilityKey} · Lv ${ability.currentLevel}`));
+      information.appendChild(this._createGenesisProjectionSection(
+        "Genetic Inventory",
+        preview.snapshot.geneticInventory?.items || [],
+        (item) => `${item.traitType}: ${item.traitValue} · Lv ${item.currentLevel}`
+      ));
       details.appendChild(information);
       panel.appendChild(details);
     }
@@ -3732,6 +3809,8 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     const actions = document.createElement("div");
     Object.assign(actions.style, { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px", marginTop: "20px" });
     if (onRetry) actions.appendChild(this._createCompletionButton("Retry", onRetry, false));
+    if (onOpenLab) actions.appendChild(this._createCompletionButton("🧬 Open Genesis Lab", onOpenLab, true));
+    if (onPlayAnimationLibrary) actions.appendChild(this._createCompletionButton("🤖 Play as Animation Library", onPlayAnimationLibrary, false));
     if (onChooseAnother) actions.appendChild(this._createCompletionButton("Choose another mouse", onChooseAnother, false));
     if (onPlay) actions.appendChild(this._createCompletionButton("Play as this mouse", onPlay, true));
     if (onBack) actions.appendChild(this._createCompletionButton("Back", onBack, false));
@@ -4638,6 +4717,460 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     }
   }
   
+  // ========================================
+  // ZELDA-STYLE LIVE HP & GENETIC INVENTORY HUD
+  // ========================================
+
+  _buildZeldaHeartSvg(fillState) {
+    const uid = `h_${Math.random().toString(36).slice(2, 8)}`;
+    if (fillState === "full") {
+      return `<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2L2.1 8.6C.8 7.3.8 5.1 2.1 3.8 3.3 2.6 5.3 2.6 6.5 3.8L8 5.3l1.5-1.5c1.2-1.2 3.2-1.2 4.4 0 1.3 1.3 1.3 3.5 0 4.8L8 14.2z" fill="#ef4444" stroke="#fef08a" stroke-width="1"/></svg>`;
+    }
+    if (fillState === "half") {
+      return `<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><defs><clipPath id="${uid}"><rect x="0" y="0" width="8" height="16"/></clipPath></defs><path d="M8 14.2L2.1 8.6C.8 7.3.8 5.1 2.1 3.8 3.3 2.6 5.3 2.6 6.5 3.8L8 5.3l1.5-1.5c1.2-1.2 3.2-1.2 4.4 0 1.3 1.3 1.3 3.5 0 4.8L8 14.2z" fill="#1e293b" stroke="#94a3b8" stroke-width="1"/><path d="M8 14.2L2.1 8.6C.8 7.3.8 5.1 2.1 3.8 3.3 2.6 5.3 2.6 6.5 3.8L8 5.3l1.5-1.5c1.2-1.2 3.2-1.2 4.4 0 1.3 1.3 1.3 3.5 0 4.8L8 14.2z" fill="#ef4444" clip-path="url(#${uid})"/><path d="M8 14.2L2.1 8.6C.8 7.3.8 5.1 2.1 3.8 3.3 2.6 5.3 2.6 6.5 3.8L8 5.3l1.5-1.5c1.2-1.2 3.2-1.2 4.4 0 1.3 1.3 1.3 3.5 0 4.8L8 14.2z" fill="none" stroke="#fef08a" stroke-width="1"/></svg>`;
+    }
+    return `<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2L2.1 8.6C.8 7.3.8 5.1 2.1 3.8 3.3 2.6 5.3 2.6 6.5 3.8L8 5.3l1.5-1.5c1.2-1.2 3.2-1.2 4.4 0 1.3 1.3 1.3 3.5 0 4.8L8 14.2z" fill="rgba(15,23,42,0.85)" stroke="#64748b" stroke-width="1"/></svg>`;
+  }
+
+  createZeldaPlayerHud() {
+    if (this.zeldaPlayerHud) return this.zeldaPlayerHud;
+
+    const hud = document.createElement("div");
+    hud.id = "zeldaPlayerHud";
+    Object.assign(hud.style, {
+      position: "fixed",
+      top: "62px",
+      left: "14px",
+      zIndex: "980",
+      display: "none",
+      flexDirection: "column",
+      gap: "6px",
+      padding: "9px 12px",
+      minWidth: "220px",
+      maxWidth: "min(92vw, 340px)",
+      background: "linear-gradient(160deg, rgba(12, 16, 32, 0.9), rgba(20, 25, 45, 0.86))",
+      border: "2px solid rgba(250, 204, 21, 0.72)",
+      borderRadius: "10px",
+      boxShadow: "0 6px 22px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(254, 240, 138, 0.18)",
+      color: "#fef3c7",
+      fontFamily: "Montserrat, Arial, sans-serif",
+      pointerEvents: "auto",
+      userSelect: "none"
+    });
+
+    const topRow = document.createElement("div");
+    Object.assign(topRow.style, {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: "10px",
+      fontSize: "11px",
+      fontWeight: "800",
+      letterSpacing: "0.06em",
+      textTransform: "uppercase",
+      color: "#f87171"
+    });
+    const lifeLabel = document.createElement("span");
+    lifeLabel.dataset.role = "life-label";
+    lifeLabel.textContent = "— LIFE —";
+    const mouseMeta = document.createElement("span");
+    mouseMeta.dataset.role = "mouse-meta";
+    mouseMeta.style.color = "#fde047";
+    topRow.append(lifeLabel, mouseMeta);
+
+    const heartsRow = document.createElement("div");
+    heartsRow.dataset.role = "hearts-row";
+    Object.assign(heartsRow.style, {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: "3px"
+    });
+
+    const gearRow = document.createElement("div");
+    gearRow.dataset.role = "gear-row";
+    Object.assign(gearRow.style, {
+      display: "flex",
+      alignItems: "center",
+      gap: "6px",
+      marginTop: "2px"
+    });
+
+    hud.append(topRow, heartsRow, gearRow);
+    this.container.appendChild(hud);
+    this.zeldaPlayerHud = hud;
+    return hud;
+  }
+
+  showZeldaPlayerHud() {
+    if (!this.zeldaPlayerHud) this.createZeldaPlayerHud();
+    if (this.zeldaPlayerHud && this.zeldaHudState) {
+      this.zeldaPlayerHud.style.display = "flex";
+    }
+  }
+
+  hideZeldaPlayerHud() {
+    if (this.zeldaPlayerHud) this.zeldaPlayerHud.style.display = "none";
+    this.hideZeldaInventoryDrawer();
+  }
+
+  updateZeldaPlayerHud(hudState) {
+    this.zeldaHudState = hudState || null;
+    if (!hudState) {
+      this.hideZeldaPlayerHud();
+      return;
+    }
+    const hud = this.createZeldaPlayerHud();
+    const lifeLabel = hud.querySelector('[data-role="life-label"]');
+    const mouseMeta = hud.querySelector('[data-role="mouse-meta"]');
+    const heartsRow = hud.querySelector('[data-role="hearts-row"]');
+    const gearRow = hud.querySelector('[data-role="gear-row"]');
+
+    const currentHp = Math.max(0, Math.round(hudState.currentHp ?? 100));
+    const maxHp = Math.max(20, Math.round(hudState.maxHp ?? 100));
+    const totalHearts = Math.max(1, Math.ceil(maxHp / 20));
+    const mouseName = hudState.mouseName || `Mouse #${hudState.tokenId || "?"}`;
+    const mousepower = hudState.mousepower ?? 100;
+
+    if (lifeLabel) {
+      lifeLabel.textContent = `— LIFE ${currentHp}/${maxHp} —`;
+    }
+    if (mouseMeta) {
+      mouseMeta.textContent = `🐭 ${mouseName} · ⚡${mousepower}`;
+    }
+
+    if (heartsRow) {
+      let heartsHtml = "";
+      for (let i = 0; i < totalHearts; i += 1) {
+        const heartStart = i * 20;
+        const hpInHeart = Math.max(0, Math.min(20, currentHp - heartStart));
+        const fill = hpInHeart >= 15 ? "full" : hpInHeart >= 5 ? "half" : "empty";
+        heartsHtml += this._buildZeldaHeartSvg(fill);
+      }
+      heartsRow.innerHTML = heartsHtml;
+    }
+
+    if (gearRow) {
+      gearRow.innerHTML = "";
+      const equipped = Array.isArray(hudState.equipped) ? hudState.equipped : [];
+      for (let slotIdx = 0; slotIdx < 2; slotIdx += 1) {
+        const item = equipped[slotIdx] || null;
+        const slot = document.createElement("div");
+        slot.title = item
+          ? `${item.traitType}: ${item.traitValue} (Lv ${item.currentLevel})`
+          : `Empty Relic Slot ${slotIdx + 1}`;
+        Object.assign(slot.style, {
+          width: "34px",
+          height: "34px",
+          borderRadius: "6px",
+          border: item ? "1.5px solid #facc15" : "1px dashed rgba(148, 163, 184, 0.55)",
+          background: item ? "rgba(30, 41, 59, 0.95)" : "rgba(15, 23, 42, 0.6)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          position: "relative",
+          fontSize: "16px"
+        });
+        slot.textContent = item ? item.icon : "·";
+        const keyTag = document.createElement("span");
+        keyTag.textContent = String(slotIdx + 1);
+        Object.assign(keyTag.style, {
+          position: "absolute",
+          top: "1px",
+          left: "3px",
+          fontSize: "9px",
+          fontWeight: "700",
+          color: "#fde047"
+        });
+        slot.appendChild(keyTag);
+        gearRow.appendChild(slot);
+      }
+
+      const bagBtn = document.createElement("button");
+      bagBtn.type = "button";
+      const invCount = Array.isArray(hudState.inventory) ? hudState.inventory.length : 0;
+      bagBtn.textContent = `🎒 [I] Bag (${invCount})`;
+      Object.assign(bagBtn.style, {
+        marginLeft: "auto",
+        padding: "6px 10px",
+        borderRadius: "6px",
+        border: "1px solid rgba(250, 204, 21, 0.65)",
+        background: "rgba(30, 41, 59, 0.92)",
+        color: "#fef08a",
+        fontSize: "11px",
+        fontWeight: "700",
+        cursor: "pointer"
+      });
+      bagBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.toggleZeldaInventoryDrawer();
+      });
+      gearRow.appendChild(bagBtn);
+    }
+
+    if (this.zeldaInventoryDrawer) {
+      this._renderZeldaInventoryDrawer();
+    }
+  }
+
+  toggleZeldaInventoryDrawer(forceOpen = null) {
+    const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : !this.zeldaInventoryDrawer;
+    if (!shouldOpen) {
+      this.hideZeldaInventoryDrawer();
+      return false;
+    }
+    if (!this.zeldaHudState) return false;
+    if (!this.zeldaInventoryDrawer) {
+      const overlay = document.createElement("div");
+      overlay.id = "zeldaInventoryDrawer";
+      Object.assign(overlay.style, {
+        position: "fixed",
+        inset: "0",
+        zIndex: "1005",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "16px",
+        background: "rgba(4, 7, 18, 0.82)",
+        backdropFilter: "blur(4px)",
+        fontFamily: "Montserrat, Arial, sans-serif",
+        color: "#fef3c7"
+      });
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this.hideZeldaInventoryDrawer();
+      });
+      this.container.appendChild(overlay);
+      this.zeldaInventoryDrawer = overlay;
+    }
+    this._renderZeldaInventoryDrawer();
+    return true;
+  }
+
+  hideZeldaInventoryDrawer() {
+    if (this.zeldaInventoryDrawer) {
+      this.zeldaInventoryDrawer.remove();
+      this.zeldaInventoryDrawer = null;
+    }
+  }
+
+  _renderZeldaInventoryDrawer() {
+    if (!this.zeldaInventoryDrawer || !this.zeldaHudState) return;
+    const state = this.zeldaHudState;
+    const mods = state.modifiers || {};
+    const equippedKeys = new Set((state.equipped || []).map((item) => item.key));
+    const inventory = Array.isArray(state.inventory) ? state.inventory : [];
+
+    const panel = document.createElement("div");
+    Object.assign(panel.style, {
+      width: "min(96vw, 760px)",
+      maxHeight: "88vh",
+      overflowY: "auto",
+      padding: "20px",
+      borderRadius: "12px",
+      background: "linear-gradient(155deg, rgba(15, 23, 42, 0.98), rgba(17, 24, 39, 0.98))",
+      border: "2px solid #eab308",
+      boxShadow: "inset 0 0 0 2px rgba(250, 204, 21, 0.2), 0 20px 60px rgba(0, 0, 0, 0.75)"
+    });
+
+    const header = document.createElement("div");
+    Object.assign(header.style, {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: "12px",
+      borderBottom: "1px solid rgba(250, 204, 21, 0.3)",
+      paddingBottom: "10px",
+      marginBottom: "14px"
+    });
+    const title = document.createElement("h3");
+    title.textContent = `🎒 ${state.mouseName || "Genesis Mouse"} — Relics & Stats`;
+    Object.assign(title.style, { margin: "0", color: "#fde047", fontSize: "18px" });
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "Close [I]";
+    Object.assign(closeBtn.style, {
+      padding: "6px 12px",
+      borderRadius: "6px",
+      border: "1px solid rgba(250, 204, 21, 0.55)",
+      background: "rgba(30, 41, 59, 0.95)",
+      color: "#fef08a",
+      fontWeight: "700",
+      cursor: "pointer"
+    });
+    closeBtn.addEventListener("click", () => this.hideZeldaInventoryDrawer());
+    header.append(title, closeBtn);
+
+    const statsGrid = document.createElement("div");
+    Object.assign(statsGrid.style, {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+      gap: "8px",
+      marginBottom: "14px"
+    });
+    [
+      ["❤️ Life", `${Math.round(state.currentHp)} / ${Math.round(state.maxHp)}`],
+      ["⚡ Mousepower", String(state.mousepower ?? 100)],
+      ["⚔️ Attack", `${Math.round((mods.attackMultiplier || 1) * 100)}%`],
+      ["🛡️ Defense", `${Math.round((mods.defenseReduction || 0) * 100)}%`],
+      ["💨 Speed", `${Math.round((mods.speedMultiplier || 1) * 100)}%`],
+      ["🦘 Air / Jump", `${Math.round((mods.jumpMultiplier || 1) * 100)}%`]
+    ].forEach(([k, v]) => {
+      const box = document.createElement("div");
+      Object.assign(box.style, {
+        padding: "8px 10px",
+        borderRadius: "8px",
+        background: "rgba(30, 41, 59, 0.85)",
+        border: "1px solid rgba(148, 163, 184, 0.35)"
+      });
+      const labelEl = document.createElement("div");
+      labelEl.textContent = k;
+      Object.assign(labelEl.style, { fontSize: "11px", color: "#94a3b8" });
+      const valEl = document.createElement("div");
+      valEl.textContent = v;
+      Object.assign(valEl.style, { fontSize: "14px", fontWeight: "700", color: "#fef08a" });
+      box.append(labelEl, valEl);
+      statsGrid.appendChild(box);
+    });
+
+    const traitsList = Array.isArray(state.traits) ? state.traits : [];
+    const traitsSection = document.createElement("div");
+    traitsSection.style.marginBottom = "14px";
+    const traitsTitle = document.createElement("div");
+    traitsTitle.textContent = "🧬 Permanent Genesis Traits (Always Active on this Mouse)";
+    Object.assign(traitsTitle.style, { fontSize: "13px", fontWeight: "700", color: "#93c5fd", marginBottom: "6px" });
+    const traitsWrap = document.createElement("div");
+    Object.assign(traitsWrap.style, { display: "flex", flexWrap: "wrap", gap: "6px" });
+    if (traitsList.length === 0) {
+      const emptyT = document.createElement("span");
+      emptyT.textContent = "No Genesis traits found";
+      emptyT.style.fontSize = "12px";
+      emptyT.style.color = "#94a3b8";
+      traitsWrap.appendChild(emptyT);
+    } else {
+      traitsList.forEach((tr) => {
+        const chip = document.createElement("span");
+        chip.textContent = `${tr.traitType}: ${tr.traitValue} · Lv ${tr.currentLevel} (×${tr.multiplier})`;
+        Object.assign(chip.style, {
+          padding: "4px 8px",
+          borderRadius: "6px",
+          fontSize: "11px",
+          fontWeight: "600",
+          background: "rgba(30, 58, 138, 0.45)",
+          border: "1px solid rgba(96, 165, 250, 0.45)",
+          color: "#dbeafe"
+        });
+        traitsWrap.appendChild(chip);
+      });
+    }
+    traitsSection.append(traitsTitle, traitsWrap);
+
+    const bagTitle = document.createElement("div");
+    bagTitle.textContent = "Genetic Inventory (Click up to 2 items to equip for this 3D run)";
+    Object.assign(bagTitle.style, { fontSize: "13px", fontWeight: "700", color: "#fde68a", marginBottom: "8px" });
+
+    const grid = document.createElement("div");
+    Object.assign(grid.style, {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill, minmax(145px, 1fr))",
+      gap: "10px"
+    });
+
+    if (inventory.length === 0) {
+      const empty = document.createElement("div");
+      empty.textContent = "No Genetic Items in your inventory yet. Earn or craft them in the Genesis Lab / Mouse Missions!";
+      Object.assign(empty.style, {
+        gridColumn: "1 / -1",
+        padding: "14px",
+        borderRadius: "8px",
+        background: "rgba(15, 23, 42, 0.7)",
+        border: "1px dashed rgba(148, 163, 184, 0.4)",
+        color: "#cbd5e1",
+        fontSize: "13px"
+      });
+      grid.appendChild(empty);
+    } else {
+      inventory.forEach((item) => {
+        const isEquipped = equippedKeys.has(item.key);
+        const tile = document.createElement("button");
+        tile.type = "button";
+        Object.assign(tile.style, {
+          textAlign: "left",
+          padding: "10px",
+          borderRadius: "8px",
+          border: isEquipped ? "2px solid #facc15" : "1px solid rgba(148, 163, 184, 0.35)",
+          background: isEquipped ? "rgba(161, 98, 7, 0.28)" : "rgba(30, 41, 59, 0.85)",
+          color: "#fef3c7",
+          cursor: "pointer"
+        });
+
+        const top = document.createElement("div");
+        Object.assign(top.style, { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "18px", marginBottom: "4px" });
+        const iconSpan = document.createElement("span");
+        iconSpan.textContent = item.icon;
+        const badgeSpan = document.createElement("span");
+        badgeSpan.textContent = isEquipped ? "EQUIPPED" : item.role.toUpperCase();
+        Object.assign(badgeSpan.style, {
+          fontSize: "10px",
+          fontWeight: "800",
+          padding: "2px 6px",
+          borderRadius: "4px",
+          background: isEquipped ? "#facc15" : "#334155",
+          color: isEquipped ? "#1e293b" : "#e2e8f0"
+        });
+        top.append(iconSpan, badgeSpan);
+
+        const nameDiv = document.createElement("div");
+        nameDiv.textContent = item.traitValue;
+        Object.assign(nameDiv.style, { fontSize: "12px", fontWeight: "700", color: "#fef08a" });
+
+        const metaDiv = document.createElement("div");
+        metaDiv.textContent = `${item.traitType} · Lv ${item.currentLevel}`;
+        Object.assign(metaDiv.style, { fontSize: "11px", color: "#cbd5e1" });
+
+        tile.append(top, nameDiv, metaDiv);
+        tile.addEventListener("click", () => {
+          if (typeof this.onToggleGeneticEquip === "function") {
+            this.onToggleGeneticEquip(item.key);
+          }
+        });
+        grid.appendChild(tile);
+      });
+    }
+
+    const abilityMap = state.abilityMap || {};
+    const abilityEntries = Object.entries(abilityMap);
+    const abilitySection = document.createElement("div");
+    abilitySection.style.marginTop = "14px";
+    const abilityTitle = document.createElement("div");
+    abilityTitle.textContent = "🧠 Trained Lab Abilities";
+    Object.assign(abilityTitle.style, { fontSize: "12px", fontWeight: "700", color: "#cbd5e1", marginBottom: "6px" });
+    const abilityWrap = document.createElement("div");
+    Object.assign(abilityWrap.style, { display: "flex", flexWrap: "wrap", gap: "6px" });
+    abilityEntries.forEach(([k, v]) => {
+      const pill = document.createElement("span");
+      pill.textContent = `${k} Lv ${v}`;
+      Object.assign(pill.style, {
+        padding: "3px 7px",
+        borderRadius: "5px",
+        fontSize: "11px",
+        fontWeight: "600",
+        background: Number(v) > 1 ? "rgba(21, 128, 61, 0.35)" : "rgba(30, 41, 59, 0.7)",
+        border: Number(v) > 1 ? "1px solid rgba(74, 222, 128, 0.5)" : "1px solid rgba(100, 116, 139, 0.35)",
+        color: Number(v) > 1 ? "#bbf7d0" : "#94a3b8"
+      });
+      abilityWrap.appendChild(pill);
+    });
+    abilitySection.append(abilityTitle, abilityWrap);
+
+    const note = document.createElement("div");
+    note.textContent = "Session-only 3D loadout (read-only snapshot; your permanent NFT traits & inventory never lose levels here).";
+    Object.assign(note.style, { marginTop: "14px", fontSize: "11px", color: "#94a3b8" });
+
+    panel.append(header, statsGrid, traitsSection, bagTitle, grid, abilitySection, note);
+    this.zeldaInventoryDrawer.innerHTML = "";
+    this.zeldaInventoryDrawer.appendChild(panel);
+  }
+
   dispose() {
     // Remove all DOM elements
     const elements = [
@@ -4673,6 +5206,13 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     // Clear toast map 2 
     this.activeRiddleToasts.clear();
     
+    if (this.zeldaPlayerHud && document.body.contains(this.zeldaPlayerHud)) {
+      this.zeldaPlayerHud.remove();
+    }
+    this.hideZeldaInventoryDrawer();
+    this.zeldaPlayerHud = null;
+    this.zeldaHudState = null;
+
     // Reset state
     this.scoreHud = null;
     this.debugOverlay = null;

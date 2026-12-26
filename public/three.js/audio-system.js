@@ -286,7 +286,7 @@ export class AudioSystem {
     
     // Footstep Sound
     this.audioLoader.load(
-      CHARACTER_FOOTSTEP_AUDIO,
+      this.resolveAssetPath(CHARACTER_FOOTSTEP_AUDIO),
       (buffer) => {
         this.footstepSound = new THREE.Audio(this.audioListener);
         this.footstepSound.setBuffer(buffer);
@@ -304,7 +304,7 @@ export class AudioSystem {
 
     // Jump Sound
     this.audioLoader.load(
-      CHARACTER_JUMP_AUDIO,
+      this.resolveAssetPath(CHARACTER_JUMP_AUDIO),
       (buffer) => {
         this.jumpSound = new THREE.Audio(this.audioListener);
         this.jumpSound.setBuffer(buffer);
@@ -321,7 +321,7 @@ export class AudioSystem {
 
     // Cheese Platform Sound
     this.audioLoader.load(
-      CHEESE_PLATFORM_AUDIO,
+      this.resolveAssetPath(CHEESE_PLATFORM_AUDIO),
       (buffer) => {
         this.cheesePlatformSound = new THREE.Audio(this.audioListener);
         this.cheesePlatformSound.setBuffer(buffer);
@@ -337,7 +337,7 @@ export class AudioSystem {
 
     // Cheese Aim Clear Sound
     this.audioLoader.load(
-      CHEESE_AIM_CLEAR_AUDIO,
+      this.resolveAssetPath(CHEESE_AIM_CLEAR_AUDIO),
       (buffer) => {
         this.cheeseAimClearSound = new THREE.Audio(this.audioListener);
         this.cheeseAimClearSound.setBuffer(buffer);
@@ -353,7 +353,7 @@ export class AudioSystem {
 
     // Lever Sound
     this.audioLoader.load(
-      LEVER_AUDIO,
+      this.resolveAssetPath(LEVER_AUDIO),
       (buffer) => {
         this.leverSound = new THREE.Audio(this.audioListener);
         this.leverSound.setBuffer(buffer);
@@ -369,7 +369,7 @@ export class AudioSystem {
 
     // Block Moved Sound
     this.audioLoader.load(
-      BLOCK_MOVED_AUDIO,
+      this.resolveAssetPath(BLOCK_MOVED_AUDIO),
       (buffer) => {
         this.blockMovedSound = new THREE.Audio(this.audioListener);
         this.blockMovedSound.setBuffer(buffer);
@@ -385,7 +385,7 @@ export class AudioSystem {
 
     // Level Up Sound
     this.audioLoader.load(
-      LEVEL_UP_AUDIO,
+      this.resolveAssetPath(LEVEL_UP_AUDIO),
       (buffer) => {
         this.levelUpSound = new THREE.Audio(this.audioListener);
         this.levelUpSound.setBuffer(buffer);
@@ -401,7 +401,7 @@ export class AudioSystem {
 
     // Level 4 Shooting Sound (Space Invaders normal_shoot.wav)
     this.audioLoader.load(
-      LEVEL4_SHOOT_AUDIO,
+      this.resolveAssetPath(LEVEL4_SHOOT_AUDIO),
       (buffer) => {
         this.level4ShootSound = new THREE.Audio(this.audioListener);
         this.level4ShootSound.setBuffer(buffer);
@@ -801,7 +801,8 @@ export class AudioSystem {
       return null;
     }
 
-    const musicPath = BACKGROUND_MUSIC_PATHS[levelId];
+    const sourcePath = BACKGROUND_MUSIC_PATHS[levelId];
+    const musicPath = sourcePath ? this.resolveAssetPath(sourcePath) : null;
     if (!musicPath) {
       console.warn(`⚠️ [AUDIO] No background music path for level: ${levelId}`);
       return null;

@@ -257,9 +257,38 @@ export class PlayerControls {
   setupKeyboardListeners() {
     this.keydownHandler = this.handleKeyDown.bind(this);
     this.keyupHandler = this.handleKeyUp.bind(this);
+    this.windowBlurHandler = () => this.clearMovementKeys();
+    this.visibilityChangeHandler = () => {
+      if (document.hidden) {
+        this.clearMovementKeys();
+      }
+    };
     
     document.addEventListener('keydown', this.keydownHandler);
     document.addEventListener('keyup', this.keyupHandler);
+    window.addEventListener('blur', this.windowBlurHandler);
+    document.addEventListener('visibilitychange', this.visibilityChangeHandler);
+  }
+
+  /**
+   * Reset all keyboard/joystick movement flags so keys never stay stuck on blur,
+   * pause, tab switch, or pointer lock exit.
+   */
+  clearMovementKeys() {
+    this.keyboardMovement.forward = false;
+    this.keyboardMovement.backward = false;
+    this.keyboardMovement.left = false;
+    this.keyboardMovement.right = false;
+    this.keyboardMovement.sprint = false;
+    this.keyboardMovement.flyUp = false;
+    this.keyboardMovement.flyDown = false;
+    this.joystickMovementFlags.forward = false;
+    this.joystickMovementFlags.backward = false;
+    this.joystickMovementFlags.left = false;
+    this.joystickMovementFlags.right = false;
+    this.mouseDeltaX = 0;
+    this.mouseDeltaY = 0;
+    this.updateAggregatedMovement();
   }
   
   /**
@@ -492,6 +521,9 @@ export class PlayerControls {
   handlePointerLockChange() {
     this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
     document.body.classList.toggle("cheese-controls-locked", this.pointerLocked);
+    if (!this.pointerLocked) {
+      this.clearMovementKeys();
+    }
   }
   
   /**
@@ -794,6 +826,8 @@ export class PlayerControls {
     // Remove event listeners
     document.removeEventListener('keydown', this.keydownHandler);
     document.removeEventListener('keyup', this.keyupHandler);
+    if (this.windowBlurHandler) window.removeEventListener('blur', this.windowBlurHandler);
+    if (this.visibilityChangeHandler) document.removeEventListener('visibilitychange', this.visibilityChangeHandler);
     document.removeEventListener('mousemove', this.mousemoveHandler);
     document.removeEventListener('pointerlockchange', this.pointerlockchangeHandler);
     this.renderer.domElement.removeEventListener('wheel', this.wheelHandler);

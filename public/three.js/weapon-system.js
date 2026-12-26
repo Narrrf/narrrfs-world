@@ -1715,9 +1715,12 @@ export class WeaponSystem {
     }
 
     // Instant hit detection & outcome handling
+    const dmgMult = typeof window.getGenesisWeaponDamageMultiplier === "function"
+      ? window.getGenesisWeaponDamageMultiplier()
+      : 1;
     if (hitPhoenix && phoenixBossInstance) {
       // Phoenix boss hit - deal damage
-      const damage = isPurple ? 75 : 50; // Purple bullets do more damage
+      const damage = Math.round((isPurple ? 75 : 50) * dmgMult); // Purple bullets do more damage
       phoenixBossInstance.takeDamage(damage);
       this.onHitIndicator();
       const health = phoenixBossInstance.getHealth();
@@ -1732,7 +1735,7 @@ export class WeaponSystem {
         );
       }
     } else if (hitSpiderMinion) {
-      const damage = isPurple ? 75 : 50;
+      const damage = Math.round((isPurple ? 75 : 50) * dmgMult);
       hitSpiderMinion.takeDamage(damage);
       if (typeof this.onSpiderMinionHit === "function") {
         this.onSpiderMinionHit(hitSpiderMinion);
@@ -2263,7 +2266,10 @@ if (!isFirstPerson) {
           window.phoenixBoss.checkHit(bullet.mesh.position)
         ) {
           bullet.hit = true;
-          const damage = bullet.isPurple ? 15 : 10; // SF13 does more damage
+          const bulletDmgMult = typeof window.getGenesisWeaponDamageMultiplier === "function"
+            ? window.getGenesisWeaponDamageMultiplier()
+            : 1;
+          const damage = Math.round((bullet.isPurple ? 15 : 10) * bulletDmgMult); // SF13 does more damage
           window.phoenixBoss.takeDamage(damage);
 
           if (

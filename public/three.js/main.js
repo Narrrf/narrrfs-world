@@ -285,6 +285,7 @@ import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
 import { PlayerModel } from "./player-model.js";
 import { GUISystem } from "./gui-system.js?v=2026-09-17-genesis-character-ui-v3";
+import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -867,7 +868,29 @@ const vrMovementFlags = {
 };
 
 // Aggregates keyboard + joystick + VR into the central 'movement' object
-// Aggregates keyboard + joystick + VR into the central 'movement' object
+function clearAllDesktopMovementKeys() {
+  keyboardMovement.forward = false;
+  keyboardMovement.backward = false;
+  keyboardMovement.left = false;
+  keyboardMovement.right = false;
+  keyboardMovement.sprint = false;
+  keyboardMovement.flyUp = false;
+  keyboardMovement.flyDown = false;
+  joystickMovementFlags.forward = false;
+  joystickMovementFlags.backward = false;
+  joystickMovementFlags.left = false;
+  joystickMovementFlags.right = false;
+  updateAggregatedMovement();
+  if (typeof playerControls !== "undefined" && playerControls && typeof playerControls.clearMovementKeys === "function") {
+    playerControls.clearMovementKeys();
+  }
+}
+
+window.addEventListener("blur", clearAllDesktopMovementKeys);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearAllDesktopMovementKeys();
+});
+
 function updateAggregatedMovement() {
   // Start with no movement
   let forwardValue  = 0;
@@ -913,8 +936,13 @@ function updateAggregatedMovement() {
 // DEVS FOR DECADES: God Mode and external level warps are default-deny until
 // a future server policy plus server-bound READY proof contract is implemented.
 // Browser roles, localStorage, query parameters, and globals can never grant it.
+function isLocalhost3dEnvironment() {
+  const host = String(window.location.hostname || "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1";
+}
+
 var godMode = false; // Use var to avoid TDZ issues inside callbacks.
-var hasGodModeAccess = false;
+var hasGodModeAccess = isLocalhost3dEnvironment();
 
 function hasServerAuthorizedExternalWarp() {
   // No server policy/READY-proof contract exists yet. Fail closed without
@@ -1529,8 +1557,10 @@ console.log("✅ [DEBUG] Initial resolvedDiscordId:", resolvedDiscordId);
 // authorize, select, or overwrite the gameplay bootstrap snapshot.
 const GENESIS_BOOTSTRAP_ENDPOINTS = Object.freeze({
   selection: `${API_BASE_URL}/api/user/get-owned-genesis-selection.php`,
+  customNames: `${API_BASE_URL}/api/user/get-nft-custom-names.php?collection=genesis`,
   snapshot: `${API_BASE_URL}/api/user/get-genesis-player-bootstrap.php`
 });
+let genesisAnimationLibraryGuest = false;
 
 const GenesisBootstrapStatus = Object.freeze({
   IDLE: "idle",
@@ -1579,6 +1609,15 @@ function cancelGenesisBootstrapRequest() {
 function invalidateGenesisPlayerBootstrap(reason = "session_changed") {
   genesisBootstrapGeneration += 1;
   cancelGenesisBootstrapRequest();
+  genesisAnimationLibraryGuest = false;
+  genesisRuntimeSession.active = false;
+  genesisRuntimeSession.profile = null;
+  genesisRuntimeSession.equippedKeys = [];
+  genesisRuntimeSession.mouseName = "";
+  genesisRuntimeSession.currentHp = 100;
+  genesisRuntimeSession.maxHp = 100;
+  genesisRuntimeSession.invulnerableUntil = 0;
+  guiSystem?.updateZeldaPlayerHud?.(null);
   setGenesisBootstrapState({
     status: GenesisBootstrapStatus.INVALIDATED,
     reason,
@@ -1704,8 +1743,21 @@ async function beginGenesisPlayerBootstrap() {
   showGenesisBootstrapUi({ state: GenesisBootstrapStatus.SELECTION_LOADING, message: "Verifying your Genesis ownership…" });
 
   try {
-    const { response, body } = await fetchGenesisBootstrapJson(GENESIS_BOOTSTRAP_ENDPOINTS.selection, controller.signal);
+    let { response, body } = await fetchGenesisBootstrapJson(GENESIS_BOOTSTRAP_ENDPOINTS.selection, controller.signal);
     if (!isCurrentGenesisBootstrapRequest(generation)) return;
+
+    if ((response.status === 401 || body?.state === "unauthenticated") && isLocalhost3dEnvironment()) {
+      console.info("🧪 [GENESIS BOOTSTRAP] Localhost session missing — seeding Narrrf localhost PHP session and retrying.");
+      await fetch(`${API_BASE_URL}/api/load-bingo-tickets.php`, {
+        method: "GET",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        signal: controller.signal
+      }).catch(() => null);
+      if (!isCurrentGenesisBootstrapRequest(generation)) return;
+      ({ response, body } = await fetchGenesisBootstrapJson(GENESIS_BOOTSTRAP_ENDPOINTS.selection, controller.signal));
+      if (!isCurrentGenesisBootstrapRequest(generation)) return;
+    }
 
     if (response.status === 401 || body?.state === "unauthenticated") {
       showGenesisBootstrapFailure(GenesisBootstrapStatus.AUTH_REQUIRED, "Sign in to select a verified Genesis mouse.", false);
@@ -1720,7 +1772,7 @@ async function beginGenesisPlayerBootstrap() {
       return;
     }
     if (body.state === "no_verified_genesis") {
-      showGenesisBootstrapFailure(GenesisBootstrapStatus.NO_VERIFIED_GENESIS, "No verified Genesis mouse is available for this session.", false);
+      showNoNamedGenesisMousePrompt("No verified Genesis mouse was found on your account yet.");
       return;
     }
     if (body.state !== "verified_genesis_available" || !Array.isArray(body.genesis)) {
@@ -1733,17 +1785,44 @@ async function beginGenesisPlayerBootstrap() {
       showGenesisBootstrapFailure(GenesisBootstrapStatus.FATAL_CONTRACT_ERROR, "Genesis selection returned an invalid descriptor.", false);
       return;
     }
-    if (selection.length === 0) {
-      showGenesisBootstrapFailure(GenesisBootstrapStatus.FATAL_CONTRACT_ERROR, "Genesis selection returned an invalid descriptor.", false);
+
+    // Filter to named Genesis mice only using tbl_nft_custom_names
+    let customNameMap = {};
+    try {
+      const namesRes = await fetchGenesisBootstrapJson(GENESIS_BOOTSTRAP_ENDPOINTS.customNames, controller.signal);
+      if (!isCurrentGenesisBootstrapRequest(generation)) return;
+      if (!namesRes?.response?.ok || namesRes?.body?.success !== true || !namesRes.body.map || typeof namesRes.body.map !== "object" || (Array.isArray(namesRes.body.map) && namesRes.body.map.length > 0)) {
+        throw new Error("Mouse names could not be loaded. Please retry after checking your Discord login.");
+      }
+      customNameMap = namesRes.body.map;
+    } catch (nameErr) {
+      if (nameErr?.name === "AbortError" || !isCurrentGenesisBootstrapRequest(generation)) return;
+      throw nameErr;
+    }
+
+    const namedSelection = selection
+      .filter((genesis) => {
+        const customName = customNameMap[genesis.token_id];
+        return typeof customName === "string" && customName.trim() !== "";
+      })
+      .map((genesis) => ({
+        ...genesis,
+        display_name: customNameMap[genesis.token_id].trim()
+      }));
+
+    if (namedSelection.length === 0) {
+      showNoNamedGenesisMousePrompt("You have verified Genesis mice, but none of them are named yet!");
       return;
     }
 
-    setGenesisBootstrapState({ status: GenesisBootstrapStatus.SELECTION_REQUIRED, reason: null, selection, snapshot: null });
+    genesisAnimationLibraryGuest = false;
+    setGenesisBootstrapState({ status: GenesisBootstrapStatus.SELECTION_REQUIRED, reason: null, selection: namedSelection, snapshot: null });
     showGenesisBootstrapUi({
       state: GenesisBootstrapStatus.SELECTION_REQUIRED,
-      message: "Choose the verified Genesis mouse for this temporary game session.",
-      genesis: selection,
+      message: "Choose one of your named Genesis mice for this temporary game session.",
+      genesis: namedSelection,
       onSelect: (genesis) => selectGenesisPlayerBootstrap(genesis),
+      onPlayAnimationLibrary: () => startAsAnimationLibraryGuest(),
       onBack: () => {
         invalidateGenesisPlayerBootstrap("selection_cancelled");
         guiSystem?.showMainMenu?.();
@@ -1795,6 +1874,7 @@ async function selectGenesisPlayerBootstrap(genesis) {
     const snapshot = normalizeGenesisBootstrapSnapshot(body, genesis);
     if (!isCurrentGenesisBootstrapRequest(generation)) return;
     setGenesisBootstrapState({ status: GenesisBootstrapStatus.READY, reason: null, selection: null, snapshot });
+    syncGenesisRuntimeSession(true, genesis.display_name || `Genesis #${genesis.token_id}`);
     showGenesisBootstrapUi({
       state: GenesisBootstrapStatus.READY,
       message: "Your Genesis player profile is ready. Review it before playing.",
@@ -1822,7 +1902,44 @@ async function selectGenesisPlayerBootstrap(genesis) {
   }
 }
 
+function showNoNamedGenesisMousePrompt(reasonPrefix = "") {
+  const funnyHint = "🧀 Name your mouse, train your mouse in the Genesis Lab, and come back to get some more cheese here! Or jump in right now as our Animation Library Robot.";
+  const fullMessage = reasonPrefix ? `${reasonPrefix} ${funnyHint}` : funnyHint;
+  setGenesisBootstrapState({ status: GenesisBootstrapStatus.NO_VERIFIED_GENESIS, reason: fullMessage, selection: null, snapshot: null });
+  showGenesisBootstrapUi({
+    state: GenesisBootstrapStatus.NO_VERIFIED_GENESIS,
+    message: fullMessage,
+    onOpenLab: () => {
+      const labUrl = window.location.pathname.includes("/public/") ? "/public/lab.html" : "/lab.html";
+      window.open(labUrl, "_blank", "noopener,noreferrer");
+    },
+    onPlayAnimationLibrary: () => startAsAnimationLibraryGuest(),
+    onBack: () => {
+      invalidateGenesisPlayerBootstrap("no_named_genesis_cancelled");
+      guiSystem?.showMainMenu?.();
+    }
+  });
+}
+
+function startAsAnimationLibraryGuest() {
+  invalidateGenesisPlayerBootstrap("animation_library_guest");
+  genesisAnimationLibraryGuest = true;
+  selectedCharacterType = "animation_library";
+  genesisRuntimeSession.active = false;
+  genesisRuntimeSession.profile = null;
+  guiSystem?.hideZeldaPlayerHud?.();
+  guiSystem?.hideGenesisSelectionMenu?.();
+  guiSystem?.hideCharacterSelectionMenu?.();
+  if (typeof godMode !== "undefined" && godMode && guiSystem?.showLevelSelector) {
+    gameStartPendingLevel = true;
+    guiSystem.showLevelSelector();
+  } else {
+    startGame();
+  }
+}
+
 function canStartGameWithGenesisBootstrap() {
+  if (genesisAnimationLibraryGuest) return true;
   return genesisBootstrapState.status === GenesisBootstrapStatus.READY && Boolean(genesisBootstrapState.snapshot);
 }
 
@@ -1832,6 +1949,112 @@ function requireGenesisBootstrapForGameStart() {
   beginGenesisPlayerBootstrap();
   return false;
 }
+
+const genesisRuntimeSession = {
+  active: false,
+  mouseName: "",
+  equippedKeys: [],
+  profile: null,
+  currentHp: 100,
+  maxHp: 100,
+  invulnerableUntil: 0
+};
+window.genesisRuntimeSession = genesisRuntimeSession;
+
+function syncGenesisRuntimeSession(resetHp = false, explicitMouseName = "") {
+  const snapshot = genesisBootstrapState?.snapshot || null;
+  if (genesisAnimationLibraryGuest || !snapshot) {
+    genesisRuntimeSession.active = false;
+    genesisRuntimeSession.profile = null;
+    guiSystem?.hideZeldaPlayerHud?.();
+    return null;
+  }
+  const profile = computeGenesisLoadoutProfile(snapshot, genesisRuntimeSession.equippedKeys);
+  const prevMaxHp = genesisRuntimeSession.maxHp || profile.modifiers.maxHp;
+  genesisRuntimeSession.active = true;
+  if (explicitMouseName) genesisRuntimeSession.mouseName = explicitMouseName;
+  genesisRuntimeSession.equippedKeys = profile.equipped.map((item) => item.key);
+  genesisRuntimeSession.profile = profile;
+  genesisRuntimeSession.maxHp = profile.modifiers.maxHp;
+  if (resetHp) {
+    genesisRuntimeSession.currentHp = profile.modifiers.maxHp;
+    genesisRuntimeSession.invulnerableUntil = 0;
+  } else {
+    const ratio = prevMaxHp > 0 ? genesisRuntimeSession.currentHp / prevMaxHp : 1;
+    genesisRuntimeSession.currentHp = Math.min(
+      profile.modifiers.maxHp,
+      Math.max(0, Math.round(ratio * profile.modifiers.maxHp))
+    );
+  }
+  guiSystem?.updateZeldaPlayerHud?.({
+    tokenId: profile.tokenId,
+    mouseName: genesisRuntimeSession.mouseName || `Genesis #${profile.tokenId}`,
+    mousepower: profile.mousepower,
+    currentHp: genesisRuntimeSession.currentHp,
+    maxHp: genesisRuntimeSession.maxHp,
+    traits: profile.traits,
+    abilityMap: profile.abilityMap,
+    equipped: profile.equipped,
+    inventory: profile.inventory,
+    modifiers: profile.modifiers
+  });
+  return profile;
+}
+
+function toggleGenesisEquippedItem(itemKey) {
+  if (!genesisRuntimeSession.active || !itemKey) return;
+  const idx = genesisRuntimeSession.equippedKeys.indexOf(itemKey);
+  if (idx >= 0) {
+    genesisRuntimeSession.equippedKeys.splice(idx, 1);
+  } else {
+    if (genesisRuntimeSession.equippedKeys.length >= 2) {
+      genesisRuntimeSession.equippedKeys.shift();
+    }
+    genesisRuntimeSession.equippedKeys.push(itemKey);
+  }
+  syncGenesisRuntimeSession(false);
+}
+
+function applyGenesisPlayerDamage(rawDamage, sourceLabel = "hazard") {
+  if (!genesisRuntimeSession.active) return { handled: false, fatal: true };
+  if (typeof godMode !== "undefined" && godMode) {
+    return { handled: true, fatal: false, remainingHp: genesisRuntimeSession.currentHp };
+  }
+  const now = performance.now();
+  if (now < genesisRuntimeSession.invulnerableUntil) {
+    return { handled: true, fatal: false, remainingHp: genesisRuntimeSession.currentHp };
+  }
+  const reduction = genesisRuntimeSession.profile?.modifiers?.defenseReduction || 0;
+  const finalDamage = Math.max(5, Math.round(rawDamage * (1 - reduction)));
+  genesisRuntimeSession.currentHp = Math.max(0, genesisRuntimeSession.currentHp - finalDamage);
+  genesisRuntimeSession.invulnerableUntil = now + 1000;
+  syncGenesisRuntimeSession(false);
+  console.log(`❤️ [ZELDA HUD] -${finalDamage} HP (${sourceLabel}) → ${genesisRuntimeSession.currentHp}/${genesisRuntimeSession.maxHp}`);
+  return {
+    handled: true,
+    fatal: genesisRuntimeSession.currentHp <= 0,
+    remainingHp: genesisRuntimeSession.currentHp
+  };
+}
+
+window.getGenesisWeaponDamageMultiplier = () => {
+  return genesisRuntimeSession.active
+    ? (genesisRuntimeSession.profile?.modifiers?.attackMultiplier || 1)
+    : 1;
+};
+
+document.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
+  const tag = event.target?.tagName?.toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  if (event.code === "KeyI" && genesisRuntimeSession.active) {
+    if (typeof isGamePaused !== "undefined" && isGamePaused && !guiSystem?.zeldaInventoryDrawer) return;
+    const opened = guiSystem?.toggleZeldaInventoryDrawer?.();
+    if (opened && document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+  }
+});
 
 window.invalidateGenesisPlayerBootstrap = invalidateGenesisPlayerBootstrap;
 ["narrrfs:session-changed", "narrrfs:logout", "narrrfs:account-changed"].forEach((eventName) => {
@@ -1869,10 +2092,11 @@ const ROLE_MULTIPLIERS_BY_NAME = {
 
 /**
  * Browser-fetched roles are presentation data and cannot authorize God Mode.
- * A future server/session policy contract may replace this fail-closed result.
+ * Production stays fail-closed until a server/session policy contract replaces it;
+ * localhost XAMPP allows local developer testing across Levels 1-6.
  */
 function checkGodModeAccess() {
-  return false;
+  return isLocalhost3dEnvironment();
 }
 
 /**
@@ -5938,7 +6162,8 @@ function handlePlayerJumpFromAnyInput(isVR = false) {
   const isLevel5 = currentLevel === LEVEL_IDS.LEVEL5;
 
   if (onGround) {
-    const jumpHeight = isLevel5 ? 75 : 15;
+    const jumpMult = genesisRuntimeSession.active ? (genesisRuntimeSession.profile?.modifiers?.jumpMultiplier || 1) : 1;
+    const jumpHeight = (isLevel5 ? 75 : 15) * jumpMult;
     playerVelocity.y = jumpHeight;
     hasDoubleJumped = false;
     playJumpSound();
@@ -5950,7 +6175,8 @@ function handlePlayerJumpFromAnyInput(isVR = false) {
       console.log(isVR ? "🚀 [LEVEL 5][VR] Super jump" : "🚀 [LEVEL 5] Super jump");
     }
   } else if (!hasDoubleJumped) {
-    const doubleJumpHeight = isLevel5 ? 50 : 12;
+    const jumpMult = genesisRuntimeSession.active ? (genesisRuntimeSession.profile?.modifiers?.jumpMultiplier || 1) : 1;
+    const doubleJumpHeight = (isLevel5 ? 50 : 12) * jumpMult;
     playerVelocity.y = doubleJumpHeight;
     hasDoubleJumped = true;
     playJumpSound();
@@ -7254,14 +7480,17 @@ function requestDesktopPointerLock(reason, event) {
     canvas?.isConnected &&
     canvas.style.display !== "none" &&
     !isMobile &&
-    activeCameraMode === 0 &&
+    (activeCameraMode === 0 || activeCameraMode === 1) &&
     !isGamePaused &&
     !window.optionsMenuOpen &&
     !isJoystickView() &&
     controls
   );
 
-  if (!eligible || document.pointerLockElement === canvas || controls.isLocked) return false;
+  if (!eligible || document.pointerLockElement === canvas) return false;
+  if (controls.isLocked) {
+    controls.isLocked = false;
+  }
 
   try {
     controls.lock();
@@ -7379,6 +7608,9 @@ document.addEventListener("pointerlockchange", () => {
     });
   }
   document.body.classList.toggle("cheese-controls-locked", locked);
+  if (!locked) {
+    clearAllDesktopMovementKeys();
+  }
   
   // If options menu is open, ensure cursor stays visible
   if (optionsMenu && optionsMenu.style.display === "flex") {
@@ -10797,6 +11029,8 @@ function startGame(startLevelId = null) {
   if (debugOverlay) {
     debugOverlay.style.display = "block";
   }
+  syncGenesisRuntimeSession(true);
+  if (genesisRuntimeSession.active) guiSystem?.showZeldaPlayerHud?.();
   
   // Initialize debug helpers menu (January 4, 2026)
   if (!debugHelpersMenu) {
@@ -12704,6 +12938,9 @@ onStartVRSession: async () => {
         if (typeof fetchPlayerDetails === 'function') {
           await fetchPlayerDetails();
         }
+      },
+      onToggleGeneticEquip: (itemKey) => {
+        toggleGenesisEquippedItem(itemKey);
       }
     };
     
@@ -18185,10 +18422,15 @@ currentQualityDisplay.textContent = `Current: ${qualityLabelFn()}`;
     optionsMenu._firstPersonBtn = firstPersonBtn;
     optionsMenu._thirdPersonBtn = thirdPersonBtn;
     optionsMenu._joystickViewBtn = joystickViewBtn;
-    // Note: joystickOffBtn and joystickOnBtn are already stored inside the if (!isMobile) block (line 11581-11582)
-    // Note: godModeOffBtn, soundFxOffBtn, backgroundMusicOffBtn, etc. are created elsewhere in the options menu
-    // They should be stored where they are created, not here
-    // Removed invalid references to prevent "not defined" errors (January 19, 2026)
+    optionsMenu._soundFxOffBtn = soundFxOffBtn;
+    optionsMenu._soundFxOnBtn = soundFxOnBtn;
+    optionsMenu._backgroundMusicOffBtn = backgroundMusicOffBtn;
+    optionsMenu._backgroundMusicOnBtn = backgroundMusicOnBtn;
+    optionsMenu._backgroundMusicVolumeSlider = volumeSlider;
+    optionsMenu._backgroundMusicVolumeValue = volumeValue;
+    if (typeof updateSoundFxButtons === "function") updateSoundFxButtons();
+    if (typeof updateBackgroundMusicButtons === "function") updateBackgroundMusicButtons();
+    if (typeof updateBackgroundMusicVolumeSlider === "function") updateBackgroundMusicVolumeSlider();
 
     // 🥽 VR MODE (Only visible when VR is supported)
     if (vrSupported) {
@@ -19529,6 +19771,9 @@ function togglePause(forceState) {
   const shouldPause = typeof forceState === "boolean" ? forceState : !isGamePaused;
   const wasPaused = isGamePaused;
   isGamePaused = shouldPause;
+  if (isGamePaused) {
+    clearAllDesktopMovementKeys();
+  }
   
   // Keep global window flag in sync (warp/loading code relies on window.isGamePaused)
   window.isGamePaused = isGamePaused;
@@ -28225,18 +28470,22 @@ function checkPhoenixFireSpherePlayerCollision() {
   }
 }
 
-// Game over when player is hit by Phoenix fire sphere (crushed - instant death)
+// Game over when player is hit by Phoenix fire sphere
 function onPlayerHitByPhoenixFire() {
   if (level6State.playerDead) return;
+  const hit = applyGenesisPlayerDamage(40, "Phoenix Fire");
+  if (hit.handled && !hit.fatal) return;
   level6State.playerDead = true;
 
   console.log("🔥 [LEVEL 6] Player crushed by Phoenix fire sphere - Game Over!");
   triggerLevel6GameOver('phoenixFireLevel6');
 }
 
-// Game over when player is hit by spider minion melee (instant death)
+// Game over when player is hit by spider minion melee
 function onPlayerHitBySpiderMinion() {
   if (level6State.playerDead) return;
+  const hit = applyGenesisPlayerDamage(30, "Spider Minion");
+  if (hit.handled && !hit.fatal) return;
   level6State.playerDead = true;
   console.log("🕷️ [LEVEL 6] Player hit by spider minion - Game Over!");
   triggerLevel6GameOver('spiderMinionLevel6');
@@ -37502,9 +37751,8 @@ if (playerControls && !isVRSessionActive()) {
     guiSystem.update(delta);
   }
   
-  // Update legacy mixer (if using legacy system) - CRITICAL for death animations
-  // This ensures death animations continue even when game is paused
-  if (playerCharacterMixer && (useGLTFCharacter || window.currentCharacterAnimation === 'death')) {
+  // Update legacy mixer only when paused or playing death animation (otherwise updatePlayer() already advances it once per frame)
+  if (playerCharacterMixer && (isGamePaused || window.currentCharacterAnimation === 'death')) {
     try {
       const animationDelta = Math.min(delta, 0.1); // Clamp for stability
       playerCharacterMixer.update(animationDelta);
@@ -37872,7 +38120,8 @@ if (playerControls && !isVRSessionActive()) {
         // Normal player speed: 96 walk, 168 sprint (same as old god mode speed)
         // God mode speed: 192 walk, 336 sprint (2x normal)
         const baseSpeed = currentMovement.sprint ? 168 : 96; // Normal mode uses old god mode speed
-        const speed = godMode ? baseSpeed * 2 : baseSpeed; // God mode is 2x faster than normal
+        const genesisSpeedMult = genesisRuntimeSession.active ? (genesisRuntimeSession.profile?.modifiers?.speedMultiplier || 1) : 1;
+        const speed = (godMode ? baseSpeed * 2 : baseSpeed) * genesisSpeedMult; // God mode is 2x faster than normal
         playerVelocity.addScaledVector(forward, playerDirection.z * speed * delta);
         playerVelocity.addScaledVector(side, playerDirection.x * speed * delta);
       }
@@ -43821,7 +44070,9 @@ function verifyAndFixLevel1ChestPositions() {
       // Get expected position from chest config (ground-level chests only)
       const expectedX = chest.position.x;
       const expectedZ = chest.position.z;
-      const boundingBoxBottom = chest.mesh.userData.boundingBoxBottom;
+      const boundingBoxBottom = chest.mesh.userData.scaledBoundingBoxBottom !== undefined
+        ? chest.mesh.userData.scaledBoundingBoxBottom
+        : chest.mesh.userData.boundingBoxBottom;
       const expectedY = chest.mesh.userData.calculatedY;
       
       // Check if X or Z position is wrong
@@ -43843,19 +44094,20 @@ function verifyAndFixLevel1ChestPositions() {
         // The stored boundingBoxBottom is in model space, but we need to verify in world space
         const worldBox = new THREE.Box3().setFromObject(chest.mesh);
         const worldMinY = worldBox.min.y; // Actual bottom Y in world space
-        
-        // Check if chest bottom is at 1.0 in world space (ground level only)
-        if (Math.abs(worldMinY - 1.0) > 0.1) {
-          console.warn(`🔧 [LEVEL 1] Chest ${chestId} bottom Y not at 1.0 (world space), adjusting:`, {
+        const targetGroundY = 1.03; // Level 1 floor top is Y=1.0 (+0.03 epsilon)
+
+        // Check if chest bottom matches expected ground Y
+        if (Math.abs(worldMinY - targetGroundY) > 0.1) {
+          console.warn(`🔧 [LEVEL 1] Chest ${chestId} bottom Y not at ${targetGroundY} (world space), adjusting:`, {
             currentWorldBottomY: worldMinY,
-            targetBottomY: 1.0,
+            targetBottomY: targetGroundY,
             currentPositionY: chest.mesh.position.y,
             storedBoundingBoxBottom: boundingBoxBottom,
-            adjustment: 1.0 - worldMinY
+            adjustment: targetGroundY - worldMinY
           });
-          
+
           // Calculate adjustment needed
-          const adjustment = 1.0 - worldMinY;
+          const adjustment = targetGroundY - worldMinY;
           chest.mesh.position.y += adjustment;
           
           // Update stored calculatedY
@@ -43892,25 +44144,25 @@ function verifyAndFixLevel1ChestPositions() {
         const min = box.min;
         const max = box.max;
         
-        if (size.y > 0 && min.y !== undefined) {
-          // Use min.y directly (this is the Y coordinate of the bottom in model space)
-          const boundingBoxBottom = min.y;
-          const calculatedY = 1.0 - boundingBoxBottom;
-          
-          chest.mesh.position.y = calculatedY;
-          chest.mesh.userData.boundingBoxBottom = boundingBoxBottom;
-          chest.mesh.userData.calculatedY = calculatedY;
-          chest.mesh.userData.requestedY = 1.0;
-          chest.mesh.userData.originalMinY = min.y;
-          chest.mesh.userData.originalMaxY = max.y;
+        if (size.y > 0 && Number.isFinite(min.y)) {
+          const targetGroundY = 1.03;
+          const adjustment = targetGroundY - min.y;
+          chest.mesh.position.y += adjustment;
           chest.mesh.updateMatrixWorld(true);
-          
+          const adjustedBox = new THREE.Box3().setFromObject(chest.mesh);
+          const scaledBottom = adjustedBox.min.y - chest.mesh.position.y;
+          chest.mesh.userData.scaledBoundingBoxBottom = scaledBottom;
+          chest.mesh.userData.boundingBoxBottom = scaledBottom;
+          chest.mesh.userData.calculatedY = chest.mesh.position.y;
+          chest.mesh.userData.requestedY = 1.0;
+          chest.mesh.userData.targetBottomY = targetGroundY;
+          chest.mesh.userData.originalMinY = adjustedBox.min.y;
+          chest.mesh.userData.originalMaxY = adjustedBox.max.y;
+
           console.log(`✅ [LEVEL 1] Chest ${chestId} Y position recalculated:`, {
-            modelMinY: min.y,
-            modelMaxY: max.y,
-            boundingBoxBottom: boundingBoxBottom,
-            calculatedY: calculatedY,
-            finalBottomY: calculatedY + boundingBoxBottom
+            previousMinY: min.y,
+            newBottomY: adjustedBox.min.y,
+            calculatedY: chest.mesh.position.y
           });
         }
       } else {
@@ -44058,7 +44310,7 @@ function createLevel1Chests(spawnData, blockSize) {
   // CRITICAL: Use the EXACT same Y position as the bear trap (1.0) for ground-level chests
   // Bear trap uses: trapY = 1.0 (see createLevel1BearTrap function)
   // chest_003 overrides this with Y=29.0 for tower placement
-  const chestY = 1.0; // Ground level for chest_001 and chest_002
+  const chestY = 1.0; // Level 1 floor top surface for chest_001 and chest_002
   
   console.log("🎁 [LEVEL 1] Creating chests...", {
     spawnX: spawnX,
@@ -44087,6 +44339,7 @@ function createLevel1Chests(spawnData, blockSize) {
     id: 'chest_001',
     type: 'chest2', // Standardized: All chests use chest2 (has animation)
     position: chest1Position,
+    preserveRequestedY: true,
     dspoincAmount: 100,
     levelId: 'CHEESE_TEMPLE_LEVEL1'
   });
@@ -44127,6 +44380,7 @@ function createLevel1Chests(spawnData, blockSize) {
       id: 'chest_002',
       type: 'chest2',
       position: chest2Position,
+      preserveRequestedY: true,
       dspoincAmount: 250,
       levelId: 'CHEESE_TEMPLE_LEVEL1'
     });

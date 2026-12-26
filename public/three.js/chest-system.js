@@ -848,6 +848,7 @@ class Chest {
     this.id = config.id;                    // Unique chest ID
     this.type = config.type;                // 'chest1' or 'chest2'
     this.position = config.position;        // THREE.Vector3 position
+    this.preserveRequestedY = Boolean(config.preserveRequestedY); // Keep explicit Y (e.g. Level 1 grass surface Y=1.0)
     this.dspoincAmount = config.dspoincAmount; // Base dSPOINC reward
     this.levelId = config.levelId;          // Level identifier
     this.opened = false;                     // Opening state
@@ -1158,7 +1159,7 @@ class Chest {
       let raycastGroundY = null;
       // If a chest is intentionally elevated/underground (large offsets), keep its requested Y.
       // This preserves special placements like tower-top chests.
-      const shouldRaycastGround = Number.isFinite(requestedY) ? (requestedY <= 5.0 && requestedY >= -4.0) : true;
+      const shouldRaycastGround = !this.preserveRequestedY && (Number.isFinite(requestedY) ? (requestedY <= 5.0 && requestedY >= -4.0) : true);
       try {
         const raycaster = new THREE.Raycaster();
         const rayOriginY = (Number.isFinite(requestedY) ? requestedY : 1.0) + 300;
@@ -1187,6 +1188,8 @@ class Chest {
           if (!isActuallyVisible(obj)) return false;
           if (obj.userData?.isChest) return false;
           if (obj.userData?.isCheeseBoss) return false;
+          if (obj.userData?.isGrass || obj.userData?.isPlayer) return false;
+          if (typeof obj.name === "string" && obj.name.toLowerCase().includes("grass")) return false;
           return true;
         });
         if (filtered.length > 0 && filtered[0].point && Number.isFinite(filtered[0].point.y)) {
@@ -2061,7 +2064,7 @@ class Chest {
       try {
         // Only retry if still not aligned (we keep the last known raycast in userData).
         const requestedY = this.position?.y;
-        const shouldRaycastGround = Number.isFinite(requestedY) ? (requestedY <= 5.0 && requestedY >= -4.0) : true;
+        const shouldRaycastGround = !this.preserveRequestedY && (Number.isFinite(requestedY) ? (requestedY <= 5.0 && requestedY >= -4.0) : true);
         if (!shouldRaycastGround) return;
         
         const raycaster = new THREE.Raycaster();
@@ -2085,6 +2088,8 @@ class Chest {
           if (!isActuallyVisible(obj)) return false;
           if (obj.userData?.isChest) return false;
           if (obj.userData?.isCheeseBoss) return false;
+          if (obj.userData?.isGrass || obj.userData?.isPlayer) return false;
+          if (typeof obj.name === "string" && obj.name.toLowerCase().includes("grass")) return false;
           return true;
         });
         
