@@ -2161,7 +2161,7 @@ export class GUISystem {
           setTimeout(() => {
             if (this.config.onRequestPointerLockRestore) this.config.onRequestPointerLockRestore();
           }, 500);
-          if (this.config.onWarpToLevel1) this.config.onWarpToLevel1();
+          if (this.config.onWarpToLevel1) this.config.onWarpToLevel1(true);
         })
       );
     } else if (level1State?.bearTrapDeathActive) {
@@ -2312,6 +2312,7 @@ export class GUISystem {
     if (this.config.onTogglePause && !this.config.getIsGamePaused()) {
       this.config.onTogglePause(true);
     }
+    this.hidePauseMenu();
     
     // CRITICAL: Unlock pointer lock and show cursor when completion screen appears
     // This ensures users can click the buttons
@@ -2358,7 +2359,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel2) this.config.onWarpToLevel2();
+      if (this.config.onWarpToLevel2) this.config.onWarpToLevel2(true);
     }, true);
     
     const replayBtn = this._createCompletionButton("🔄 Replay Level 1", () => {
@@ -2372,7 +2373,17 @@ export class GUISystem {
       if (this.config.onRestartLevel1) this.config.onRestartLevel1();
     }, false);
     
+    const stayBtn = this._createCompletionButton("🧀 Stay in Level 1", () => {
+      this.hideLevel1CompletionScreen();
+      setTimeout(() => {
+        if (this.config.onRestoreGameStateAfterWarp) {
+          this.config.onRestoreGameStateAfterWarp();
+        }
+      }, 100);
+    }, false);
+
     buttonContainer.appendChild(nextBtn);
+    buttonContainer.appendChild(stayBtn);
     buttonContainer.appendChild(replayBtn);
     panel.appendChild(buttonContainer);
     this.level1CompletionScreen.appendChild(panel);
@@ -2401,6 +2412,7 @@ export class GUISystem {
     if (this.config.onTogglePause && !this.config.getIsGamePaused()) {
       this.config.onTogglePause(true);
     }
+    this.hidePauseMenu();
     
     // CRITICAL: Unlock pointer lock and show cursor when completion screen appears
     if (this.config.onUnlockControls) {
@@ -2438,7 +2450,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel3) this.config.onWarpToLevel3();
+      if (this.config.onWarpToLevel3) this.config.onWarpToLevel3(true);
     }, true));
     
     buttonContainer.appendChild(this._createCompletionButton("↩ Back to Level 1", () => {
@@ -2448,7 +2460,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel1) this.config.onWarpToLevel1();
+      if (this.config.onWarpToLevel1) this.config.onWarpToLevel1(true);
     }, false));
     
     buttonContainer.appendChild(this._createCompletionButton("🧀 Stay in Level 2", () => {
@@ -2492,6 +2504,7 @@ export class GUISystem {
     if (this.config.onTogglePause && !this.config.getIsGamePaused()) {
       this.config.onTogglePause(true);
     }
+    this.hidePauseMenu();
     
     // CRITICAL: Unlock pointer lock and show cursor when completion screen appears
     if (this.config.onUnlockControls) {
@@ -2549,7 +2562,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel4) this.config.onWarpToLevel4();
+      if (this.config.onWarpToLevel4) this.config.onWarpToLevel4(true);
     }, true, { borderColor: "rgba(139, 92, 246, 0.4)", bgColor: "rgba(139, 92, 246, 0.2)", primaryGradient: "linear-gradient(135deg, #8b5cf6, #6366f1)" }));
     
     buttonContainer.appendChild(this._createCompletionButton("🧀 Stay in Level 3", () => {
@@ -2569,7 +2582,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel2) this.config.onWarpToLevel2();
+      if (this.config.onWarpToLevel2) this.config.onWarpToLevel2(true);
     }, false, { borderColor: "rgba(139, 92, 246, 0.4)", bgColor: "rgba(139, 92, 246, 0.2)" }));
     
     buttonContainer.appendChild(this._createCompletionButton("🏠 Return to Level 1", () => {
@@ -2579,7 +2592,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel1) this.config.onWarpToLevel1();
+      if (this.config.onWarpToLevel1) this.config.onWarpToLevel1(true);
     }, false, { borderColor: "rgba(139, 92, 246, 0.4)", bgColor: "rgba(139, 92, 246, 0.2)" }));
     
     panel.appendChild(buttonContainer);
@@ -2613,6 +2626,7 @@ export class GUISystem {
     if (this.config.onTogglePause && !this.config.getIsGamePaused()) {
       this.config.onTogglePause(true);
     }
+    this.hidePauseMenu();
     
     // CRITICAL: Unlock pointer lock and show cursor when completion screen appears
     if (this.config.onUnlockControls) {
@@ -2652,7 +2666,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel5) this.config.onWarpToLevel5();
+      if (this.config.onWarpToLevel5) this.config.onWarpToLevel5(true);
     }, true));
     
     buttonContainer.appendChild(this._createCompletionButton("🧀 Stay in Level 4", () => {
@@ -2672,7 +2686,7 @@ export class GUISystem {
           this.config.onRestoreGameStateAfterWarp();
         }
       }, 100);
-      if (this.config.onWarpToLevel3) this.config.onWarpToLevel3();
+      if (this.config.onWarpToLevel3) this.config.onWarpToLevel3(true);
     }, false));
     
     panel.appendChild(buttonContainer);
@@ -2717,10 +2731,13 @@ export class GUISystem {
     if (this.config.onTogglePause && !this.config.getIsGamePaused()) {
       this.config.onTogglePause(true);
     }
-    
+    this.hidePauseMenu();
+    // Ensure Pause Menu never sits above Level Selector
+    this.hidePauseMenu();
+
     // CRITICAL: For CSS background-image URLs, use helper function for absolute URLs in production
     const levelSelectorBgPath = this.resolveBackgroundImagePath("textures/backgrounds/cheesetemple1.png");
-    
+
     this.levelSelectorScreen = document.createElement("div");
     Object.assign(this.levelSelectorScreen.style, {
       position: "fixed", top: 0, left: 0, width: "100%", height: "100%",
@@ -2730,7 +2747,7 @@ export class GUISystem {
       backgroundPosition: "center",
       backgroundRepeat: "no-repeat",
       backgroundColor: "rgba(5, 7, 16, 0.85)",
-      backdropFilter: "blur(8px)", zIndex: "10005",
+      backdropFilter: "blur(8px)", zIndex: "100005",
       color: "#fef3c7", fontFamily: "Montserrat, Arial, sans-serif", pointerEvents: "auto", cursor: "default",
 
       // 📱 MOBILE: Allow scrolling if content exceeds viewport
@@ -4126,8 +4143,31 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
       }
     }, false);
     
+    const narrrfV2Btn = this._createCompletionButton("🧪 Narrrf 3D V2 [Local Test]", () => {
+      if (this.config.onSelectCharacter) {
+        this.config.onSelectCharacter('narrrf_v2');
+      }
+      this.hideCharacterSelectionMenu();
+      const isGodMode = this.config.getGodMode ? this.config.getGodMode() : false;
+      if (isGodMode) {
+        setTimeout(() => {
+          this.hideCharacterSelectionMenu();
+          if (this.config.setGameStartPending) {
+            this.config.setGameStartPending(true);
+          }
+          this.showLevelSelector();
+        }, 50);
+      } else {
+        setTimeout(() => {
+          this.hideCharacterSelectionMenu();
+          if (this.config.onStartGame) this.config.onStartGame();
+        }, 50);
+      }
+    }, false);
+
     characterButtons.appendChild(mouseBtn);
     characterButtons.appendChild(animLibBtn);
+    characterButtons.appendChild(narrrfV2Btn);
     panel.appendChild(characterButtons);
     this.characterSelectionMenu.appendChild(panel);
     this.container.appendChild(this.characterSelectionMenu);

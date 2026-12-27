@@ -35,3 +35,6 @@ When editing `public/three.js/**` or `public/3d-riddle.html`, follow `threejs-ri
    - Never add new multi-MB JSON block maps for Levels 1–6 or the 47 NFT Worlds; build modular ES + `InstancedMesh` scenes (like `levels/level5-cheese-walk.js`).
    - Always use single-flight cached loaders (`loadModel()`, `fetchLevelJsonCached()`) so shared GLBs/JSONs download and parse once per session, and never add artificial `setTimeout` delays in warp pipelines.
    - Keep new GLB assets `<= 3 MB` (Draco/Meshopt + `<= 1024px` WebP textures) and per-world initial load `< 2s` across desktop and mobile.
+9. **Rigged Character & Procedural Animation Gate:**
+   - Never alter legacy `character.glb` (`mouse`) orientation or mixer paths when adding new rigged characters; isolate `+Z`-forward overrides (`userData.isNarrrfV2`) and procedural animators in `public/three.js/systems/*`.
+   - For zero-clip UE5 rigs (`ue5-procedural-animator.js`), project character-space axes (`makeAxisInParentSpace`), blend via `slerp`, animate `clavicle_l/r` + curled fingers (`axisZ`), use randomized non-repetitive idle modes, and wire `KeyE` + Riddle Plate (`!step0Complete`) hooks cleanly (see `threejs-riddle-foundry/references/ue5-character-and-procedural-animation.md`).

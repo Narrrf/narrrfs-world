@@ -239,6 +239,14 @@ export class PlayerModel {
         // All animations are loaded automatically from the model file
         // CLIMB SUPPORT (December 30, 2025): System automatically detects climb animations
         // (case-insensitive: 'climb', 'climbing', 'wall') and enables climbing if found
+      },
+      narrrf_v2: {
+        name: "Narrrf 3D V2 (Test)",
+        path: "/textures/3d models/Mouse/narrrf_meshy_v001.glb",
+        heightOffset: 0.95,
+        rotationOffset: 0,
+        animations: 'embedded',
+        loopAnimations: []
       }
     };
     

@@ -732,6 +732,99 @@ require_once 'discord-invite.php';
           </a>
         </div>
       </div>
+
+      <!-- Public Overview: V2 Staking Rates & Genesis Freezer Tiers (shown when logged out) -->
+      <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="rounded-3xl border border-amber-300/25 bg-slate-950/85 p-5 shadow-lg shadow-black/25">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[0.68rem] font-black uppercase tracking-[0.18em] text-amber-300">⚡ dSPOINC Staking</div>
+              <h3 class="mt-1 text-base md:text-lg font-black text-white">Season 18 V2 Lock Pools &amp; Base Rates</h3>
+            </div>
+            <span class="rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[0.68rem] font-black text-amber-200">Min 100 dSPOINC</span>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div class="rounded-xl border border-white/10 bg-white/5 p-2.5 text-center">
+              <div class="text-xs font-black text-white">14 Days</div>
+              <div class="mt-0.5 text-xs font-bold text-amber-300">0.5% Base</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 p-2.5 text-center">
+              <div class="text-xs font-black text-white">30 Days</div>
+              <div class="mt-0.5 text-xs font-bold text-amber-300">1.25% Base</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 p-2.5 text-center">
+              <div class="text-xs font-black text-white">90 Days</div>
+              <div class="mt-0.5 text-xs font-bold text-amber-300">5% Base</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 p-2.5 text-center">
+              <div class="text-xs font-black text-white">180 Days</div>
+              <div class="mt-0.5 text-xs font-bold text-amber-300">12% Base</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 p-2.5 text-center">
+              <div class="text-xs font-black text-white">365 Days</div>
+              <div class="mt-0.5 text-xs font-bold text-amber-300">30% Base</div>
+            </div>
+            <div class="rounded-xl border border-amber-300/30 bg-amber-400/10 p-2.5 text-center">
+              <div class="text-xs font-black text-white">730 Days</div>
+              <div class="mt-0.5 text-xs font-bold text-amber-200">75% Base</div>
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-slate-300 leading-relaxed">
+            Verified Genesis holders receive an extra V2 Genesis tier multiplier on top of base rates (requires keeping your Genesis tier through claim). Login with Discord to preview your exact multiplier.
+          </p>
+        </div>
+
+        <div class="rounded-3xl border border-cyan-300/25 bg-slate-950/85 p-5 shadow-lg shadow-black/25">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[0.68rem] font-black uppercase tracking-[0.18em] text-cyan-300">🧊 Genesis Mouse Freezer</div>
+              <h3 class="mt-1 text-base md:text-lg font-black text-white">Freezer Tiers, Slots &amp; Daily dSPOINC</h3>
+            </div>
+            <span class="rounded-full border border-cyan-300/30 bg-cyan-400/10 px-3 py-1 text-[0.68rem] font-black text-cyan-200">First-1K Snapshot</span>
+          </div>
+          <div class="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Tier 1 <span class="text-slate-400 font-semibold">(1)</span></div>
+              <div class="text-cyan-200">3 slots · 250/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Tier 2 <span class="text-slate-400 font-semibold">(2)</span></div>
+              <div class="text-cyan-200">3 slots · 300/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Collector <span class="text-slate-400 font-semibold">(3–5)</span></div>
+              <div class="text-cyan-200">4 slots · 400/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Expert <span class="text-slate-400 font-semibold">(6–15)</span></div>
+              <div class="text-cyan-200">5 slots · 550/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Elite <span class="text-slate-400 font-semibold">(16–29)</span></div>
+              <div class="text-cyan-200">6 slots · 750/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Legend <span class="text-slate-400 font-semibold">(30–49)</span></div>
+              <div class="text-cyan-200">8 slots · 1,000/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Mythic <span class="text-slate-400 font-semibold">(50–74)</span></div>
+              <div class="text-cyan-200">10 slots · 1,150/day</div>
+            </div>
+            <div class="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+              <div class="font-black text-white">Ancient <span class="text-slate-400 font-semibold">(75–99)</span></div>
+              <div class="text-cyan-200">12 slots · 1,275/day</div>
+            </div>
+            <div class="rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-2.5 py-2">
+              <div class="font-black text-white">Overlord <span class="text-slate-300 font-semibold">(100+)</span></div>
+              <div class="text-cyan-100">15 slots · 1,400/day</div>
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-slate-300 leading-relaxed">
+            New Freezer entries are exclusively for <strong class="text-cyan-200">First-1K Snapshot</strong> Genesis mice. <strong class="text-pink-200">VIP Holders</strong> get <strong class="text-pink-200">+1 extra slot</strong> and <strong class="text-pink-200">+10% dSPOINC bonus</strong>.
+          </p>
+        </div>
+      </div>
     </div>
 
    <!-- 🏆 Hero Section -->

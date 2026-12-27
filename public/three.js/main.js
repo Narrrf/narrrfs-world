@@ -284,8 +284,9 @@ import { GrassSystem } from "./grass-system.js";
 import { PlayerControls } from "./player-controls.js";
 import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
-import { PlayerModel } from "./player-model.js";
-import { GUISystem } from "./gui-system.js?v=2026-12-26-god-default-v1";
+import { PlayerModel } from "./player-model.js?v=2026-12-27-narrrf-v2-test";
+import { initUe5ProceduralAnimator, updateUe5ProceduralAnimator, triggerUe5InteractAnimation, resetUe5AnimatorPose } from "./systems/ue5-procedural-animator.js?v=2026-12-27-narrrf-v2-anim-v32";
+import { GUISystem } from "./gui-system.js?v=2026-12-27-narrrf-v2-test";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js?v=2026-12-27-magic-trial-v1";
 import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
 import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
@@ -972,16 +973,16 @@ var serverGodModeAllowed = false; // Server-session verified owner policy (32860
 var hasGodModeAccess = isLocalhost3dEnvironment();
 
 function hasServerAuthorizedExternalWarp() {
-  // Localhost dev testing: allow Level Selector [L] and L1-L6 warps when God Mode is ON.
-  // Production remains strict default-deny until a server policy + READY proof contract exists.
-  if (isLocalhost3dEnvironment() && typeof godMode !== "undefined" && godMode) {
+  // Allow Level Selector [L] and L1-L6 warps when God Mode is authorized (localhost or verified owner session) and ON.
+  if (checkGodModeAccess() && typeof godMode !== "undefined" && godMode) {
     return true;
   }
   return false;
 }
 
-function requestExternalLevelWarp(targetLevelId, warp) {
-  if (!hasServerAuthorizedExternalWarp()) {
+function requestExternalLevelWarp(targetLevelId, warp, options = {}) {
+  const fromCompletionOrRetry = Boolean(options && options.fromUiFlow);
+  if (!fromCompletionOrRetry && !hasServerAuthorizedExternalWarp()) {
     console.warn("🔐 [GOD MODE] External level warp denied: server policy and READY proof are unavailable.", {
       targetLevelId
     });
@@ -1045,13 +1046,14 @@ function checkCanClimb() {
   
   // Method 2: Animation Library can always climb (even without climb animations)
   // If climb animations exist, they will be used; otherwise movement animations are used
-  if (!canCharacterClimb && playerModelModule && 
-      typeof playerModelModule.isLoaded === 'function' && 
+  if (!canCharacterClimb && ((playerModelModule &&
+      typeof playerModelModule.isLoaded === 'function' &&
       playerModelModule.isLoaded() &&
-      playerModelModule.characterType === 'animation_library') {
+      playerModelModule.characterType === 'animation_library') ||
+      (playerCharacterModel && typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('animation')))) {
     canCharacterClimb = true; // Animation Library can always climb
     // Check if Animation Library has climb animations (for animation selection)
-    const animations = playerModelModule.getAnimations();
+    const animations = playerModelModule ? playerModelModule.getAnimations() : playerCharacterAnimations;
     if (animations) {
       const hasClimbAnimation = Object.keys(animations).some(animName => {
         const nameLower = animName.toLowerCase();
@@ -8768,8 +8770,11 @@ async function loadPlayerCharacter(modelPath = null) {
       z: originalSize.z.toFixed(2)
     });
     
-    // Scale to match player height (1.8 units target)
-    const targetHeight = 1.8;
+    const isMouseCharacterModel = pathToLoad && pathToLoad.includes('Mouse');
+    const isNarrrfV2Model = pathToLoad && pathToLoad.includes('narrrf_meshy_v001.glb');
+
+    // Scale to match player height (1.48 for Narrrf V2 with tall ears, 1.8 for others)
+    const targetHeight = isNarrrfV2Model ? 1.48 : 1.8;
     const scale = targetHeight / originalSize.y;
     playerCharacterModel.scale.set(scale, scale, scale);
     console.log("🎭 [CHARACTER] Scale applied:", {
@@ -8785,8 +8790,8 @@ async function loadPlayerCharacter(modelPath = null) {
     
     // CRITICAL: Detect Mouse character BEFORE using it (must be declared before use!)
     // Mouse character has different default orientation and height offset needs
-    const isMouseCharacterModel = pathToLoad && pathToLoad.includes('Mouse');
     playerCharacterModel.userData.isMouseCharacter = isMouseCharacterModel;
+    playerCharacterModel.userData.isNarrrfV2 = isNarrrfV2Model;
     
     // CRITICAL: heightOffset aligns model's feet with player's feet position
     // Subtract heightOffset from feet position to position model correctly
@@ -8924,6 +8929,8 @@ async function loadPlayerCharacter(modelPath = null) {
           action.enabled = true;
           action.setEffectiveWeight(1.0);
           action.play();
+          playerCharacterMixer.update(0);
+          initUe5ProceduralAnimator(playerCharacterModel);
           window.currentCharacterAnimation = animName;
           console.log("🎬 [CHARACTER] Playing default animation:", animName, {
             enabled: action.enabled,
@@ -9609,7 +9616,7 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
       playerCharacterModel.userData &&
       playerCharacterModel.userData.isMouseCharacter;
 
-    if (isMouseCharacterModel) {
+    if (isMouseCharacterModel && !playerCharacterModel.userData.isNarrrfV2) {
       targetRotation -= Math.PI / 2;
     }
 
@@ -9704,7 +9711,7 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
       let targetRotation =
         Math.atan2(targetDirection.x, targetDirection.z);
 
-      if (isMouseCharacterModel) {
+      if (isMouseCharacterModel && !playerCharacterModel.userData.isNarrrfV2) {
         targetRotation -= Math.PI / 2;
       }
 
@@ -9728,8 +9735,55 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
 } // closes: else if ( !isFirstPerson() ... )
 
     
-    // Update animations if mixer exists
-    if (playerCharacterMixer) {
+    // Compute unactivated Riddle Plate state for both Narrrf V2 and Animation Library
+    const activeRiddleState =
+      currentLevel === LEVEL_IDS.LEVEL1 ? riddleState :
+      currentLevel === LEVEL_IDS.LEVEL2 ? level2RiddleState :
+      currentLevel === LEVEL_IDS.LEVEL3 ? level3RiddleState :
+      currentLevel === LEVEL_IDS.LEVEL4 ? level4RiddleState :
+      currentLevel === LEVEL_IDS.LEVEL5 ? level5RiddleState :
+      currentLevel === LEVEL_IDS.LEVEL6 ? level6RiddleState : null;
+    const isOnPlate = !!(
+      activeRiddleState &&
+      !activeRiddleState.step0Complete &&
+      activeRiddleState.triggerBlock &&
+      isPlayerStandingOnBlock(activeRiddleState.triggerBlock)
+    );
+
+    // Unified procedural humanoid animation for both Mouse models (Narrrf V2 & Legacy Mouse);
+    // Animation Library [Standard] uses its 46 embedded Blender clips via playerCharacterMixer below.
+    const isProceduralMouseActive = !!(
+      playerCharacterModel &&
+      ((playerCharacterModel.userData && (playerCharacterModel.userData.isMouseCharacter || playerCharacterModel.userData.isNarrrfV2)) ||
+       (selectedCharacterPath && selectedCharacterPath.includes("Mouse")))
+    );
+
+    if (isProceduralMouseActive) {
+      const currentMovement = getCurrentMovementState();
+      const hasMovementInput = currentMovement.forward || currentMovement.backward || currentMovement.left || currentMovement.right;
+      if (!window.characterMovementHistory) {
+        window.characterMovementHistory = [];
+      }
+      const history = window.characterMovementHistory;
+      history.push({ time: performance.now(), hasInput: hasMovementInput });
+      if (history.length > 5) {
+        history.shift();
+      }
+      const sustainedInput = hasMovementInput && history.filter(h => h.hasInput).length >= 2;
+      const isJumping = playerVelocity.y > 2.0;
+      const isFalling = playerVelocity.y < -2.0;
+      updateUe5ProceduralAnimator(playerCharacterModel, delta, {
+        isMoving: sustainedInput,
+        isSprinting: !!currentMovement.sprint,
+        isJumping,
+        isFalling,
+        isClimbing: !!isClimbing,
+        isDead: window.currentCharacterAnimation === "death",
+        isOnPlate
+      });
+    } else if (isClimbing && playerCharacterModel) {
+      updateUe5ProceduralAnimator(playerCharacterModel, delta, { isClimbing: true });
+    } else if (playerCharacterMixer) {
       try {
         // STANDARDIZED: Use actual delta but ensure it's consistent and clamped
         // This ensures smooth animation playback even when main game loop has frame drops
@@ -9744,6 +9798,11 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
         if (!moduleMixer || playerCharacterMixer !== moduleMixer) {
           playerCharacterMixer.update(animationDelta);
         }
+
+        // Preserve Death01 / death clip while dying so idle doesn't overwrite it before pause
+        if (window.currentCharacterAnimation === 'death') {
+          // Death clip is already playing on playerCharacterMixer
+        } else {
         
         // CRITICAL: Properly handle animation transitions based on ACTUAL movement
         // Check both key states AND velocity to prevent rapid switching
@@ -9792,7 +9851,7 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
         // Require sustained movement input (at least 3 out of 5 frames) to consider "moving"
         // This prevents flickering when input detection is borderline
         const inputFrames = history.filter(h => h.hasInput).length;
-        const sustainedInput = inputFrames >= 3; // At least 60% of frames show input
+        const sustainedInput = hasMovementInput && inputFrames >= 2;
         
         // Character is "moving" if there's sustained input (hysteresis applied)
         // This prevents rapid switching between run and idle animations
@@ -9828,106 +9887,121 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
         let targetAnimation = null;
         let targetAnimationName = null;
         
-        // 🧗 CLIMBING MODE: Highest priority (Mouse character or Animation Library with climb animation)
-        if (isClimbing) {
+        // 🧗 CLIMBING MODE: Highest priority (Mouse character or Animation Library with climb/scramble fallback)
+        if (!isMouseCharacter && window.animLibInteractUntil && performance.now() < window.animLibInteractUntil && (playerCharacterAnimations['PickUp_Table'] || playerCharacterAnimations['Interact'])) {
+          targetAnimationName = playerCharacterAnimations['PickUp_Table'] ? 'PickUp_Table' : 'Interact';
+          targetAnimation = playerCharacterAnimations[targetAnimationName];
+        } else if (isClimbing) {
           if (isMouseCharacter && playerCharacterAnimations['climb']) {
             // Mouse character: Use 'climb' animation
             targetAnimation = playerCharacterAnimations['climb'];
             targetAnimationName = 'climb';
           } else if (!isMouseCharacter) {
-            // Animation Library: Try to find climb animations (case-insensitive)
+            // Animation Library: Try climb clips, fallback to Sprint_Loop (wall scramble) / Jump_Loop
             const climbAnimationNames = Object.keys(playerCharacterAnimations).filter(name => {
               const nameLower = name.toLowerCase();
               return nameLower.includes('climb') || nameLower.includes('climbing') || nameLower.includes('wall');
             });
             if (climbAnimationNames.length > 0) {
-              // Use first climb animation found
               targetAnimation = playerCharacterAnimations[climbAnimationNames[0]];
               targetAnimationName = climbAnimationNames[0];
-              console.log(`🧗 [ANIMATION] Animation Library using climb animation: ${targetAnimationName}`);
+            } else if (playerCharacterAnimations['Sprint_Loop']) {
+              targetAnimation = playerCharacterAnimations['Sprint_Loop'];
+              targetAnimationName = 'Sprint_Loop';
+            } else if (playerCharacterAnimations['Jump_Loop']) {
+              targetAnimation = playerCharacterAnimations['Jump_Loop'];
+              targetAnimationName = 'Jump_Loop';
             }
           }
         }
         
         // Continue with other animations if climb not found
-        if (!targetAnimation && isJumping) {
-        } else if (isJumping) {
-          if (isMouseCharacter) {
-            // Mouse: Use 'jump' animation
-            targetAnimation = playerCharacterAnimations['jump'];
-            targetAnimationName = targetAnimation ? 'jump' : null;
-          } else {
-            // Animation Library: Try jump animations in order
-            targetAnimation = playerCharacterAnimations['Jump_Start'] || 
-                            playerCharacterAnimations['Jump_Loop'] || 
-                            playerCharacterAnimations['Jump'];
-            targetAnimationName = targetAnimation ? (
-              playerCharacterAnimations['Jump_Start'] ? 'Jump_Start' :
-              playerCharacterAnimations['Jump_Loop'] ? 'Jump_Loop' : 'Jump'
-            ) : null;
-          }
-        } else if (isFalling) {
-          if (isMouseCharacter) {
-            // Mouse: Use 'jump' animation for falling (or could use idle/run)
-            targetAnimation = playerCharacterAnimations['jump'] || 
-                            playerCharacterAnimations['idle'];
-            targetAnimationName = targetAnimation ? (
-              playerCharacterAnimations['jump'] ? 'jump' : 'idle'
-            ) : null;
-          } else {
-            // Animation Library: Try landing animations
-            targetAnimation = playerCharacterAnimations['Jump_Land'] || 
-                            playerCharacterAnimations['Jump_Loop'] ||
-                            playerCharacterAnimations['Jump'];
-            targetAnimationName = targetAnimation ? (
-              playerCharacterAnimations['Jump_Land'] ? 'Jump_Land' :
-              playerCharacterAnimations['Jump_Loop'] ? 'Jump_Loop' : 'Jump'
-            ) : null;
-          }
-        } else if (finalIsMoving) {
-          if (isMouseCharacter) {
-            // Mouse: ALWAYS use 'run' animation for movement (both walk and sprint)
-            // Mouse doesn't have separate walk/sprint animations, just 'run'
-            targetAnimation = playerCharacterAnimations['run'];
-            targetAnimationName = targetAnimation ? 'run' : null;
-          } else {
-            // Animation Library: Different animations for walk vs sprint
-            if (isSprinting) {
-              targetAnimation = playerCharacterAnimations['Sprint_Loop'] || 
-                              playerCharacterAnimations['Jog_Fwd_Loop'] || 
-                              playerCharacterAnimations['Run'] || 
-                              playerCharacterAnimations['Running'] || 
-                              playerCharacterAnimations['running'] || 
-                              playerCharacterAnimations['run'];
-              targetAnimationName = targetAnimation ? (
-                playerCharacterAnimations['Sprint_Loop'] ? 'Sprint_Loop' :
-                playerCharacterAnimations['Jog_Fwd_Loop'] ? 'Jog_Fwd_Loop' :
-                playerCharacterAnimations['Run'] ? 'Run' :
-                playerCharacterAnimations['Running'] ? 'Running' :
-                playerCharacterAnimations['running'] ? 'running' : 'run'
-              ) : null;
+        if (!targetAnimation) {
+          if (isJumping) {
+            if (isMouseCharacter) {
+              // Mouse: Use 'jump' animation
+              targetAnimation = playerCharacterAnimations['jump'];
+              targetAnimationName = targetAnimation ? 'jump' : null;
             } else {
-              targetAnimation = playerCharacterAnimations['Walk_Loop'] || 
-                              playerCharacterAnimations['Walk'] || 
-                              playerCharacterAnimations['walk'];
+              // Animation Library: Try jump animations in order
+              targetAnimation = playerCharacterAnimations['Jump_Start'] ||
+                              playerCharacterAnimations['Jump_Loop'] ||
+                              playerCharacterAnimations['Jump'];
               targetAnimationName = targetAnimation ? (
-                playerCharacterAnimations['Walk_Loop'] ? 'Walk_Loop' :
-                playerCharacterAnimations['Walk'] ? 'Walk' : 'walk'
+                playerCharacterAnimations['Jump_Start'] ? 'Jump_Start' :
+                playerCharacterAnimations['Jump_Loop'] ? 'Jump_Loop' : 'Jump'
               ) : null;
             }
-          }
-        } else {
-          if (isMouseCharacter) {
-            // Mouse: Use 'idle' animation
-            targetAnimation = playerCharacterAnimations['idle'];
-            targetAnimationName = targetAnimation ? 'idle' : null;
+          } else if (isFalling) {
+            if (isMouseCharacter) {
+              // Mouse: Use 'jump' animation for falling (or could use idle/run)
+              targetAnimation = playerCharacterAnimations['jump'] ||
+                              playerCharacterAnimations['idle'];
+              targetAnimationName = targetAnimation ? (
+                playerCharacterAnimations['jump'] ? 'jump' : 'idle'
+              ) : null;
+            } else {
+              // Animation Library: Use Jump_Loop while airborne falling (not Jump_Land crouch)
+              targetAnimation = playerCharacterAnimations['Jump_Loop'] ||
+                              playerCharacterAnimations['Jump_Land'] ||
+                              playerCharacterAnimations['Jump'];
+              targetAnimationName = targetAnimation ? (
+                playerCharacterAnimations['Jump_Loop'] ? 'Jump_Loop' :
+                playerCharacterAnimations['Jump_Land'] ? 'Jump_Land' : 'Jump'
+              ) : null;
+            }
+          } else if (finalIsMoving) {
+            if (isMouseCharacter) {
+              // Mouse: ALWAYS use 'run' animation for movement (both walk and sprint)
+              targetAnimation = playerCharacterAnimations['run'];
+              targetAnimationName = targetAnimation ? 'run' : null;
+            } else {
+              // Animation Library: Jog_Fwd_Loop matches normal speed better than slow Walk_Loop
+              if (isSprinting) {
+                targetAnimation = playerCharacterAnimations['Sprint_Loop'] ||
+                                playerCharacterAnimations['Jog_Fwd_Loop'] ||
+                                playerCharacterAnimations['Run'] ||
+                                playerCharacterAnimations['Running'] ||
+                                playerCharacterAnimations['running'] ||
+                                playerCharacterAnimations['run'];
+                targetAnimationName = targetAnimation ? (
+                  playerCharacterAnimations['Sprint_Loop'] ? 'Sprint_Loop' :
+                  playerCharacterAnimations['Jog_Fwd_Loop'] ? 'Jog_Fwd_Loop' :
+                  playerCharacterAnimations['Run'] ? 'Run' :
+                  playerCharacterAnimations['Running'] ? 'Running' :
+                  playerCharacterAnimations['running'] ? 'running' : 'run'
+                ) : null;
+              } else {
+                targetAnimation = playerCharacterAnimations['Walk_Loop'] ||
+                                playerCharacterAnimations['Jog_Fwd_Loop'] ||
+                                playerCharacterAnimations['Walk'] ||
+                                playerCharacterAnimations['walk'];
+                targetAnimationName = targetAnimation ? (
+                  playerCharacterAnimations['Walk_Loop'] ? 'Walk_Loop' :
+                  playerCharacterAnimations['Jog_Fwd_Loop'] ? 'Jog_Fwd_Loop' :
+                  playerCharacterAnimations['Walk'] ? 'Walk' : 'walk'
+                ) : null;
+              }
+            }
           } else {
-            // Animation Library: Try idle animations
-            targetAnimation = playerCharacterAnimations['Idle_Loop'] || 
-                            playerCharacterAnimations['Idle'];
-            targetAnimationName = targetAnimation ? (
-              playerCharacterAnimations['Idle_Loop'] ? 'Idle_Loop' : 'Idle'
-            ) : null;
+            if (isMouseCharacter) {
+              // Mouse: Use 'idle' animation
+              targetAnimation = playerCharacterAnimations['idle'];
+              targetAnimationName = targetAnimation ? 'idle' : null;
+            } else if (isOnPlate && playerCharacterAnimations['Spell_Simple_Idle_Loop']) {
+              targetAnimation = playerCharacterAnimations['Spell_Simple_Idle_Loop'];
+              targetAnimationName = 'Spell_Simple_Idle_Loop';
+            } else {
+              // Animation Library: default to Idle_Loop, periodically vary with Idle_Talking_Loop
+              const useTalkIdle = Math.floor(performance.now() / 8000) % 4 === 3 && playerCharacterAnimations['Idle_Talking_Loop'];
+              targetAnimation = useTalkIdle
+                ? playerCharacterAnimations['Idle_Talking_Loop']
+                : (playerCharacterAnimations['Idle_Loop'] || playerCharacterAnimations['Idle']);
+              targetAnimationName = targetAnimation ? (
+                useTalkIdle ? 'Idle_Talking_Loop' :
+                playerCharacterAnimations['Idle_Loop'] ? 'Idle_Loop' : 'Idle'
+              ) : null;
+            }
           }
         }
         
@@ -9959,8 +10033,13 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
         
         // Allow immediate switch if going to idle, otherwise use debouncing
         // Hysteresis is already applied in finalIsMoving calculation above (sustained input check)
-        const shouldSwitch = window.currentCharacterAnimation !== targetAnimationName && 
-                            (isSwitchingToIdle || (now - lastAnimationSwitch) > minSwitchDelay);
+        const isUrgentSwitch = isSwitchingToIdle ||
+          targetAnimationName === 'PickUp_Table' ||
+          targetAnimationName === 'Interact' ||
+          (targetAnimationName && targetAnimationName.includes('Jump')) ||
+          targetAnimationName === 'Sprint_Loop';
+        const shouldSwitch = window.currentCharacterAnimation !== targetAnimationName &&
+                            (isUrgentSwitch || (now - lastAnimationSwitch) > minSwitchDelay);
         
         // CRITICAL: Disabled debug logging for performance (was causing FPS drops)
         // DEBUG: Log animation decision for troubleshooting - DISABLED FOR PERFORMANCE
@@ -10003,28 +10082,10 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
                 Object.keys(playerCharacterAnimations).forEach(otherAnimName => {
                   if (otherAnimName !== targetAnimationName) {
                     const otherAction = playerCharacterAnimations[otherAnimName];
-                    if (otherAction && otherAction.enabled && otherAction.getEffectiveWeight() > 0.01) {
-                      // For idle transitions, immediately stop walk/sprint animations - Support both formats
-                      // Support both Mouse and Animation Library formats
-                      const otherAnimNameLower = otherAnimName.toLowerCase();
-                      const isClimbAnim = otherAnimNameLower.includes('climb') || otherAnimNameLower.includes('climbing') || otherAnimNameLower.includes('wall');
-                      const isWalkOrSprintOther = (isMouseCharacter && (otherAnimName === 'run' || otherAnimName === 'climb')) ||
-                                                  (!isMouseCharacter && (isClimbAnim || otherAnimName.includes('Walk') || otherAnimName.includes('walk') || 
-                                                                         otherAnimName.includes('Sprint') || otherAnimName.includes('sprint') || 
-                                                                         otherAnimName.includes('Run') || otherAnimName.includes('run')));
-                      if (isSwitchingToIdle && isWalkOrSprintOther) {
-                        otherAction.stop();
-                        otherAction.reset();
-                        otherAction.setEffectiveWeight(0.0);
-                      } else {
-                        otherAction.fadeOut(fadeOutTime);
-                        // Stop after fade completes if weight is low
-                        if (otherAction.getEffectiveWeight() < 0.1) {
-                          otherAction.stop();
-                          otherAction.reset();
-                          otherAction.setEffectiveWeight(0.0);
-                        }
-                      }
+                    if (otherAction && (otherAction.enabled || otherAction.getEffectiveWeight() > 0.001)) {
+                      otherAction.stop();
+                      otherAction.reset();
+                      otherAction.setEffectiveWeight(0.0);
                     }
                   }
                 });
@@ -10048,8 +10109,7 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
                                    targetAnimationName.includes('Sprint') || 
                                    targetAnimationName.includes('Jog') ||
                                    (targetAnimationName.includes('Run') && !targetAnimationName.includes('Jump')) ||
-                                   (targetAnimationName.includes('run') && !targetAnimationName.includes('jump')) ||
-                                   (!targetAnimationName.includes('Jump') && !targetAnimationName.includes('jump'));
+                                   (targetAnimationName.includes('run') && !targetAnimationName.includes('jump'));
                 
                 // Reset and configure NEW animation (only when switching)
                 // CRITICAL: Order matters - reset FIRST, then configure, then play
@@ -10095,16 +10155,10 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
                   action.clampWhenFinished = true; // Clamp at end for one-time animations
                 }
                 
-                // Start with HIGHER weight for immediate visibility
-                // For idle transitions, use full weight immediately for instant stop
-                const initialWeight = isSwitchingToIdle ? 1.0 : 0.8;
-                action.setEffectiveWeight(initialWeight); // Start at full weight for idle, 80% for others
-                action.play(); // CRITICAL: Start playing
-                if (!isSwitchingToIdle) {
-                  // Use centralized fade time from PlayerModel module
-                  const fadeTimes = playerModelModule ? playerModelModule.getFadeTimes(false) : { fadeIn: 0.2 };
-                  action.fadeIn(fadeTimes.fadeIn); // Smooth fade in to full weight (1.0) over fade time (only for non-idle)
-                }
+                // Always start at weight 1.0 and evaluate immediately so mixer never renders a 0-weight T-pose frame
+                action.setEffectiveWeight(1.0);
+                action.play();
+                playerCharacterMixer.update(0);
                 
                 // Update current animation tracking and timing
                 window.currentCharacterAnimation = targetAnimationName;
@@ -10155,11 +10209,10 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
                 }
                 action.setEffectiveTimeScale(animationSpeed);
                 
-                // Ensure animation weight is high enough to be visible
-                if (action.getEffectiveWeight() < 0.5) {
-                  // Use centralized fade time from PlayerModel module
-                  const fadeTimes = playerModelModule ? playerModelModule.getFadeTimes(false) : { fadeIn: 0.1 };
-                  action.fadeIn(fadeTimes.fadeIn); // Quick fade in if weight is too low
+                // Ensure action stays active without repeatedly restarting fadeIn
+                if (!action.enabled) {
+                  action.enabled = true;
+                  action.play();
                 }
                 
                 // Ensure loop animations keep looping - Support both Mouse and Animation Library formats
@@ -10196,35 +10249,8 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
                 }
               }
             } else {
-              // This is NOT our target animation - IMMEDIATELY fade it out and stop it
-              if (action.enabled && action.getEffectiveWeight() > 0.01) {
-                // CRITICAL: If switching to idle, IMMEDIATELY stop walk/sprint animations - Support both Mouse and Animation Library formats
-                // Mouse: 'run' is the movement animation; Animation Library: 'Walk', 'Sprint', 'Run' variations
-                const animNameLower = animName.toLowerCase();
-                const isClimbAnim = animNameLower.includes('climb') || animNameLower.includes('climbing') || animNameLower.includes('wall');
-                const isWalkOrSprint = (isMouseCharacter && (animName === 'run' || animName === 'climb')) ||
-                                      (!isMouseCharacter && (isClimbAnim || animName.includes('Walk') || animName.includes('walk') || 
-                                                             animName.includes('Sprint') || animName.includes('sprint') || 
-                                                             animName.includes('Run') || animName.includes('run')));
-                if (isSwitchingToIdle && isWalkOrSprint) {
-                  // Immediate stop for walk animations when going to idle
-                  action.stop();
-                  action.reset();
-                  action.setEffectiveWeight(0.0);
-                } else {
-                  // Aggressively fade out other non-target animations
-                  // Use centralized fade time from PlayerModel module
-                  const fadeTimes = playerModelModule ? playerModelModule.getFadeTimes(false) : { fadeOut: 0.15 };
-                  action.fadeOut(fadeTimes.fadeOut); // Quick fade out for immediate response
-                  // Stop immediately if weight is already low
-                  if (action.getEffectiveWeight() < 0.2) {
-                    action.stop();
-                    action.reset();
-                    action.setEffectiveWeight(0.0); // Force weight to 0
-                  }
-                }
-              } else if (action.enabled) {
-                // Animation is enabled but weight is already low - stop it completely
+              // Non-target animation: stop cleanly if still enabled so it never blocks target clip
+              if (action.enabled && animName !== window.currentCharacterAnimation) {
                 action.stop();
                 action.reset();
                 action.setEffectiveWeight(0.0);
@@ -10241,6 +10267,7 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
             });
           }
         }
+        } // closes: if (window.currentCharacterAnimation === 'death') else
       } catch (animError) {
         console.error("❌ [CHARACTER] Animation error:", animError);
       }
@@ -12961,12 +12988,12 @@ onStartVRSession: async () => {
       onRestartLevel6: () => {
         restartLevel6();
       },
-      onWarpToLevel1: () => requestExternalLevelWarp(LEVEL_IDS.LEVEL1, () => warpToLevel1()),
-      onWarpToLevel2: () => requestExternalLevelWarp(LEVEL_IDS.LEVEL2, () => warpToLevel2()),
-      onWarpToLevel3: () => requestExternalLevelWarp(LEVEL_IDS.LEVEL3, () => warpToLevel3()),
-      onWarpToLevel4: () => requestExternalLevelWarp(LEVEL_IDS.LEVEL4, () => warpToLevel4()),
-      onWarpToLevel5: () => requestExternalLevelWarp(LEVEL_IDS.LEVEL5, () => warpToLevel5()),
-      onWarpToLevel6: () => requestExternalLevelWarp(LEVEL_IDS.LEVEL6, () => warpToLevel6()),
+      onWarpToLevel1: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL1, () => warpToLevel1(), { fromUiFlow }),
+      onWarpToLevel2: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL2, () => warpToLevel2(), { fromUiFlow }),
+      onWarpToLevel3: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL3, () => warpToLevel3(), { fromUiFlow }),
+      onWarpToLevel4: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL4, () => warpToLevel4(), { fromUiFlow }),
+      onWarpToLevel5: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL5, () => warpToLevel5(), { fromUiFlow }),
+      onWarpToLevel6: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL6, () => warpToLevel6(), { fromUiFlow }),
       onShowLevelSelector: () => showLevelSelector(),
       onHideLevelSelector: () => {
         // Restore previous God Mode state if needed
@@ -12982,6 +13009,8 @@ onStartVRSession: async () => {
           selectedCharacterPath = CHARACTER_OPTIONS[2].path;
         } else if (characterKey === 'animation_library') {
           selectedCharacterPath = CHARACTER_OPTIONS[3].path;
+        } else if (characterKey === 'narrrf_v2') {
+          selectedCharacterPath = "/textures/3d models/Mouse/narrrf_meshy_v001.glb";
         }
       },
       onStartGame: () => {
@@ -22410,15 +22439,17 @@ function triggerLevel3CrushDeath(info) {
   level3State.crushTimer = 0;
   console.warn("💥 [LEVEL 3] Player crushed between walls", info);
   
-  // Trigger death animation if player model is loaded (Mouse character only)
-  if (playerModelModule && playerModelModule.isLoaded() && playerModelModule.isMouseCharacter()) {
+  // Trigger death animation if player model is loaded (procedural for Mouse models, Death01 clip for Animation Library)
+  if (playerCharacterModel && ((playerCharacterModel.userData && (playerCharacterModel.userData.isMouseCharacter || playerCharacterModel.userData.isNarrrfV2)) || (selectedCharacterPath && selectedCharacterPath.includes("Mouse")))) {
+    window.currentCharacterAnimation = 'death';
+  } else if (playerModelModule && playerModelModule.isLoaded() && playerModelModule.isMouseCharacter()) {
     const deathTriggered = playerModelModule.triggerAnimation('death', true);
     if (deathTriggered) {
       console.log("💀 [LEVEL 3] Death animation triggered for crush death");
     }
-  } else if (playerCharacterModel && useGLTFCharacter && playerCharacterAnimations['death']) {
+  } else if (playerCharacterModel && useGLTFCharacter && (playerCharacterAnimations['death'] || playerCharacterAnimations['Death01'])) {
     // Fallback: Use legacy animation system if PlayerModel module not available
-    const deathAction = playerCharacterAnimations['death'];
+    const deathAction = playerCharacterAnimations['death'] || playerCharacterAnimations['Death01'];
     if (deathAction) {
       // Stop all other animations
       Object.keys(playerCharacterAnimations).forEach(animKey => {
@@ -22437,6 +22468,7 @@ function triggerLevel3CrushDeath(info) {
       deathAction.enabled = true;
       deathAction.setEffectiveWeight(1.0);
       deathAction.play();
+      if (playerCharacterMixer) playerCharacterMixer.update(0);
       window.currentCharacterAnimation = 'death';
       console.log("💀 [LEVEL 3] Death animation triggered (legacy system)");
     }
@@ -30469,6 +30501,15 @@ function createLevel4ProgressHUD() {
 // CRITICAL: Comprehensive cleanup function for level switching
 // This ensures ALL levels are properly hidden and cleaned up before switching
 function cleanupAllLevels() {
+  if (window.currentCharacterAnimation === 'death') {
+    window.currentCharacterAnimation = 'idle';
+    if (playerCharacterAnimations && playerCharacterAnimations['Death01']) {
+      playerCharacterAnimations['Death01'].stop();
+      playerCharacterAnimations['Death01'].reset();
+      playerCharacterAnimations['Death01'].setEffectiveWeight(0.0);
+    }
+  }
+  resetUe5AnimatorPose(playerCharacterModel);
   resetLevel4MagicStaffTrial();
   resetLevel4MushroomTrip();
   console.log("🧹 [CLEANUP] Starting comprehensive level cleanup...");
@@ -37253,6 +37294,11 @@ document.addEventListener("keydown", (event) => {
     case "KeyE":
       console.log("🔑 [DEBUG] E KEY PRESSED! event.repeat:", event.repeat);
       if (!event.repeat) {
+        if (playerCharacterModel && ((playerCharacterModel.userData && (playerCharacterModel.userData.isMouseCharacter || playerCharacterModel.userData.isNarrrfV2)) || (selectedCharacterPath && selectedCharacterPath.includes("Mouse")))) {
+          triggerUe5InteractAnimation(playerCharacterModel);
+        } else if (playerCharacterAnimations && (playerCharacterAnimations['PickUp_Table'] || playerCharacterAnimations['Interact'])) {
+          window.animLibInteractUntil = performance.now() + 800;
+        }
         console.log("🔑 [DEBUG] E key not repeated, checking conditions...");
 
         // 1️⃣ CHEST INTERACTION (ALL LEVELS)
@@ -37901,8 +37947,16 @@ if (playerControls && !isVRSessionActive()) {
     guiSystem.update(delta);
   }
   
-  // Update legacy mixer only when paused or playing death animation (otherwise updatePlayer() already advances it once per frame)
-  if (playerCharacterMixer && (isGamePaused || window.currentCharacterAnimation === 'death')) {
+  // Update unified procedural death animation for Mouse models, or legacy mixer for Animation Library
+  const isProceduralDeathModel = !!(
+    playerCharacterModel &&
+    ((playerCharacterModel.userData && (playerCharacterModel.userData.isMouseCharacter || playerCharacterModel.userData.isNarrrfV2)) ||
+     (selectedCharacterPath && selectedCharacterPath.includes("Mouse")))
+  );
+  if (isProceduralDeathModel && window.currentCharacterAnimation === 'death') {
+    const animationDelta = Math.min(delta, 0.1);
+    updateUe5ProceduralAnimator(playerCharacterModel, animationDelta, { isDead: true });
+  } else if (playerCharacterMixer && (isGamePaused || window.currentCharacterAnimation === 'death')) {
     try {
       const animationDelta = Math.min(delta, 0.1); // Clamp for stability
       playerCharacterMixer.update(animationDelta);
@@ -37955,16 +38009,29 @@ if (playerControls && !isVRSessionActive()) {
     // In God Mode, don't damp Y velocity when actively flying
     // 🎮 Use movement from Player Controls Module (if available) or fallback to global movement
     const currentMovement = getCurrentMovementState();
+    const hasHorizInput = !!(currentMovement.forward || currentMovement.backward || currentMovement.left || currentMovement.right);
 
-    const damping = Math.exp(-4 * delta) - 1;
+    // RPG-style crisp ground braking when keys are released (stops ice-sliding)
+    // Preserve top speed when holding keys and preserve Y gravity/jump arc
+    const baseDamping = Math.exp(-4 * delta) - 1;
+    const savedY = playerVelocity.y;
+    const horizDamping = (onGround && !hasHorizInput)
+      ? Math.exp(-32 * delta) - 1
+      : baseDamping;
+
+    playerVelocity.x += playerVelocity.x * horizDamping;
+    playerVelocity.z += playerVelocity.z * horizDamping;
+    if (onGround && !hasHorizInput && (playerVelocity.x * playerVelocity.x + playerVelocity.z * playerVelocity.z) < 0.05) {
+      playerVelocity.x = 0;
+      playerVelocity.z = 0;
+    }
+
     if (godMode && (currentMovement.flyUp || currentMovement.flyDown)) {
-      // God Mode + Flying: Only damp horizontal velocity (X, Z), preserve Y velocity
-      const yVelocity = playerVelocity.y; // Save Y velocity
-      playerVelocity.addScaledVector(playerVelocity, damping);
-      playerVelocity.y = yVelocity; // Restore Y velocity (no damping on Y when flying)
+      playerVelocity.y = savedY;
     } else {
-      // Normal mode or God Mode not flying: Damp all velocity components
-      playerVelocity.addScaledVector(playerVelocity, damping);
+      // Lighter air drag when falling so falls feel grounded instead of Moon/space floating
+      const yDamping = savedY < 0 ? (Math.exp(-1.2 * delta) - 1) : baseDamping;
+      playerVelocity.y = savedY + savedY * yDamping;
     }
 
     // 🧗 CLIMBING: Check if player can climb (BEFORE movement calculation)
@@ -38059,7 +38126,9 @@ if (playerControls && !isVRSessionActive()) {
     let climbCheck = null;
     
     // Check if character can climb (Mouse or Animation Library)
-    const canCharacterClimb = isMouseCharacter || (playerModelModule && playerModelModule.characterType === 'animation_library');
+    const canCharacterClimb = isMouseCharacter ||
+      (playerModelModule && playerModelModule.characterType === 'animation_library') ||
+      (typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('animation'));
     
     if (canCharacterClimb && (hasMovementInput || isClimbing) && collisionMesh && collisionMesh.geometry && collisionMesh.geometry.boundsTree) {
       climbCheck = checkCanClimb();
@@ -38266,12 +38335,12 @@ if (playerControls && !isVRSessionActive()) {
         }
       } else {
         // Normal movement (not climbing)
-        // 🚀 MOVEMENT SPEED SYNC: Normal mode = old god mode speed, God mode = 2x normal
-        // Normal player speed: 96 walk, 168 sprint (same as old god mode speed)
-        // God mode speed: 192 walk, 336 sprint (2x normal)
-        const baseSpeed = currentMovement.sprint ? 168 : 96; // Normal mode uses old god mode speed
+        // Natural RPG movement speeds (previous 96/168 was old God Mode speed = 24-42 units/s)
+        // Normal mode: 34 walk (~8.5 u/s), 64 sprint (~16 u/s)
+        // God mode: 2.5x normal (85 walk, 160 sprint) for fast dev traversal
+        const baseSpeed = currentMovement.sprint ? 64 : 34;
         const genesisSpeedMult = genesisRuntimeSession.active ? (genesisRuntimeSession.profile?.modifiers?.speedMultiplier || 1) : 1;
-        const speed = (godMode ? baseSpeed * 2 : baseSpeed) * genesisSpeedMult; // God mode is 2x faster than normal
+        const speed = (godMode ? baseSpeed * 2.5 : baseSpeed) * genesisSpeedMult;
         playerVelocity.addScaledVector(forward, playerDirection.z * speed * delta);
         playerVelocity.addScaledVector(side, playerDirection.x * speed * delta);
       }
@@ -38329,8 +38398,8 @@ if (playerControls && !isVRSessionActive()) {
       isMouseCharacterForClimb = true;
     }
     
-    // Method 4: Fallback - Check selectedCharacterPath for Mouse
-    if (!isMouseCharacterForClimb && typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('mouse')) {
+    // Method 4: Fallback - Check selectedCharacterPath for Mouse or Animation Library
+    if (!isMouseCharacterForClimb && typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && (selectedCharacterPath.toLowerCase().includes('mouse') || selectedCharacterPath.toLowerCase().includes('animation'))) {
       isMouseCharacterForClimb = true;
     }
     
@@ -38465,7 +38534,8 @@ if (playerControls && !isVRSessionActive()) {
             canClimbWall = true;
           } else if (typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('mouse')) {
             canClimbWall = true;
-          } else if (playerModelModule && playerModelModule.characterType === 'animation_library') {
+          } else if ((playerModelModule && playerModelModule.characterType === 'animation_library') ||
+                     (typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('animation'))) {
             // Animation Library can also climb
             canClimbWall = true;
           }
@@ -47191,16 +47261,18 @@ function triggerLevel1BearTrapDeath() {
     availableAnims: Object.keys(playerCharacterAnimations)
   });
   
-  if (playerModelModule && playerModelModule.isLoaded() && playerModelModule.isMouseCharacter()) {
+  if (playerCharacterModel && ((playerCharacterModel.userData && (playerCharacterModel.userData.isMouseCharacter || playerCharacterModel.userData.isNarrrfV2)) || (selectedCharacterPath && selectedCharacterPath.includes("Mouse")))) {
+    window.currentCharacterAnimation = 'death';
+  } else if (playerModelModule && playerModelModule.isLoaded() && playerModelModule.isMouseCharacter()) {
     const deathTriggered = playerModelModule.triggerAnimation('death', true);
     if (deathTriggered) {
       console.log("💀 [LEVEL 1] Death animation triggered (PlayerModel module)");
     } else {
       console.warn("⚠️ [LEVEL 1] Failed to trigger death animation via PlayerModel module");
     }
-  } else if (playerCharacterModel && useGLTFCharacter && playerCharacterAnimations['death']) {
+  } else if (playerCharacterModel && useGLTFCharacter && (playerCharacterAnimations['death'] || playerCharacterAnimations['Death01'])) {
     // Fallback: Use legacy animation system if PlayerModel module not available
-    const deathAction = playerCharacterAnimations['death'];
+    const deathAction = playerCharacterAnimations['death'] || playerCharacterAnimations['Death01'];
     if (deathAction) {
       // Stop all other animations
       Object.keys(playerCharacterAnimations).forEach(animKey => {
@@ -47219,6 +47291,7 @@ function triggerLevel1BearTrapDeath() {
       deathAction.enabled = true;
       deathAction.setEffectiveWeight(1.0);
       deathAction.play();
+      if (playerCharacterMixer) playerCharacterMixer.update(0);
       window.currentCharacterAnimation = 'death';
       console.log("💀 [LEVEL 1] Death animation triggered (legacy system)", {
         action: !!deathAction,
@@ -47396,15 +47469,17 @@ function triggerLevel2BearTrapDeath() {
   // Set flag so game over screen knows this is from Level 2 bear trap
   level2State.bearTrapDeathActive = true;
   
-  // Trigger death animation if player model is loaded (Mouse character only)
-  if (playerModelModule && playerModelModule.isLoaded() && playerModelModule.isMouseCharacter()) {
+  // Trigger death animation if player model is loaded (procedural for Mouse models, Death01 clip for Animation Library)
+  if (playerCharacterModel && ((playerCharacterModel.userData && (playerCharacterModel.userData.isMouseCharacter || playerCharacterModel.userData.isNarrrfV2)) || (selectedCharacterPath && selectedCharacterPath.includes("Mouse")))) {
+    window.currentCharacterAnimation = 'death';
+  } else if (playerModelModule && playerModelModule.isLoaded() && playerModelModule.isMouseCharacter()) {
     const deathTriggered = playerModelModule.triggerAnimation('death', true);
     if (deathTriggered) {
       console.log("💀 [LEVEL 2] Death animation triggered for bear trap death");
     }
-  } else if (playerCharacterModel && useGLTFCharacter && playerCharacterAnimations['death']) {
+  } else if (playerCharacterModel && useGLTFCharacter && (playerCharacterAnimations['death'] || playerCharacterAnimations['Death01'])) {
     // Fallback: Use legacy animation system if PlayerModel module not available
-    const deathAction = playerCharacterAnimations['death'];
+    const deathAction = playerCharacterAnimations['death'] || playerCharacterAnimations['Death01'];
     if (deathAction) {
       // Stop all other animations
       Object.keys(playerCharacterAnimations).forEach(animKey => {
@@ -47423,6 +47498,7 @@ function triggerLevel2BearTrapDeath() {
       deathAction.enabled = true;
       deathAction.setEffectiveWeight(1.0);
       deathAction.play();
+      if (playerCharacterMixer) playerCharacterMixer.update(0);
       window.currentCharacterAnimation = 'death';
       console.log("💀 [LEVEL 2] Death animation triggered (legacy system)", {
         action: !!deathAction,
@@ -48925,6 +49001,10 @@ if (typeof weaponSystem !== 'undefined' && weaponSystem) {
 // Helper function to restore game state after warp/restart/pause
 // Ensures player can move and control after level changes or pause menu
 function restoreGameStateAfterWarp() {
+  if (window.currentCharacterAnimation === 'death') {
+    window.currentCharacterAnimation = 'idle';
+  }
+  resetUe5AnimatorPose(playerCharacterModel);
   // Unpause game if paused
   if (isGamePaused) {
     isGamePaused = false;
