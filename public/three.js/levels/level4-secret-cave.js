@@ -19,10 +19,7 @@ const BOSS_INTERACT_RADIUS = 15.0;
 const SHRINE_INTERACT_RADIUS = 5.0;
 
 const CORNER_BOSS_INFOS = [
-  { key: "boss1", name: "Cheese Destroyer", dx: 70, dz: 70 },
-  { key: "boss2", name: "Cheese Emperor", dx: -70, dz: 70 },
-  { key: "boss3", name: "Cheese God Cake", dx: 70, dz: -70 },
-  { key: "boss4", name: "Cheese King", dx: -70, dz: -70 }
+  { key: "boss1", name: "Cheese Destroyer", dx: 70, dz: 70 }
 ];
 
 function findNearestLevel4CornerBoss(playerPos) {
@@ -192,21 +189,23 @@ export function buildLevel4WallsAndSecretCave({ scene, level4Group, origin, size
   const arenaGroup = new THREE.Group();
   arenaGroup.name = "level4_outer_walls_and_tunnel";
 
-  // North, South, West solid walls
+  // North & South solid walls
   const solidWalls = [
     { w: size + wallThickness * 2, h: wallHeight, d: wallThickness, x: origin.x, y: origin.y + wallHeight / 2 - 0.5, z: origin.z - half - wallThickness / 2 },
-    { w: size + wallThickness * 2, h: wallHeight, d: wallThickness, x: origin.x, y: origin.y + wallHeight / 2 - 0.5, z: origin.z + half + wallThickness / 2 },
-    { w: wallThickness, h: wallHeight, d: size, x: origin.x - half - wallThickness / 2, y: origin.y + wallHeight / 2 - 0.5, z: origin.z }
+    { w: size + wallThickness * 2, h: wallHeight, d: wallThickness, x: origin.x, y: origin.y + wallHeight / 2 - 0.5, z: origin.z + half + wallThickness / 2 }
   ];
 
-  // East wall split around the center Cheese Tunnel (z = origin.z, width = 12, height = 10)
-  const eastSegDepth = (size - tunnelWidth) / 2;
+  // East & West walls both split around Z = origin.z (width = 12, height = 10) for East Cave + West Slime Chamber
+  const segDepth = (size - tunnelWidth) / 2;
   const eastX = origin.x + half + wallThickness / 2;
-  solidWalls.push(
-    { w: wallThickness, h: wallHeight, d: eastSegDepth, x: eastX, y: origin.y + wallHeight / 2 - 0.5, z: origin.z - tunnelWidth / 2 - eastSegDepth / 2 },
-    { w: wallThickness, h: wallHeight, d: eastSegDepth, x: eastX, y: origin.y + wallHeight / 2 - 0.5, z: origin.z + tunnelWidth / 2 + eastSegDepth / 2 },
-    { w: wallThickness, h: wallHeight - tunnelHeight, d: tunnelWidth, x: eastX, y: origin.y + tunnelHeight + (wallHeight - tunnelHeight) / 2 - 0.5, z: origin.z }
-  );
+  const westX = origin.x - half - wallThickness / 2;
+  for (const wallX of [eastX, westX]) {
+    solidWalls.push(
+      { w: wallThickness, h: wallHeight, d: segDepth, x: wallX, y: origin.y + wallHeight / 2 - 0.5, z: origin.z - tunnelWidth / 2 - segDepth / 2 },
+      { w: wallThickness, h: wallHeight, d: segDepth, x: wallX, y: origin.y + wallHeight / 2 - 0.5, z: origin.z + tunnelWidth / 2 + segDepth / 2 },
+      { w: wallThickness, h: wallHeight - tunnelHeight, d: tunnelWidth, x: wallX, y: origin.y + tunnelHeight + (wallHeight - tunnelHeight) / 2 - 0.5, z: origin.z }
+    );
+  }
 
   for (const spec of solidWalls) {
     const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(spec.w, spec.h, spec.d)), outerWallMat);
@@ -234,11 +233,21 @@ export function buildLevel4WallsAndSecretCave({ scene, level4Group, origin, size
   lintel.position.set(eastX, origin.y + tunnelHeight, origin.z);
   arenaGroup.add(leftPillar, rightPillar, lintel);
 
-  // Dark backing behind the East Cheese Tunnel so looking in feels like a deep cave (no sky slit)
+  // Enclosed 5-face dark tunnel alcove behind the orange frame (no air/sky gaps from any angle)
   const backingMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x09080f }));
-  const tunnelBacking = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.0, tunnelHeight + 3, tunnelWidth + 3)), backingMat);
-  tunnelBacking.position.set(eastX + 4.5, origin.y + (tunnelHeight + 2) / 2, origin.z);
-  arenaGroup.add(tunnelBacking);
+  const alcoveDepth = 6.0;
+  const alcoveCenterX = eastX + 1.8;
+  const alcoveBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.8, tunnelHeight + 1.2, tunnelWidth + 1.6)), backingMat);
+  alcoveBack.position.set(eastX + 4.6, origin.y + tunnelHeight / 2, origin.z);
+  const alcoveLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(alcoveDepth, tunnelHeight + 1.2, 0.8)), backingMat);
+  alcoveLeft.position.set(alcoveCenterX, origin.y + tunnelHeight / 2, origin.z - tunnelWidth / 2 - 0.1);
+  const alcoveRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(alcoveDepth, tunnelHeight + 1.2, 0.8)), backingMat);
+  alcoveRight.position.set(alcoveCenterX, origin.y + tunnelHeight / 2, origin.z + tunnelWidth / 2 + 0.1);
+  const alcoveCeil = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(alcoveDepth, 0.8, tunnelWidth + 1.6)), backingMat);
+  alcoveCeil.position.set(alcoveCenterX, origin.y + tunnelHeight + 0.1, origin.z);
+  const alcoveFloor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(alcoveDepth, 0.3, tunnelWidth + 1.6)), backingMat);
+  alcoveFloor.position.set(alcoveCenterX, origin.y - 0.1, origin.z);
+  arenaGroup.add(alcoveBack, alcoveLeft, alcoveRight, alcoveCeil, alcoveFloor);
 
   // Seal door (slides up when unlocked)
   const doorMat = trackMat(
@@ -651,9 +660,11 @@ export function updateLevel4SecretCave({
   playerCollider,
   playerVelocity,
   guiSystem,
-  audioSystem
+  audioSystem,
+  inSlimeChamber = false,
+  westTunnelUnlocked = false
 }) {
-  if (!caveState.built || currentLevel !== level4LevelId || !playerCollider?.start || !playerCollider?.end) {
+  if (!caveState.built || inSlimeChamber || currentLevel !== level4LevelId || !playerCollider?.start || !playerCollider?.end) {
     return;
   }
 
@@ -701,8 +712,9 @@ export function updateLevel4SecretCave({
 
   if (!caveState.inCave) {
     const inTunnelLane = Math.abs(center.z - oz) <= 4.5;
+    const minAllowedX = westTunnelUnlocked && inTunnelLane ? ox - halfArena - 2.5 : ox - halfArena + 1.2;
     const maxAllowedX = caveState.tunnelUnlocked && inTunnelLane ? ox + halfArena + 2.5 : ox + halfArena - 1.2;
-    const clampedX = Math.max(ox - halfArena + 1.2, Math.min(maxAllowedX, center.x));
+    const clampedX = Math.max(minAllowedX, Math.min(maxAllowedX, center.x));
     const clampedZ = Math.max(oz - halfArena + 1.2, Math.min(oz + halfArena - 1.2, center.z));
 
     if (clampedX !== center.x || clampedZ !== center.z) {

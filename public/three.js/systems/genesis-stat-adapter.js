@@ -58,7 +58,7 @@ export function getGeneticItemMeta(item, index = 0) {
  * Compute read-only 2D-aligned Mousepower + capped 3D gameplay modifiers
  * from a verified genesisBootstrapState.snapshot and active session equips.
  */
-export function computeGenesisLoadoutProfile(snapshot, equippedKeys = []) {
+export function computeGenesisLoadoutProfile(snapshot, equippedKeys = [], levelPenalties = {}) {
   const traits = Array.isArray(snapshot?.traits) ? snapshot.traits : [];
   const abilities = Array.isArray(snapshot?.abilities) ? snapshot.abilities : [];
   const rawItems = Array.isArray(snapshot?.geneticInventory?.items)
@@ -125,7 +125,14 @@ export function computeGenesisLoadoutProfile(snapshot, equippedKeys = []) {
   const abilityPower = fitnessScore + weaponsScore + educationScore;
   const mousepower = 100 + (weightedTraitPower * 5) + (abilityPower * 3);
 
-  const inventory = rawItems.map((item, idx) => getGeneticItemMeta(item, idx));
+  const inventory = rawItems.map((item, idx) => {
+    const meta = getGeneticItemMeta(item, idx);
+    const penalty = Number(levelPenalties?.[meta.key] || 0);
+    if (penalty > 0) {
+      return { ...meta, currentLevel: Math.max(1, meta.currentLevel - penalty) };
+    }
+    return meta;
+  });
   const selectedSet = new Set(Array.isArray(equippedKeys) ? equippedKeys : []);
   const equipped = [];
   for (const item of inventory) {

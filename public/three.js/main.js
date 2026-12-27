@@ -286,9 +286,11 @@ import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
 import { PlayerModel } from "./player-model.js";
 import { GUISystem } from "./gui-system.js?v=2026-12-26-god-default-v1";
-import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
+import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js?v=2026-12-27-magic-trial-v1";
 import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
 import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
+import { getLevel4MagicStaffTrialPrompt, tryInteractLevel4MagicStaffTrial, resetLevel4MagicStaffTrial } from "./systems/level4-magic-staff-trial.js?v=2026-12-27-4boss-clean-v1";
+import { getLevel4MushroomTripPrompt, tryInteractLevel4MushroomTrip, updateLevel4MushroomTrip, resetLevel4MushroomTrip } from "./systems/level4-mushroom-spell-trip.js?v=2026-12-27-4boss-clean-v1";
 import { buildCheeseMetroWalkMap } from "./levels/level5-cheese-walk.js";
 import { buildLevel2GeneticGallery, buildLevel2DisabledGeneticCorridor, disposeLevel2GeneticGallery } from "./levels/level2-genetic-gallery.js";
 import {
@@ -299,7 +301,17 @@ import {
   clampLevel4ThirdPersonCamera,
   disposeLevel4SecretCave,
   isInLevel4SecretCave
-} from "./levels/level4-secret-cave.js?v=2026-12-26-cave-fx-v1";
+} from "./levels/level4-secret-cave.js?v=2026-12-27-4boss-clean-v1";
+import {
+  buildLevel4SlimeChamber,
+  updateLevel4SlimeChamber,
+  tryInteractLevel4SlimeChamber,
+  getLevel4SlimeChamberPrompt,
+  clampLevel4SlimeChamberCamera,
+  disposeLevel4SlimeChamber,
+  isInLevel4SlimeChamber,
+  isLevel4SlimeTunnelUnlocked
+} from "./levels/level4-slime-chamber.js?v=2026-12-27-4boss-clean-v1";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -1634,6 +1646,9 @@ function invalidateGenesisPlayerBootstrap(reason = "session_changed") {
   }
   resetLevel1BlueCheeseInteraction();
   resetLevel5GoldGlyphInteraction();
+  resetLevel4MagicStaffTrial();
+  resetLevel4MushroomTrip();
+  genesisRuntimeSession.itemLevelPenalties = {};
   genesisAnimationLibraryGuest = false;
   genesisRuntimeSession.active = false;
   genesisRuntimeSession.profile = null;
@@ -1994,7 +2009,11 @@ function syncGenesisRuntimeSession(resetHp = false, explicitMouseName = "") {
     guiSystem?.hideZeldaPlayerHud?.();
     return null;
   }
-  const profile = computeGenesisLoadoutProfile(snapshot, genesisRuntimeSession.equippedKeys);
+  const profile = computeGenesisLoadoutProfile(
+    snapshot,
+    genesisRuntimeSession.equippedKeys,
+    genesisRuntimeSession.itemLevelPenalties || {}
+  );
   const prevMaxHp = genesisRuntimeSession.maxHp || profile.modifiers.maxHp;
   genesisRuntimeSession.active = true;
   if (explicitMouseName) genesisRuntimeSession.mouseName = explicitMouseName;
@@ -21122,6 +21141,7 @@ function updateCameraPosition(delta) {
     camera.position.z = Math.max(oz - half + camMargin, Math.min(oz + half - camMargin, camera.position.z));
   } else if (currentLevel === LEVEL_IDS.LEVEL4) {
     clampLevel4ThirdPersonCamera(camera);
+    clampLevel4SlimeChamberCamera(camera);
   }
 
   // Look at player position
@@ -23828,6 +23848,13 @@ function buildLevel4FirstShotArena() {
 
   try {
     buildLevel4WallsAndSecretCave({
+      scene,
+      level4Group: level4State.group,
+      origin,
+      size: level4Config.size,
+      loadTexture
+    });
+    buildLevel4SlimeChamber({
       scene,
       level4Group: level4State.group,
       origin,
@@ -30442,6 +30469,8 @@ function createLevel4ProgressHUD() {
 // CRITICAL: Comprehensive cleanup function for level switching
 // This ensures ALL levels are properly hidden and cleaned up before switching
 function cleanupAllLevels() {
+  resetLevel4MagicStaffTrial();
+  resetLevel4MushroomTrip();
   console.log("🧹 [CLEANUP] Starting comprehensive level cleanup...");
   
   // 🚨 CRITICAL PERFORMANCE FIX: Restore shadows when leaving Level 2
@@ -30473,6 +30502,7 @@ function cleanupAllLevels() {
     level4State.group.visible = false;
   }
   disposeLevel4SecretCave(scene);
+  disposeLevel4SlimeChamber(scene);
   if (level5State && level5State.group) {
     level5State.group.visible = false;
   }
@@ -37267,8 +37297,8 @@ document.addEventListener("keydown", (event) => {
           level4State.portalRegister?.playerInProximity
         );
 
-        // 📖 Level 4 Portal Register interaction (January 18, 2026 - Phase 2) — skip while inside Secret Cave
-        if (currentLevel === LEVEL_IDS.LEVEL4 && !isInLevel4SecretCave() && level4State.portalRegister.playerInProximity) {
+        // 📖 Level 4 Portal Register interaction (January 18, 2026 - Phase 2) — skip while inside Secret Cave or Slime Chamber
+        if (currentLevel === LEVEL_IDS.LEVEL4 && !isInLevel4SecretCave() && !isInLevel4SlimeChamber() && level4State.portalRegister.playerInProximity) {
           console.log("✅ [PORTAL REGISTER] CONDITIONS MET! Opening portal register...");
           if (!level4State.portalRegister.isOpen) {
             openPortalRegister();
@@ -37329,7 +37359,7 @@ document.addEventListener("keydown", (event) => {
           }
         }
 
-        // 7️⃣ LEVEL 4 SECRET CHEESE TUNNEL & CAVE SHRINE (LEVEL 4)
+        // 7️⃣ LEVEL 4 SECRET CHEESE TUNNEL & SLIME CHAMBER (LEVEL 4)
         if (currentLevel === LEVEL_IDS.LEVEL4) {
           const l4CavePos = (playerCollider && playerCollider.start && playerCollider.end)
             ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
@@ -37342,6 +37372,42 @@ document.addEventListener("keydown", (event) => {
             guiSystem,
             audioSystem,
             showRiddleRewardNotification
+          })) {
+            break;
+          }
+          if (tryInteractLevel4SlimeChamber({
+            currentLevel,
+            level4LevelId: LEVEL_IDS.LEVEL4,
+            playerPos: l4CavePos,
+            genesisRuntimeSession,
+            guiSystem,
+            audioSystem
+          })) {
+            break;
+          }
+          if (tryInteractLevel4MagicStaffTrial({
+            currentLevel,
+            level4LevelId: LEVEL_IDS.LEVEL4,
+            playerPos: l4CavePos,
+            origin: level4Config?.origin,
+            inSubRoom: isInLevel4SecretCave() || isInLevel4SlimeChamber(),
+            genesisRuntimeSession,
+            syncGenesisRuntimeSession,
+            guiSystem,
+            audioSystem
+          })) {
+            break;
+          }
+          if (tryInteractLevel4MushroomTrip({
+            currentLevel,
+            level4LevelId: LEVEL_IDS.LEVEL4,
+            playerPos: l4CavePos,
+            origin: level4Config?.origin,
+            inSubRoom: isInLevel4SecretCave() || isInLevel4SlimeChamber(),
+            boss4Model: level4State?.cheeseBosses?.boss4 || null,
+            genesisRuntimeSession,
+            guiSystem,
+            audioSystem
           })) {
             break;
           }
@@ -38557,6 +38623,28 @@ if (playerControls && !isVRSessionActive()) {
         playerCollider,
         playerVelocity,
         guiSystem,
+        audioSystem,
+        inSlimeChamber: isInLevel4SlimeChamber(),
+        westTunnelUnlocked: isLevel4SlimeTunnelUnlocked()
+      });
+      updateLevel4SlimeChamber({
+        delta,
+        scene,
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        level4Group: level4State.group,
+        skySystem,
+        playerCollider,
+        playerVelocity,
+        guiSystem,
+        audioSystem
+      });
+      updateLevel4MushroomTrip({
+        delta,
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        boss4Model: level4State?.cheeseBosses?.boss4 || null,
+        guiSystem,
         audioSystem
       });
     }
@@ -38877,19 +38965,58 @@ if (chestSystem && currentLevel && !isGamePaused) {
       desiredMessage = "Press [E] to Inspect Ancient Glyph";
     } else if (
       currentLevel === LEVEL_IDS.LEVEL4 &&
-      getLevel4SecretCavePrompt({
+      (getLevel4SecretCavePrompt({
         currentLevel,
         level4LevelId: LEVEL_IDS.LEVEL4,
         playerPos
-      })
+      }) ||
+      getLevel4SlimeChamberPrompt({
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        playerPos
+      }) ||
+      getLevel4MagicStaffTrialPrompt({
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        playerPos,
+        origin: level4Config?.origin,
+        inSubRoom: isInLevel4SecretCave() || isInLevel4SlimeChamber()
+      }) ||
+      getLevel4MushroomTripPrompt({
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        playerPos,
+        origin: level4Config?.origin,
+        inSubRoom: isInLevel4SecretCave() || isInLevel4SlimeChamber()
+      }))
     ) {
       nearestInteractableBoss = null;
       desiredVisible = true;
-      desiredMessage = getLevel4SecretCavePrompt({
-        currentLevel,
-        level4LevelId: LEVEL_IDS.LEVEL4,
-        playerPos
-      });
+      desiredMessage =
+        getLevel4SecretCavePrompt({
+          currentLevel,
+          level4LevelId: LEVEL_IDS.LEVEL4,
+          playerPos
+        }) ||
+        getLevel4SlimeChamberPrompt({
+          currentLevel,
+          level4LevelId: LEVEL_IDS.LEVEL4,
+          playerPos
+        }) ||
+        getLevel4MagicStaffTrialPrompt({
+          currentLevel,
+          level4LevelId: LEVEL_IDS.LEVEL4,
+          playerPos,
+          origin: level4Config?.origin,
+          inSubRoom: isInLevel4SecretCave() || isInLevel4SlimeChamber()
+        }) ||
+        getLevel4MushroomTripPrompt({
+          currentLevel,
+          level4LevelId: LEVEL_IDS.LEVEL4,
+          playerPos,
+          origin: level4Config?.origin,
+          inSubRoom: isInLevel4SecretCave() || isInLevel4SlimeChamber()
+        });
     } else {
       nearestInteractableBoss = null;
       desiredVisible = false;
