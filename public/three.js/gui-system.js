@@ -1597,6 +1597,105 @@ export class GUISystem {
       
       actions.appendChild(backBtn);
       actions.appendChild(restartBtn);
+
+      // 🔑 GOD MODE KEYS & LEVEL JUMP OVERVIEW (only visible when godMode is ON)
+      const godModeSection = document.createElement("div");
+      Object.assign(godModeSection.style, {
+        width: "100%",
+        marginTop: "6px",
+        padding: "12px",
+        borderRadius: "10px",
+        background: "rgba(15, 23, 42, 0.72)",
+        border: "1px solid rgba(250, 204, 21, 0.45)",
+        display: "none",
+        flexDirection: "column",
+        gap: "8px",
+        textAlign: "left"
+      });
+      const gmTitle = document.createElement("div");
+      gmTitle.textContent = "🔑 GOD Mode Keys & Level Jump";
+      Object.assign(gmTitle.style, { fontSize: "13px", fontWeight: "700", color: "#fde047" });
+
+      const gmKeysGrid = document.createElement("div");
+      Object.assign(gmKeysGrid.style, {
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+        gap: "5px 12px",
+        fontSize: "11px",
+        color: "#e2e8f0"
+      });
+      [
+        ["G", "Riddle Jump (1→2→3)"],
+        ["L", "Open Level Selector"],
+        ["B", "Phoenix Behavior (Lv 6)"],
+        ["N", "Spider Behavior (Lv 6)"],
+        ["F", "Phoenix Fire Test (Lv 6)"],
+        ["Space (Hold)", "Fly Up"],
+        ["Shift (Hold)", "Fly Down"],
+        ["WASD / Arrows", "Move (2x Speed)"],
+        ["V", "1st / 3rd Person"],
+        ["Shift + V", "Toggle VR Mode"],
+        ["I", "Zelda Relics Bag"],
+        ["E", "Interact / Chests"],
+        ["1 – 9", "Weapons (Lv 4–6)"],
+        ["Esc / P", "Pause / Resume"]
+      ].forEach(([keyLabel, desc]) => {
+        const row = document.createElement("div");
+        const kSpan = document.createElement("strong");
+        kSpan.textContent = `${keyLabel}: `;
+        kSpan.style.color = "#fef08a";
+        const dSpan = document.createElement("span");
+        dSpan.textContent = desc;
+        row.append(kSpan, dSpan);
+        gmKeysGrid.appendChild(row);
+      });
+
+      const warpRow = document.createElement("div");
+      Object.assign(warpRow.style, {
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "6px",
+        marginTop: "2px"
+      });
+      [
+        ["🗺️ Level Selector [L]", () => this.config.onShowLevelSelector?.()],
+        ["L1", () => this.config.onWarpToLevel1?.()],
+        ["L2", () => this.config.onWarpToLevel2?.()],
+        ["L3", () => this.config.onWarpToLevel3?.()],
+        ["L4", () => this.config.onWarpToLevel4?.()],
+        ["L5", () => this.config.onWarpToLevel5?.()],
+        ["L6", () => this.config.onWarpToLevel6?.()]
+      ].forEach(([label, handler]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        Object.assign(btn.style, {
+          padding: "5px 10px",
+          borderRadius: "6px",
+          border: "1px solid rgba(250, 204, 21, 0.55)",
+          background: "rgba(30, 41, 59, 0.9)",
+          color: "#fef08a",
+          fontSize: "11px",
+          fontWeight: "700",
+          cursor: "pointer"
+        });
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.hidePauseMenu();
+          handler();
+        });
+        warpRow.appendChild(btn);
+      });
+
+      const gmHint = document.createElement("div");
+      gmHint.textContent = "Tip: Riddle / Boss / Sky / Ground dev controls are in Options → GOD Mode tabs.";
+      Object.assign(gmHint.style, { fontSize: "10px", color: "#94a3b8" });
+
+      godModeSection.append(gmTitle, gmKeysGrid, warpRow, gmHint);
+      this.pauseGodModeSection = godModeSection;
+      actions.appendChild(godModeSection);
+
       panel.appendChild(actions);
       this.pauseMenu.appendChild(panel);
       this.container.appendChild(this.pauseMenu);
@@ -1719,7 +1818,13 @@ export class GUISystem {
     
     // Update player info
     this.updatePausePlayerInfo();
-    
+
+    // Show God Mode keys & quick level warp only when God Mode is ON
+    if (this.pauseGodModeSection) {
+      const godOn = this.config.getGodMode ? this.config.getGodMode() : false;
+      this.pauseGodModeSection.style.display = godOn ? "flex" : "none";
+    }
+
     // Refresh debug overlay
     this.refreshDebugOverlay();
   }
@@ -3008,6 +3113,22 @@ Object.assign(panel.style, {
       position: "relative" // 🔧 FIX: Ensure proper stacking context
     });
     buttonsContainer.appendChild(newGameBtn);
+
+    // Quick Level Selector button on Start Screen when God Mode is ON
+    if (this.config.getGodMode && this.config.getGodMode()) {
+      const startLevelSelectBtn = this._createCompletionButton("🗺️ Level Selector (God Mode)", () => {
+        this.hideMainMenu();
+        if (this.config.setGameStartPending) {
+          this.config.setGameStartPending(true);
+        }
+        this.showLevelSelector();
+      }, false);
+      Object.assign(startLevelSelectBtn.style, {
+        width: "100%", padding: "14px 24px", fontSize: "clamp(15px, 2.6vw, 18px)",
+        pointerEvents: "auto", cursor: "pointer", zIndex: "1005", position: "relative"
+      });
+      buttonsContainer.appendChild(startLevelSelectBtn);
+    }
     
     // Glyph Memory button (January 11, 2026)
     const glyphMemoryBtn = this._createCompletionButton("🧠 Glyph Memory", () => {

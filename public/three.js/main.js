@@ -275,6 +275,7 @@ import Stats from "three/examples/jsm/libs/stats.module.js";
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { Capsule } from "three/examples/jsm/math/Capsule.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -284,12 +285,21 @@ import { PlayerControls } from "./player-controls.js";
 import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
 import { PlayerModel } from "./player-model.js";
-import { GUISystem } from "./gui-system.js?v=2026-09-17-genesis-character-ui-v3";
+import { GUISystem } from "./gui-system.js?v=2026-12-26-god-default-v1";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js";
 import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
 import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
 import { buildCheeseMetroWalkMap } from "./levels/level5-cheese-walk.js";
 import { buildLevel2GeneticGallery, buildLevel2DisabledGeneticCorridor, disposeLevel2GeneticGallery } from "./levels/level2-genetic-gallery.js";
+import {
+  buildLevel4WallsAndSecretCave,
+  updateLevel4SecretCave,
+  tryInteractLevel4SecretCave,
+  getLevel4SecretCavePrompt,
+  clampLevel4ThirdPersonCamera,
+  disposeLevel4SecretCave,
+  isInLevel4SecretCave
+} from "./levels/level4-secret-cave.js?v=2026-12-26-cave-fx-v1";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -945,12 +955,16 @@ function isLocalhost3dEnvironment() {
   return host === "localhost" || host === "127.0.0.1";
 }
 
-var godMode = false; // Use var to avoid TDZ issues inside callbacks.
+var godMode = isLocalhost3dEnvironment(); // Default ON for localhost dev/testing; stays false on production.
+var serverGodModeAllowed = false; // Server-session verified owner policy (328601656659017732).
 var hasGodModeAccess = isLocalhost3dEnvironment();
 
 function hasServerAuthorizedExternalWarp() {
-  // No server policy/READY-proof contract exists yet. Fail closed without
-  // starting Bootstrap or invoking a warp from an external/admin entry point.
+  // Localhost dev testing: allow Level Selector [L] and L1-L6 warps when God Mode is ON.
+  // Production remains strict default-deny until a server policy + READY proof contract exists.
+  if (isLocalhost3dEnvironment() && typeof godMode !== "undefined" && godMode) {
+    return true;
+  }
   return false;
 }
 
@@ -1613,6 +1627,11 @@ function cancelGenesisBootstrapRequest() {
 function invalidateGenesisPlayerBootstrap(reason = "session_changed") {
   genesisBootstrapGeneration += 1;
   cancelGenesisBootstrapRequest();
+  serverGodModeAllowed = false;
+  if (!isLocalhost3dEnvironment()) {
+    hasGodModeAccess = false;
+    godMode = false;
+  }
   resetLevel1BlueCheeseInteraction();
   resetLevel5GoldGlyphInteraction();
   genesisAnimationLibraryGuest = false;
@@ -2102,7 +2121,7 @@ const ROLE_MULTIPLIERS_BY_NAME = {
  * localhost XAMPP allows local developer testing across Levels 1-6.
  */
 function checkGodModeAccess() {
-  return isLocalhost3dEnvironment();
+  return isLocalhost3dEnvironment() || Boolean(serverGodModeAllowed);
 }
 
 /**
@@ -2343,7 +2362,7 @@ const levelGroundConfigs = {
   [LEVEL_IDS.LEVEL2]: {
     groundType: 'blank',
     planeSize: 120, // Increased from 60 to ensure full coverage
-    bladeCount: 5000,
+    bladeCount: 0,
     bladeWidth: 0.1,
     bladeHeight: 0.8,
     bladeHeightVariation: 0.6,
@@ -2382,18 +2401,17 @@ const levelGroundConfigs = {
     position: new THREE.Vector3(0, 0, 1000)
   },
   [LEVEL_IDS.LEVEL5]: {
-    groundType: 'grass',
-    planeSize: 1500, // Increased from 300 to cover entire Level 5 terrain (scaled map is ~1500 units)
-    bladeCount: 40000, // Increased from 20000 for better density (fills empty spaces)
-    bladeWidth: 0.12,  // Slightly wider blades for better visibility
+    groundType: 'blank',
+    planeSize: 280,
+    bladeCount: 0,
+    bladeWidth: 0.12,
     bladeHeight: 0.8,
     bladeHeightVariation: 0.6,
-    windSpeed: 1.0,
-    windStrength: 0.3,
+    windSpeed: 0,
+    windStrength: 0,
     grassColor: 0x4a7c59,
-    groundColor: 0xaaaaaa,
-    // grassGroundModelPath removed - trying different solution
-    position: new THREE.Vector3(0, 0, 0) // Centered at origin to match Level 5 map
+    groundColor: 0x1e293b,
+    position: new THREE.Vector3(0, -0.5, 0) // Below CheeseMetro_Ground (Y=0) so zero z-fighting
   },
   [LEVEL_IDS.LEVEL6]: {
     groundType: 'blank',        // Normal grey ground (switched back from GLTF)
@@ -2791,6 +2809,17 @@ function getGroundConfigForLevel(levelId) {
   
   // Create a copy of the config to avoid modifying the original
   let mergedConfig = { ...defaultConfig };
+
+  // Device-tiered default grass blade cap (mobile/low <= 3,000, medium <= 7,500, high keeps default)
+  const hasSavedBladeCount = Boolean(savedSettings && savedSettings.bladeCount !== undefined);
+  if (!hasSavedBladeCount && mergedConfig.bladeCount > 0) {
+    const lowCores = typeof navigator !== "undefined" && Number(navigator.hardwareConcurrency) > 0 && navigator.hardwareConcurrency <= 4;
+    if (isMobile || lowCores) {
+      mergedConfig.bladeCount = Math.min(mergedConfig.bladeCount, 3000);
+    } else if (typeof graphicsQuality === "string" && (graphicsQuality === "low" || graphicsQuality === "medium")) {
+      mergedConfig.bladeCount = Math.min(mergedConfig.bladeCount, 7500);
+    }
+  }
   
   if (savedSettings) {
     // Merge saved settings with defaults (preserve position)
@@ -2845,19 +2874,11 @@ function getGroundConfigForLevel(levelId) {
     console.log(`🗺️ [GROUND] Set gltfMapPath for ${levelId}: ${mergedConfig.gltfMapPath}`);
   }
   
-  // FIX: For Level 5, use detected ground level from spawn position
-  // This ensures grass is positioned at the same level as the player
-  if (levelId === LEVEL_IDS.LEVEL5 && level5State && level5State.spawnPosition) {
-    const detectedGroundY = level5State.spawnPosition.y;
-    // Always use detected ground level if available (even if it's 0)
-    if (detectedGroundY !== undefined) {
-      // Clone the position Vector3 and update Y to match detected ground level
-      mergedConfig.position = mergedConfig.position.clone();
-      mergedConfig.position.y = detectedGroundY;
-      console.log(`🌱 [LEVEL 5] Using detected ground level for grass: Y=${detectedGroundY.toFixed(2)} (spawn Y: ${level5State.spawnPosition.y.toFixed(2)})`);
-    } else {
-      console.warn(`⚠️ [LEVEL 5] Spawn position Y not available, using default position`);
-    }
+  // Level 5 uses Cheese Metro Walk's own Y=0 ground & roads; disable legacy 40k grass plane
+  if (levelId === LEVEL_IDS.LEVEL5) {
+    mergedConfig.groundType = 'blank';
+    mergedConfig.bladeCount = 0;
+    mergedConfig.position = new THREE.Vector3(0, -0.5, 0);
   }
   
   return mergedConfig;
@@ -3135,7 +3156,7 @@ async function applyLevelEnvironment(levelId) {
   }
 }
 
-applyLevelEnvironment(LEVEL_IDS.LEVEL1);
+// Deferred until startGame() / warpToLevel1() so boot screen doesn't build grass/sky twice.
 
 // ✅ Ensure scene + camera exist before renderer wiring
 // (If your file already defines scene/camera above, this just uses them.)
@@ -3915,33 +3936,33 @@ const LEVEL3_MOVING_WALLS = [
     size: { width: 14, height: 16, depth: 80 },
     offset: { x: -32, z: -5 },
     axis: "x",
-    amplitude: 32,
-    speed: 4.0,
+    amplitude: 28,
+    speed: 3.2,
     delay: 0.0
   },
   {
     size: { width: 12, height: 16, depth: 70 },
     offset: { x: 30, z: 20 },
     axis: "x",
-    amplitude: 28,
-    speed: 3.5,
-    delay: 1.5
+    amplitude: 26,
+    speed: 2.8,
+    delay: 1.2
   },
   {
     size: { width: 90, height: 18, depth: 12 },
     offset: { x: -10, z: -35 },
     axis: "z",
-    amplitude: 26,
-    speed: 2.8,
-    delay: 0.8
+    amplitude: 24,
+    speed: 2.4,
+    delay: 0.6
   },
   {
     size: { width: 70, height: 18, depth: 12 },
     offset: { x: 15, z: 35 },
     axis: "z",
     amplitude: 22,
-    speed: 3.2,
-    delay: 2.0
+    speed: 2.6,
+    delay: 1.8
   }
 ];
 const level4Config = {
@@ -7479,27 +7500,76 @@ function requestDesktopPointerLock(reason, event) {
   const canvas = renderer?.domElement;
   const controls = playerControls?.getPointerLockControls?.();
   const activeCameraMode = typeof getCameraMode === "function" ? getCameraMode() : cameraMode;
+  const isOptionsActuallyOpen = Boolean(window.optionsMenuOpen && optionsMenu && optionsMenu.style.display === "flex");
+  if (window.optionsMenuOpen && !isOptionsActuallyOpen) {
+    window.optionsMenuOpen = false;
+  }
+  const isPauseActuallyOpen = Boolean(guiSystem?.pauseMenu && guiSystem.pauseMenu.style.display !== "none");
+  const isLevelSelOpen = Boolean(guiSystem?.levelSelectorScreen && document.body.contains(guiSystem.levelSelectorScreen));
+  const isZeldaBagOpen = Boolean(guiSystem?.zeldaInventoryDrawer);
+  if (isGamePaused && !isPauseActuallyOpen && !isOptionsActuallyOpen && !isLevelSelOpen && !isZeldaBagOpen && event?.target === canvas) {
+    isGamePaused = false;
+    window.isGamePaused = false;
+  }
+
+  const clickedEl = event?.target instanceof Element ? event.target : null;
+  const isInteractiveTarget = Boolean(
+    clickedEl &&
+    clickedEl.closest("button, a, input, select, textarea, label, [role='button'], [data-ui-interactive='true']")
+  );
+  const isMenuOpen = Boolean(
+    isPauseActuallyOpen ||
+    isOptionsActuallyOpen ||
+    isLevelSelOpen ||
+    isZeldaBagOpen ||
+    document.getElementById("genesis-selector-overlay") ||
+    (guiSystem?.mainMenu && guiSystem.mainMenu.style.display !== "none")
+  );
+  const isGameplaySurfaceClick = Boolean(
+    clickedEl && (clickedEl === canvas || (!isInteractiveTarget && !isMenuOpen))
+  );
+
   const eligible = Boolean(
     event?.type === "click" &&
     event.isTrusted &&
-    event.target === canvas &&
+    isGameplaySurfaceClick &&
     canvas?.isConnected &&
     canvas.style.display !== "none" &&
     !isMobile &&
     (activeCameraMode === 0 || activeCameraMode === 1) &&
     !isGamePaused &&
-    !window.optionsMenuOpen &&
+    !isOptionsActuallyOpen &&
+    !isZeldaBagOpen &&
     !isJoystickView() &&
     controls
   );
 
-  if (!eligible || document.pointerLockElement === canvas) return false;
+  if (!eligible) {
+    if (isGameplaySurfaceClick && !isMobile) {
+      console.warn("🔒 [POINTER LOCK] Gameplay click not eligible:", {
+        targetTag: clickedEl?.tagName || null,
+        isGamePaused,
+        isOptionsActuallyOpen,
+        isZeldaBagOpen,
+        activeCameraMode,
+        joystickView: isJoystickView(),
+        hasControls: Boolean(controls)
+      });
+    }
+    return false;
+  }
+  if (document.pointerLockElement === canvas) return false;
   if (controls.isLocked) {
     controls.isLocked = false;
   }
 
   try {
-    controls.lock();
+    const lockResult = controls.lock();
+    if (lockResult && typeof lockResult.catch === "function") {
+      lockResult.catch((err) => {
+        console.warn("⚠️ [POINTER LOCK] Async lock rejected:", String(err));
+      });
+    }
     console.info("🎮 [POINTER LOCK] Requested from active canvas", {
       reason,
       canvasConnected: canvas.isConnected,
@@ -7771,6 +7841,9 @@ if (typeof THREE !== 'undefined' && THREE.Cache) {
 
 const textureLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.181.1/examples/jsm/libs/draco/gltf/");
+gltfLoader.setDRACOLoader(dracoLoader);
 const fbxLoader = new FBXLoader();
 
 // 🔧 CUSTOM ASSET CACHING SYSTEM (January 9, 2026) - Single unified cache system
@@ -7970,7 +8043,68 @@ function loadTexture(path) {
   return texture;
 }
 
-// Load GLTF/GLB model
+const pendingModelLoads = new Map();
+const levelJsonCache = new Map();
+
+function expandLevelMapData(mapData) {
+  if (!mapData || Array.isArray(mapData.blocks) || !Array.isArray(mapData.rleBlocks)) {
+    return mapData;
+  }
+  const blocks = [];
+  for (const run of mapData.rleBlocks) {
+    const [x, y, z, id, count] = run;
+    for (let k = 0; k < count; k++) {
+      blocks.push({ x: x + k, y, z, id });
+    }
+  }
+  return { ...mapData, blocks };
+}
+
+function fetchLevelJsonCached(relativePath) {
+  const resolved = resolveAssetPath(relativePath);
+  if (levelJsonCache.has(resolved)) {
+    return levelJsonCache.get(resolved);
+  }
+  const promise = fetch(resolved)
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      }
+      return res.json();
+    })
+    .then((mapData) => expandLevelMapData(mapData))
+    .catch((err) => {
+      levelJsonCache.delete(resolved);
+      throw err;
+    });
+  levelJsonCache.set(resolved, promise);
+  return promise;
+}
+
+function cloneCachedModelPayload(resolvedPath, cached) {
+  const cloneStartMs = _nowMs();
+  if (cached.isFBX) {
+    const clonedScene = cached.scene.clone(true);
+    _recordModelCacheEvent(resolvedPath, "clone", _nowMs() - cloneStartMs);
+    return {
+      scene: clonedScene,
+      animations: cached.animations || [],
+      isFBX: true
+    };
+  }
+  const hasSkinnedMeshes = !!cached.__hasSkinnedMesh;
+  const cloned = hasSkinnedMeshes ? SkeletonUtils.clone(cached.scene) : cached.scene.clone(true);
+  _recordModelCacheEvent(resolvedPath, "clone", _nowMs() - cloneStartMs);
+  return {
+    scene: cloned,
+    animations: cached.animations,
+    asset: cached.asset,
+    parser: cached.parser,
+    userData: cached.userData
+  };
+}
+
+// Load GLTF/GLB model (single-flight deduplicated + cloned per caller)
 function loadModel(path) {
   // Resolve asset path for environment (local vs production)
   const resolvedPathRaw = resolveAssetPath(path);
@@ -7991,40 +8125,21 @@ function loadModel(path) {
   const resolvedPath = encodeURI(normalizedPathRaw);
   const lowerPath = resolvedPath.toLowerCase();
   const isFBX = lowerPath.endsWith(".fbx");
-  return new Promise((resolve, reject) => {
-    const loadStartMs = _nowMs();
-    if (modelCache.has(resolvedPath)) {
-      _recordModelCacheEvent(resolvedPath, "hit", 0);
-      const cached = modelCache.get(resolvedPath);
-      if (cached.isFBX) {
-        const cloneStartMs = _nowMs();
-        const clonedScene = cached.scene.clone(true);
-        _recordModelCacheEvent(resolvedPath, "clone", _nowMs() - cloneStartMs);
-        resolve({
-          scene: clonedScene,
-          animations: cached.animations || [],
-          isFBX: true
-        });
-        return;
-      }
-      // CRITICAL (Jan 2026): GLTF models with skinned meshes MUST be cloned with SkeletonUtils,
-      // otherwise clones can render invisible (broken skeleton bindings).
-      // This is especially important for Level 4/5 monster waves where we spawn many instances.
-      // VERIFIED (Jan 15, 2026): Fixes Level 5 “invisible monsters” caused by cache-hit clone(true).
-      const cloneStartMs = _nowMs();
-      const hasSkinnedMeshes = !!cached.__hasSkinnedMesh;
-      const cloned = hasSkinnedMeshes ? SkeletonUtils.clone(cached.scene) : cached.scene.clone(true);
-      _recordModelCacheEvent(resolvedPath, "clone", _nowMs() - cloneStartMs);
-      resolve({
-        scene: cloned,
-        animations: cached.animations,
-        asset: cached.asset,
-        parser: cached.parser,
-        userData: cached.userData
-      });
-      return;
-    }
 
+  if (modelCache.has(resolvedPath)) {
+    _recordModelCacheEvent(resolvedPath, "hit", 0);
+    return Promise.resolve(cloneCachedModelPayload(resolvedPath, modelCache.get(resolvedPath)));
+  }
+
+  if (pendingModelLoads.has(resolvedPath)) {
+    _recordModelCacheEvent(resolvedPath, "hit", 0);
+    return pendingModelLoads.get(resolvedPath).then((cached) =>
+      cloneCachedModelPayload(resolvedPath, cached)
+    );
+  }
+
+  const inFlightPromise = new Promise((resolve, reject) => {
+    const loadStartMs = _nowMs();
     _recordModelCacheEvent(resolvedPath, "miss", 0);
 
     const onProgress = (progress) => {
@@ -8043,11 +8158,13 @@ function loadModel(path) {
           });
           const payload = { scene: fbx, animations: fbx.animations || [], isFBX: true };
           modelCache.set(resolvedPath, payload);
+          pendingModelLoads.delete(resolvedPath);
           _recordModelCacheEvent(resolvedPath, "load", _nowMs() - loadStartMs);
           resolve(payload);
         },
         onProgress,
         (error) => {
+          pendingModelLoads.delete(resolvedPath);
           console.error("❌ [MODEL] Error loading FBX:", resolvedPath, error);
           _recordModelCacheEvent(resolvedPath, "error", _nowMs() - loadStartMs);
           reject(error);
@@ -8055,7 +8172,7 @@ function loadModel(path) {
       );
       return;
     }
-    
+
     gltfLoader.load(
       resolvedPath,
       (gltf) => {
@@ -8074,17 +8191,22 @@ function loadModel(path) {
         } catch {}
         gltf.__hasSkinnedMesh = hasSkinnedMesh;
         modelCache.set(resolvedPath, gltf);
+        pendingModelLoads.delete(resolvedPath);
         _recordModelCacheEvent(resolvedPath, "load", _nowMs() - loadStartMs);
         resolve(gltf);
       },
       onProgress,
       (error) => {
+        pendingModelLoads.delete(resolvedPath);
         console.error("❌ [MODEL] Error loading model:", resolvedPath, error);
         _recordModelCacheEvent(resolvedPath, "error", _nowMs() - loadStartMs);
         reject(error);
       }
     );
   });
+
+  pendingModelLoads.set(resolvedPath, inFlightPromise);
+  return inFlightPromise.then((cached) => cloneCachedModelPayload(resolvedPath, cached));
 }
 
 /**
@@ -9599,7 +9721,10 @@ if (isClimbing && climbSurfaceNormal && useGLTFCharacter && playerCharacterModel
         // New movement speeds (96/168) require responsive animation timing
         // Using actual delta without clamping for maximum smoothness with faster speeds
         const animationDelta = delta; // Use actual delta for maximum smoothness with faster speeds
-        playerCharacterMixer.update(animationDelta);
+        const moduleMixer = hasNewSystem ? playerModelModule.getMixer() : null;
+        if (!moduleMixer || playerCharacterMixer !== moduleMixer) {
+          playerCharacterMixer.update(animationDelta);
+        }
         
         // CRITICAL: Properly handle animation transitions based on ACTUAL movement
         // Check both key states AND velocity to prevent rapid switching
@@ -10834,23 +10959,16 @@ async function warpToLevelWithLoading(levelId, levelName, warpFunction) {
       guiSystem.updateLoadingProgress(80);
     }
     await yieldToBrowser();
-    
-    // CRITICAL: Wait for async operations to complete (grass generation, chests, items, etc.)
-    // Give additional time for all systems to fully initialize and render
-    await new Promise(resolve => setTimeout(resolve, 500)); // Reduced delay - character loads in warp function now
-    
+
     if (guiSystem) {
       guiSystem.updateLoadingProgress(95);
     }
     await yieldToBrowser();
-    
+
     if (guiSystem) {
       guiSystem.updateLoadingProgress(100);
     }
     await yieldToBrowser();
-    
-    // CRITICAL: Additional delay to ensure all systems are fully rendered and ready
-    await new Promise(resolve => setTimeout(resolve, 300));
     
     // Hide loading screen and ensure game is playable
     console.log("🎮 [LOADING] All systems ready - hiding loading screen");
@@ -11131,7 +11249,7 @@ function startGame(startLevelId = null) {
           // Fallback to Level 1
           console.log("⚠️ [GAME START] Falling back to Level 1");
           try {
-            const level1Data = await fetch(resolveAssetPath("models/cheese-temple/level1.json")).then(res => res.json());
+            const level1Data = await fetchLevelJsonCached("models/cheese-temple/level1.json");
             if (typeof buildLevel === 'function') {
               buildLevel(level1Data);
             }
@@ -11155,32 +11273,12 @@ function startGame(startLevelId = null) {
     // Wrap Level 1 loading with loading screen
     warpToLevelWithLoading(LEVEL_IDS.LEVEL1, "Level 1", async () => {
     return new Promise((resolve, reject) => {
-  // Load level after character selection
-  const level1Path = resolveAssetPath("models/cheese-temple/level1.json");
-  console.log("🔍 [LEVEL 1] Step 1: Starting game, fetching level1.json from", level1Path);
-  console.log(`🔍 [PATH DEBUG] resolveAssetPath("models/cheese-temple/level1.json") returned: "${level1Path}"`);
-  console.log(`🔍 [PATH DEBUG] Full URL would be: ${window.location.origin}${level1Path}`);
-  fetch(level1Path)
-    .then((res) => {
-      if (!res.ok) {
-        console.error(`❌ [LEVEL 1] Step 1 FAILED: Failed to fetch level1.json: HTTP ${res.status} ${res.statusText}`);
-        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-      }
-      console.log("✅ [LEVEL 1] Step 1 COMPLETE: level1.json fetched successfully");
-      return res.json();
-    })
+  // Load level after character selection (single-flight cached)
+  fetchLevelJsonCached("models/cheese-temple/level1.json")
     .catch((error) => {
       console.error("❌ [LEVEL 1] Step 1 ERROR: Failed to load level1.json:", error);
-      console.error("🔍 [DEBUG] Error details:", {
-        message: error.message,
-        stack: error.stack,
-        url: level1Path,
-        hostname: window.location.hostname,
-        port: window.location.port,
-        protocol: window.location.protocol
-      });
-      alert(`Failed to load level data.\n\nError: ${error.message}\n\nPath attempted: ${level1Path}\n\nCheck the console for details.`);
-          reject(error);
+      alert(`Failed to load level data.\n\nError: ${error.message}\n\nCheck the console for details.`);
+      reject(error);
     })
     .then(async (mapData) => {
       // CRITICAL: Wait for ALL operations to complete before resolving
@@ -11205,15 +11303,12 @@ function startGame(startLevelId = null) {
         await applyLevelEnvironment(LEVEL_IDS.LEVEL1);
         await yieldToBrowser();
         console.log("✅ [LEVEL 1] Step 4 COMPLETE: Environment applied");
-        
+
         // CRITICAL: Initialize shadow camera helper if enabled (January 4, 2026)
         setTimeout(() => {
           initializeShadowCameraHelperAtLevelStart();
         }, 100);
-        
-        // Phase 4: Additional delay to ensure grass generation and chests are fully rendered
-        // Grass generation happens asynchronously, so we wait a bit for it to complete
-        await new Promise(resolve => setTimeout(resolve, 500)); // 500ms for async operations
+
         await yieldToBrowser();
         
         // Phase 5: Final setup
@@ -19450,6 +19545,7 @@ function updatePausePlayerInfo() {
 }
 
 async function fetchPlayerDetails() {
+  const detailsRequestGeneration = genesisBootstrapGeneration;
   if (!resolvedDiscordId) {
     const refreshedId =
       window.sessionDiscordId ||
@@ -19505,6 +19601,7 @@ async function fetchPlayerDetails() {
     }
 
     const data = await response.json();
+    if (!isCurrentGenesisBootstrapRequest(detailsRequestGeneration)) return;
     console.log("📦 [DEBUG] API Response data:", data);
 
     if (data.success && data.user) {
@@ -19519,12 +19616,19 @@ async function fetchPlayerDetails() {
           subtitle.textContent = `Take a breather, ${playerDisplayName}.`;
         }
       }
-      if (typeof data.user.balance === "number") {
-        currentTotalDspoinc = data.user.balance;
-        console.log("✅ [DEBUG] dSPOINC balance updated:", currentTotalDspoinc);
+      const displayBalance = typeof data.user.available_balance === "number"
+        ? data.user.available_balance
+        : data.user.balance;
+      if (typeof displayBalance === "number") {
+        currentTotalDspoinc = displayBalance;
+        console.log("✅ [DEBUG] Spendable dSPOINC balance updated:", currentTotalDspoinc, {
+          total: data.user.total_balance ?? data.user.balance,
+          frozen: data.user.frozen_balance ?? 0
+        });
       } else {
         console.warn("⚠️ [DEBUG] Balance not a number:", data.user.balance);
       }
+      serverGodModeAllowed = Boolean(data.user.god_mode_allowed);
       
       // 🎨 USER PROFILE (January 9, 2026)
       // Store avatar URL from API response
@@ -19586,6 +19690,9 @@ try {
           previous: previousGodModeAccess,
           current: hasGodModeAccess
         });
+      }
+      if (optionsMenu && optionsMenu._godModeSection) {
+        optionsMenu._godModeSection.style.display = hasGodModeAccess ? "flex" : "none";
       }
       
       updatePausePlayerInfo();
@@ -21005,6 +21112,18 @@ function updateCameraPosition(delta) {
     playerPos.z + cameraOffsetZ
   );
 
+  // Keep Level 3 3rd-person camera inside the 160x160 outer perimeter walls
+  if (currentLevel === LEVEL_IDS.LEVEL3 && level3Config?.origin && level3Config?.size) {
+    const camMargin = 0.75;
+    const half = level3Config.size / 2;
+    const ox = level3Config.origin.x;
+    const oz = level3Config.origin.z;
+    camera.position.x = Math.max(ox - half + camMargin, Math.min(ox + half - camMargin, camera.position.x));
+    camera.position.z = Math.max(oz - half + camMargin, Math.min(oz + half - camMargin, camera.position.z));
+  } else if (currentLevel === LEVEL_IDS.LEVEL4) {
+    clampLevel4ThirdPersonCamera(camera);
+  }
+
   // Look at player position
   camera.lookAt(playerPos);
 
@@ -21532,10 +21651,39 @@ function buildLevel3HuntArena() {
     console.log("✅ [LEVEL 3] Emergency fallback floor created");
   }
 
-  // Level 1-style walls (dark like Level 1, not white like Level 2)
-  // REMOVED: roomShell completely removed to allow sky to work like Level 1
-  // Level 1 has no roomShell, so Levels 2, 3, 4 should also have clear sky
-  // Only walls for collision are kept (via collision detection, not visual roomShell)
+  // Level 3 outer perimeter walls (4 low-draw-call stone walls enclosing the 160x160 Hunt Arena)
+  try {
+    const wallHeight = 22;
+    const wallThickness = 3;
+    const half = size / 2;
+    const wallTex = loadTexture("textures/blocks/cheese-stone.png");
+    wallTex.wrapS = THREE.RepeatWrapping;
+    wallTex.wrapT = THREE.RepeatWrapping;
+    wallTex.repeat.set(16, 2);
+    const outerWallMat = new THREE.MeshStandardMaterial({
+      map: wallTex,
+      color: 0xd6c79c,
+      roughness: 0.85,
+      metalness: 0.05
+    });
+    const outerWallSpecs = [
+      { w: size + wallThickness * 2, d: wallThickness, x: origin.x, z: origin.z - half - wallThickness / 2 },
+      { w: size + wallThickness * 2, d: wallThickness, x: origin.x, z: origin.z + half + wallThickness / 2 },
+      { w: wallThickness, d: size, x: origin.x - half - wallThickness / 2, z: origin.z },
+      { w: wallThickness, d: size, x: origin.x + half + wallThickness / 2, z: origin.z }
+    ];
+    outerWallSpecs.forEach((spec, idx) => {
+      const geo = new THREE.BoxGeometry(spec.w, wallHeight, spec.d);
+      const mesh = new THREE.Mesh(geo, outerWallMat);
+      mesh.position.set(spec.x, origin.y + wallHeight / 2 - 0.5, spec.z);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.name = `level3_outer_wall_${idx}`;
+      level3State.group.add(mesh);
+    });
+  } catch (outerWallErr) {
+    console.warn("⚠️ [LEVEL 3] Failed to create outer perimeter walls:", outerWallErr);
+  }
 
   // Ambient lighting (darker like Level 1)
   const ambient = new THREE.AmbientLight(0xffffff, 0.35);
@@ -21639,7 +21787,7 @@ async function createLevel3MovingWalls() {
     // block_I_blanc.glb ("blanc" = white) - ensure materials render visibly.
     wallModel.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = true;
+        child.castShadow = false;
         child.receiveShadow = true;
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         mats.forEach((m) => {
@@ -22012,50 +22160,6 @@ if (
     } else {
       wall.position.z = targetValue;
     }
-
-    // Water wobble effect on texture (OPTIMIZED: Throttle texture updates to reduce GPU load)
-    // CRITICAL: Only animate wall textures, never the floor texture
-    if (wall.material && wall.material.map && !wall.userData.isStaticFloor) {
-      wall.userData.wobbleTime = (wall.userData.wobbleTime || 0) + delta;
-      
-      // CRITICAL LEVEL 3 OPTIMIZATION: Further reduce texture updates to prevent flickering
-      // Only update texture every 8 frames (reduces GPU texture uploads by 87.5%)
-      // This prevents texture update conflicts with character rendering that cause flickering
-      wall.userData.wobbleUpdateCounter = (wall.userData.wobbleUpdateCounter || 0) + 1;
-      if (wall.userData.wobbleUpdateCounter >= 8) {
-        wall.userData.wobbleUpdateCounter = 0;
-        
-        const wobbleSpeed = 0.5; // Speed of wobble animation
-        const wobbleAmount = 0.02; // Amount of UV offset (subtle water effect)
-        
-        // Create a gentle sine wave wobble effect
-        // Different phase for each wall based on index for variety
-        const phase = (wall.userData.wallIndex || 0) * Math.PI * 0.5;
-        const time = wall.userData.wobbleTime * wobbleSpeed + phase;
-        
-        // Offset UV coordinates for water-like distortion
-        if (!wall.userData.uvOffset) {
-          wall.userData.uvOffset = { x: 0, y: 0 };
-        }
-        const newOffsetX = Math.sin(time) * wobbleAmount;
-        const newOffsetY = Math.cos(time * 1.3) * wobbleAmount;
-        
-        // Only update if offset changed significantly (reduces unnecessary GPU uploads)
-        const offsetThreshold = 0.001;
-        if (Math.abs(newOffsetX - wall.userData.uvOffset.x) > offsetThreshold ||
-            Math.abs(newOffsetY - wall.userData.uvOffset.y) > offsetThreshold) {
-          wall.userData.uvOffset.x = newOffsetX;
-          wall.userData.uvOffset.y = newOffsetY;
-          
-          // Apply UV offset to texture
-          if (wall.material.map) {
-            wall.material.map.offset.x = wall.userData.uvOffset.x;
-            wall.material.map.offset.y = wall.userData.uvOffset.y;
-            wall.material.map.needsUpdate = true;
-          }
-        }
-      }
-    }
   });
 }
 
@@ -22093,26 +22197,37 @@ function configureLevel3WallMovement(wall, spec) {
  * Uses Box3 from the rendered model - more accurate than halfWidth/halfDepth from spec.
  * Adds LEVEL3_WALL_EXTENT_PADDING (5 units) to each side to cover Tetris block_I model extent mismatch.
  */
+const _level3BoundsBox = new THREE.Box3();
 function getLevel3WallWorldBounds(wall) {
   if (!wall) {
     return { xMin: 0, xMax: 0, zMin: 0, zMax: 0 };
   }
-
+  wall.updateMatrixWorld(true);
+  _level3BoundsBox.setFromObject(wall);
+  if (!_level3BoundsBox.isEmpty()) {
+    return {
+      xMin: _level3BoundsBox.min.x,
+      xMax: _level3BoundsBox.max.x,
+      zMin: _level3BoundsBox.min.z,
+      zMax: _level3BoundsBox.max.z
+    };
+  }
   const hw = wall.userData?.halfWidth ?? 0;
   const hd = wall.userData?.halfDepth ?? 0;
   const px = wall.position.x;
   const pz = wall.position.z;
-  const pad = LEVEL3_WALL_EXTENT_PADDING;
-
   return {
-    xMin: px - hw - pad,
-    xMax: px + hw + pad,
-    zMin: pz - hd - pad,
-    zMax: pz + hd + pad
+    xMin: px - hw,
+    xMax: px + hw,
+    zMin: pz - hd,
+    zMax: pz + hd
   };
 }
 
 function handleLevel3CrushCheck(delta) {
+  if (godMode || level3State.crushActive) {
+    return false;
+  }
   if (!level3State.movingWalls || level3State.movingWalls.length < 2) {
     return false;
   }
@@ -22802,13 +22917,12 @@ function evaluateLevel3CornerCrush(crushX, crushZ, playerBounds) {
  * Uses reduced padding (3 units less than crush detection) so player can get closer to walls.
  */
 const LEVEL3_WALL_COLLISION_PADDING = LEVEL3_WALL_EXTENT_PADDING - 3;
+const _level3WallBox = new THREE.Box3();
 
 function checkLevel3WallCollision() {
   if (currentLevel !== LEVEL_IDS.LEVEL3) return;
   if (!level3State.movingWalls || level3State.movingWalls.length === 0) return;
 
-  // 🔁 Consider reusing a temp vector here if you like,
-  // but this is okay for now.
   const playerPos = new THREE.Vector3().lerpVectors(
     playerCollider.start,
     playerCollider.end,
@@ -22820,26 +22934,21 @@ function checkLevel3WallCollision() {
   const radius = PLAYER_RADIUS;
   const PUSH_BUFFER = 0.05;
 
-  // Approximate vertical range based on level config instead of Box3
-  const originY = level3Config.origin.y;
-  const wallHeight = level3Config.wallHeight || 40;
-  const yMinGlobal = originY - LEVEL3_WALL_COLLISION_PADDING;
-  const yMaxGlobal = originY + wallHeight + LEVEL3_WALL_COLLISION_PADDING;
-
-  // If capsule is completely outside vertical wall range → no collision
-  if (playerMaxY < yMinGlobal || playerMinY > yMaxGlobal) return;
+  let hitMovingTrap = null;
 
   level3State.movingWalls.forEach((wall) => {
     if (!wall || !wall.parent) return;
 
-    const b = getLevel3WallWorldBounds(wall);
+    wall.updateMatrixWorld(true);
+    _level3WallBox.setFromObject(wall);
+    if (_level3WallBox.isEmpty()) return;
 
-    // shrink a bit so the "crush zone" can be slightly wider than
-    // the simple collision push zone
-    const xMin = b.xMin + LEVEL3_WALL_COLLISION_PADDING;
-    const xMax = b.xMax - LEVEL3_WALL_COLLISION_PADDING;
-    const zMin = b.zMin + LEVEL3_WALL_COLLISION_PADDING;
-    const zMax = b.zMax - LEVEL3_WALL_COLLISION_PADDING;
+    if (playerMaxY < _level3WallBox.min.y || playerMinY > _level3WallBox.max.y) return;
+
+    const xMin = _level3WallBox.min.x;
+    const xMax = _level3WallBox.max.x;
+    const zMin = _level3WallBox.min.z;
+    const zMax = _level3WallBox.max.z;
 
     // Closest point on AABB to the player center
     const closestX = Math.max(xMin, Math.min(xMax, playerPos.x));
@@ -22852,41 +22961,33 @@ function checkLevel3WallCollision() {
     // No overlap: circle center is far enough from box
     if (distSq >= radius * radius) return;
 
+    hitMovingTrap = wall;
+
     const dist = Math.sqrt(distSq);
     let pushX = 0;
     let pushZ = 0;
 
     if (dist < 0.0001) {
-      // Rare edge case: player center is *inside* the wall bounds.
-
-      // Use center of the wall AABB to decide major push axis
       const wallCenterX = (xMin + xMax) * 0.5;
       const wallCenterZ = (zMin + zMax) * 0.5;
       const dx2 = playerPos.x - wallCenterX;
       const dz2 = playerPos.z - wallCenterZ;
 
       if (Math.abs(dx2) > Math.abs(dz2)) {
-        // Push along X
         const sign = dx2 >= 0 ? 1 : -1;
         const halfWidth = (xMax - xMin) * 0.5;
-        const currentOffset = Math.abs(dx2);
-        const overlap = radius + halfWidth - currentOffset + PUSH_BUFFER;
+        const overlap = radius + halfWidth - Math.abs(dx2) + PUSH_BUFFER;
         pushX = sign * overlap;
       } else {
-        // Push along Z
         const sign = dz2 >= 0 ? 1 : -1;
         const halfDepth = (zMax - zMin) * 0.5;
-        const currentOffset = Math.abs(dz2);
-        const overlap = radius + halfDepth - currentOffset + PUSH_BUFFER;
+        const overlap = radius + halfDepth - Math.abs(dz2) + PUSH_BUFFER;
         pushZ = sign * overlap;
       }
     } else {
-      // Normal case: use circle's normal away from wall
       const overlap = radius - dist + PUSH_BUFFER;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pushX = nx * overlap;
-      pushZ = nz * overlap;
+      pushX = (dx / dist) * overlap;
+      pushZ = (dz / dist) * overlap;
     }
 
     if (pushX !== 0 || pushZ !== 0) {
@@ -23723,6 +23824,18 @@ function buildLevel4FirstShotArena() {
   } catch (e) {
     console.error("❌ [LEVEL 4] Failed to create center portal:", e);
     console.error("❌ [PORTAL REGISTER] Exception details:", e.message, e.stack);
+  }
+
+  try {
+    buildLevel4WallsAndSecretCave({
+      scene,
+      level4Group: level4State.group,
+      origin,
+      size: level4Config.size,
+      loadTexture
+    });
+  } catch (caveErr) {
+    console.warn("⚠️ [LEVEL 4] Failed to build outer walls & Secret Cave:", caveErr);
   }
 
   level4State.built = true;
@@ -30359,6 +30472,7 @@ function cleanupAllLevels() {
   if (level4State && level4State.group) {
     level4State.group.visible = false;
   }
+  disposeLevel4SecretCave(scene);
   if (level5State && level5State.group) {
     level5State.group.visible = false;
   }
@@ -37153,8 +37267,8 @@ document.addEventListener("keydown", (event) => {
           level4State.portalRegister?.playerInProximity
         );
 
-        // 📖 Level 4 Portal Register interaction (January 18, 2026 - Phase 2)
-        if (currentLevel === LEVEL_IDS.LEVEL4 && level4State.portalRegister.playerInProximity) {
+        // 📖 Level 4 Portal Register interaction (January 18, 2026 - Phase 2) — skip while inside Secret Cave
+        if (currentLevel === LEVEL_IDS.LEVEL4 && !isInLevel4SecretCave() && level4State.portalRegister.playerInProximity) {
           console.log("✅ [PORTAL REGISTER] CONDITIONS MET! Opening portal register...");
           if (!level4State.portalRegister.isOpen) {
             openPortalRegister();
@@ -37210,6 +37324,24 @@ document.addEventListener("keydown", (event) => {
             genesisRuntimeSession,
             guiSystem,
             audioSystem
+          })) {
+            break;
+          }
+        }
+
+        // 7️⃣ LEVEL 4 SECRET CHEESE TUNNEL & CAVE SHRINE (LEVEL 4)
+        if (currentLevel === LEVEL_IDS.LEVEL4) {
+          const l4CavePos = (playerCollider && playerCollider.start && playerCollider.end)
+            ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
+            : (camera && camera.position ? camera.position : null);
+          if (tryInteractLevel4SecretCave({
+            currentLevel,
+            level4LevelId: LEVEL_IDS.LEVEL4,
+            playerPos: l4CavePos,
+            genesisRuntimeSession,
+            guiSystem,
+            audioSystem,
+            showRiddleRewardNotification
           })) {
             break;
           }
@@ -38414,6 +38546,19 @@ if (playerControls && !isVRSessionActive()) {
       checkLevel3WallCollision();
       // Prevent player from walking through corner bosses
       checkLevel3CornerBossCollision();
+    } else if (currentLevel === LEVEL_IDS.LEVEL4) {
+      updateLevel4SecretCave({
+        delta,
+        scene,
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        level4Group: level4State.group,
+        skySystem,
+        playerCollider,
+        playerVelocity,
+        guiSystem,
+        audioSystem
+      });
     }
     
     if (currentLevel === LEVEL_IDS.LEVEL1) {
@@ -38730,6 +38875,21 @@ if (chestSystem && currentLevel && !isGamePaused) {
       nearestInteractableBoss = null;
       desiredVisible = true;
       desiredMessage = "Press [E] to Inspect Ancient Glyph";
+    } else if (
+      currentLevel === LEVEL_IDS.LEVEL4 &&
+      getLevel4SecretCavePrompt({
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        playerPos
+      })
+    ) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = getLevel4SecretCavePrompt({
+        currentLevel,
+        level4LevelId: LEVEL_IDS.LEVEL4,
+        playerPos
+      });
     } else {
       nearestInteractableBoss = null;
       desiredVisible = false;
@@ -48100,17 +48260,8 @@ function warpToLevel1() {
         
         // Yield to browser before fetching level data
         setTimeout(() => {
-          // CRITICAL: Rebuild Level 1 completely to ensure clean state
-          // Fetch level data and rebuild everything (trees, chests, etc.)
-          // FIX: Remove /public/ prefix - resolveAssetPath will handle it correctly
-          fetch(resolveAssetPath("models/cheese-temple/level1.json"))
-            .then((res) => {
-              if (!res.ok) {
-                console.error(`❌ [LEVEL 1] Failed to fetch level1.json: HTTP ${res.status} ${res.statusText}`);
-                throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-              }
-              return res.json();
-            })
+          // CRITICAL: Rebuild Level 1 completely to ensure clean state (single-flight cached)
+          fetchLevelJsonCached("models/cheese-temple/level1.json")
             .catch((error) => {
               console.error("❌ [LEVEL 1] Failed to load level1.json:", error);
               return; // Don't block - level might still work
@@ -48372,8 +48523,7 @@ if (typeof weaponSystem !== 'undefined' && weaponSystem) {
       inScene: collisionMesh ? scene.children.includes(collisionMesh) : false
     });
     // Try to rebuild collision mesh (this should be rare)
-    fetch(resolveAssetPath("models/cheese-temple/level1.json"))
-      .then(res => res.json())
+    fetchLevelJsonCached("models/cheese-temple/level1.json")
       .then(mapData => {
         console.log("🔄 [LEVEL 1] Rebuilding collision mesh...");
         // Rebuild collision geometry
@@ -48432,8 +48582,7 @@ if (typeof weaponSystem !== 'undefined' && weaponSystem) {
       console.error("❌ [LEVEL 1] Collision mesh exists but has invalid geometry! This will cause player to fall through ground.");
       // Try to rebuild it immediately
       console.log("🔄 [LEVEL 1] Attempting to rebuild invalid collision mesh...");
-      fetch(resolveAssetPath("models/cheese-temple/level1.json"))
-        .then(res => res.json())
+      fetchLevelJsonCached("models/cheese-temple/level1.json")
         .then(mapData => {
           if (mapData.blocks && mapData.blocks.length > 0) {
             const blockSize = 1;

@@ -31,3 +31,7 @@ When editing `public/three.js/**` or `public/3d-riddle.html`, follow `threejs-ri
 7. **Canonical Riddle & Side-Mission Registry:**
    - Every new **Main Progression Riddle** or **Hidden Side Mission** across Levels 1–6 or the 47 NFT Worlds **must** be registered with a unique `Riddle ID` in `threejs-riddle-foundry/references/riddle-and-side-mission-map.md`.
    - Use `Box3` surface margin (`playerCollider` center, never `camera.position`) and the **Inspect → Equip → 2-Step Confirm → Execute** flow for one-time or level-scaled artefact offerings.
+8. **6-Level & 47-World Loading & Asset Budget:**
+   - Never add new multi-MB JSON block maps for Levels 1–6 or the 47 NFT Worlds; build modular ES + `InstancedMesh` scenes (like `levels/level5-cheese-walk.js`).
+   - Always use single-flight cached loaders (`loadModel()`, `fetchLevelJsonCached()`) so shared GLBs/JSONs download and parse once per session, and never add artificial `setTimeout` delays in warp pipelines.
+   - Keep new GLB assets `<= 3 MB` (Draco/Meshopt + `<= 1024px` WebP textures) and per-world initial load `< 2s` across desktop and mobile.

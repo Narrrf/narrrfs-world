@@ -65,10 +65,31 @@ try {
     $balanceStmt->execute([$userId]);
     $balanceRow = $balanceStmt->fetch(PDO::FETCH_ASSOC);
     $balance = (int)($balanceRow['total'] ?? 0);
+
+    // Fail-closed frozen stake check: missing tbl_dspoinc_stakes or query failure throws into 500 handler
+    $frozenStmt = $db->prepare("SELECT COALESCE(SUM(amount), 0) AS frozen_balance FROM tbl_dspoinc_stakes WHERE user_id = ? AND status = 'active'");
+    $frozenStmt->execute([$userId]);
+    $frozenRow = $frozenStmt->fetch(PDO::FETCH_ASSOC);
+    $frozenBalance = (int)($frozenRow['frozen_balance'] ?? 0);
+    $availableBalance = max(0, $balance - $frozenBalance);
+
+    // Owner-only God Mode policy:
+    // - Local dev requires Windows non-Render runtime, loopback REMOTE_ADDR, and no proxy forwarding headers
+    // - Production requires verified PHP Discord session 328601656659017732 matching the queried user
+    $ownerDiscordId = '328601656659017732';
+    $remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    $hasProxyHeaders = !empty($_SERVER['HTTP_X_FORWARDED_FOR']) || !empty($_SERVER['HTTP_CF_CONNECTING_IP']) || !empty($_SERVER['HTTP_X_REAL_IP']);
+    $isLocalRuntime = (PHP_OS_FAMILY === 'Windows') && (getenv('RENDER') === false) && !$isProduction && !$hasProxyHeaders && in_array($remoteAddr, ['127.0.0.1', '::1'], true);
+    $sessionDiscordId = trim((string)($_SESSION['discord_id'] ?? ''));
+    $godModeAllowed = $isLocalRuntime || (
+        $sessionDiscordId !== '' &&
+        hash_equals($ownerDiscordId, $sessionDiscordId) &&
+        hash_equals($ownerDiscordId, (string)$user['discord_id'])
+    );
     
     // Debug logging for local development
     if ($isLocal) {
-        error_log("🔍 [DETAILS API] User balance query: userId=$userId, balance=$balance");
+        error_log("🔍 [DETAILS API] User balance query: userId=$userId, balance=$balance, frozen=$frozenBalance, available=$availableBalance");
     }
 
     $rolesStmt = $db->prepare("SELECT role_name FROM tbl_user_roles WHERE user_id = ?");
@@ -87,6 +108,10 @@ try {
             'avatar_url' => $user['avatar_url'] ?? '',
             'member_since' => $user['created_at'] ?? '',
             'balance' => $balance,
+            'total_balance' => $balance,
+            'frozen_balance' => $frozenBalance,
+            'available_balance' => $availableBalance,
+            'god_mode_allowed' => $godModeAllowed,
             'roles' => $roles,
             'traits' => $traits
         ]
