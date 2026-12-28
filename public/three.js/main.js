@@ -1443,6 +1443,12 @@ function resolveAssetPath(path) {
     return path;
   }
 
+  // Git-committed Narrrf V2 GLB lives under /var/www/html/three.js/public/... in the Render Docker image
+  // (whereas /public/three.js/public/textures/3d models/ is symlinked to /data by render-startup.sh).
+  if (isProduction && path.includes("narrrf_meshy_v001.glb")) {
+    return "/three.js/public/textures/3d models/Mouse/narrrf_meshy_v001.glb";
+  }
+
   // Normalize path:
   // - remove leading "./"
   // - remove leading "/"
