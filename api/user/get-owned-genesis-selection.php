@@ -56,6 +56,47 @@ try {
     $stmt->execute([$userId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
+    $tokenIds = [];
+    foreach ($rows as $r) {
+        $tid = trim((string)($r['token_id'] ?? ''));
+        if ($tid !== '') {
+            $tokenIds[$tid] = $tid;
+        }
+    }
+    $tokenIdList = array_values($tokenIds);
+    $abilitiesByToken = [];
+    $traitsCountByToken = [];
+
+    if ($tokenIdList !== []) {
+        $placeholders = implode(',', array_fill(0, count($tokenIdList), '?'));
+        $abStmt = $pdo->prepare("
+            SELECT token_id, UPPER(TRIM(ability_key)) AS ability_key, current_level
+            FROM tbl_nft_ability_upgrades
+            WHERE token_id IN ({$placeholders})
+              AND LOWER(COALESCE(collection, '')) = 'genesis'
+        ");
+        $abStmt->execute($tokenIdList);
+        foreach ($abStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $ab) {
+            $tid = (string)$ab['token_id'];
+            $k = (string)$ab['ability_key'];
+            if ($k !== '') {
+                $abilitiesByToken[$tid][$k] = max(1, (int)($ab['current_level'] ?? 1));
+            }
+        }
+
+        $trStmt = $pdo->prepare("
+            SELECT token_id, COUNT(*) AS cnt
+            FROM tbl_nft_traits
+            WHERE token_id IN ({$placeholders})
+              AND LOWER(COALESCE(collection, '')) = 'genesis'
+            GROUP BY token_id
+        ");
+        $trStmt->execute($tokenIdList);
+        foreach ($trStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $tr) {
+            $traitsCountByToken[(string)$tr['token_id']] = (int)($tr['cnt'] ?? 0);
+        }
+    }
+
     $pdo->exec('COMMIT');
 } catch (Throwable $error) {
     if (isset($pdo)) {
@@ -81,13 +122,26 @@ foreach ($rows as $row) {
     $displayName = trim((string)($row['nft_name'] ?? ''));
     $imageUrl = trim((string)($row['image_url'] ?? ''));
 
+    $abilityKeys = ['HP', 'SPEED', 'AIR', 'ATK', 'DEF', 'SPECIAL', 'SPELLS', 'CRAFTING', 'EXPANSION'];
+    $abilities = [];
+    $abilityPower = 0;
+    foreach ($abilityKeys as $ak) {
+        $lvl = (int)($abilitiesByToken[$tokenId][$ak] ?? 1);
+        $abilities[$ak] = $lvl;
+        $abilityPower += $lvl;
+    }
+    $traitsCount = (int)($traitsCountByToken[$tokenId] ?? 0);
+
     // Staked and frozen verified Genesis remain selectable: this route does
     // not join or filter on staking, Freezer, Lab, or temporary game state.
     $genesis[] = [
         'token_id' => $tokenId,
         'collection' => OWNED_GENESIS_SELECTION_V1_COLLECTION,
         'display_name' => $displayName !== '' ? $displayName : ('Genesis Mouse #' . $tokenId),
-        'image_url' => $imageUrl !== '' ? $imageUrl : null
+        'image_url' => $imageUrl !== '' ? $imageUrl : null,
+        'abilities' => $abilities,
+        'traits_count' => $traitsCount,
+        'ability_power' => $abilityPower,
     ];
 }
 

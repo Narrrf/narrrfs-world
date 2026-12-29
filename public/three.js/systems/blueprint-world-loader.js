@@ -1,6 +1,12 @@
 import * as THREE from "three";
 import { EnemyArchetypeManager } from "./enemy-archetypes.js?v=2026-12-29-fountain-v2";
 import { AbcGlyphRiddleManager } from "./abc-glyph-riddle-system.js?v=2026-12-28-phase1-v2";
+import {
+  allocateSubRoomIsland,
+  verifyWorldCoordinateIsolation
+} from "./world-coordinate-registry.js?v=2026-12-30-coord-v1";
+
+verifyWorldCoordinateIsolation({ throwOnOverlap: true });
 
 /**
  * ============================================================================
@@ -153,7 +159,7 @@ export class BlueprintSubRoomController {
     this.scene = scene;
     this.parentLevelId = parentLevelId;
     this.parentGroup = parentGroup;
-    this.origin = {
+    this.outdoorOrigin = {
       x: Number(origin?.x || 0),
       y: Number(origin?.y || 0),
       z: Number(origin?.z || 0)
@@ -162,6 +168,26 @@ export class BlueprintSubRoomController {
     this.resolveAssetPath = resolveAssetPath;
 
     this.isOutdoorOverlay = this.bp.room?.mode === "outdoor_overlay";
+    const width = Number(this.bp.room?.width || 56);
+    const depth = Number(this.bp.room?.depth || 56);
+    this.roomWidth = width;
+    this.roomDepth = depth;
+    this.roomHeight = Number(this.bp.room?.height || 16);
+
+    if (this.isOutdoorOverlay) {
+      this.roomOrigin = { ...this.outdoorOrigin };
+      this.islandSlotIndex = null;
+    } else {
+      const island = allocateSubRoomIsland({
+        id: this.bp.id,
+        parentLevelId: this.parentLevelId,
+        width,
+        depth
+      });
+      this.roomOrigin = { x: island.x, y: island.y, z: island.z };
+      this.islandSlotIndex = island.slotIndex;
+    }
+    this.origin = this.roomOrigin;
     this.hasGlyphRiddle = Boolean(
       this.bp.glyphRiddle &&
       this.bp.glyphRiddle.enabled !== false &&
@@ -224,16 +250,11 @@ export class BlueprintSubRoomController {
     this.glyphManager = null;
     this.disposed = false;
 
-    const width = Number(this.bp.room?.width || 56);
-    const depth = Number(this.bp.room?.depth || 56);
-    this.roomWidth = width;
-    this.roomDepth = depth;
-    this.roomHeight = Number(this.bp.room?.height || 16);
     this.roomBounds = {
-      minX: this.origin.x - width * 0.5 + 2.2,
-      maxX: this.origin.x + width * 0.5 - 2.2,
-      minZ: this.origin.z - depth * 0.5 + 2.2,
-      maxZ: this.origin.z + depth * 0.5 - 2.2
+      minX: this.roomOrigin.x - width * 0.5 + 2.2,
+      maxX: this.roomOrigin.x + width * 0.5 - 2.2,
+      minZ: this.roomOrigin.z - depth * 0.5 + 2.2,
+      maxZ: this.roomOrigin.z + depth * 0.5 - 2.2
     };
   }
 
@@ -257,7 +278,7 @@ export class BlueprintSubRoomController {
       this.glyphManager = new AbcGlyphRiddleManager({
         riddleSpec: this.bp.glyphRiddle,
         parentGroup: this.roomGroup,
-        origin: this.origin,
+        origin: this.roomOrigin,
         floorY: 0.12,
         loadModel: this.loadModel,
         onProgress: ({ char, formatted }) => {
@@ -281,7 +302,7 @@ export class BlueprintSubRoomController {
     if (Array.isArray(this.bp.enemies) && this.bp.enemies.length > 0) {
       this.enemyManager = new EnemyArchetypeManager({
         parentGroup: this.roomGroup,
-        origin: this.origin,
+        origin: this.roomOrigin,
         roomBounds: this.roomBounds,
         loadModel: this.loadModel,
         resolveAssetPath: this.resolveAssetPath,
@@ -313,9 +334,9 @@ export class BlueprintSubRoomController {
     const portal = this.bp.entryPortal || { dx: 0, dz: -78.2, rotationY: 0 };
     const archGroup = new THREE.Group();
     archGroup.position.set(
-      this.origin.x + Number(portal.dx || 0),
-      this.origin.y,
-      this.origin.z + Number(portal.dz || 0)
+      this.outdoorOrigin.x + Number(portal.dx || 0),
+      this.outdoorOrigin.y,
+      this.outdoorOrigin.z + Number(portal.dz || 0)
     );
     archGroup.rotation.y = Number(portal.rotationY || 0);
 
@@ -371,9 +392,9 @@ export class BlueprintSubRoomController {
   }
 
   _buildInstancedRoomGeometry() {
-    const ox = this.origin.x;
-    const oy = this.origin.y;
-    const oz = this.origin.z;
+    const ox = this.roomOrigin.x;
+    const oy = this.roomOrigin.y;
+    const oz = this.roomOrigin.z;
     const w = this.roomWidth;
     const d = this.roomDepth;
     const h = this.roomHeight;
@@ -641,9 +662,9 @@ export class BlueprintSubRoomController {
       this._teleportPlayer(
         playerCollider,
         playerVelocity,
-        this.origin.x + Number(sp.x || 0),
-        this.origin.y + 0.25,
-        this.origin.z + Number(sp.z || 0)
+        this.roomOrigin.x + Number(sp.x || 0),
+        this.roomOrigin.y + 0.25,
+        this.roomOrigin.z + Number(sp.z || 0)
       );
 
       guiSystem?.hideLoadingScreen?.();
@@ -678,9 +699,9 @@ export class BlueprintSubRoomController {
       this._teleportPlayer(
         playerCollider,
         playerVelocity,
-        this.origin.x + Number(retOut.dx || 0),
-        this.origin.y + 0.35,
-        this.origin.z + Number(retOut.dz || 0)
+        this.outdoorOrigin.x + Number(retOut.dx || 0),
+        this.outdoorOrigin.y + 0.35,
+        this.outdoorOrigin.z + Number(retOut.dz || 0)
       );
 
       fade.style.opacity = "0";
@@ -691,7 +712,7 @@ export class BlueprintSubRoomController {
 
   clampCamera(camera) {
     if (!this.inRoom || !camera) return;
-    const floorY = this.origin.y + 0.12;
+    const floorY = this.roomOrigin.y + 0.12;
     camera.position.x = Math.max(this.roomBounds.minX, Math.min(this.roomBounds.maxX, camera.position.x));
     camera.position.z = Math.max(this.roomBounds.minZ, Math.min(this.roomBounds.maxZ, camera.position.z));
     camera.position.y = Math.max(floorY + 1.1, Math.min(floorY + this.roomHeight - 1.0, camera.position.y));
@@ -703,8 +724,8 @@ export class BlueprintSubRoomController {
     if (!this.inRoom && !this.isOutdoorOverlay) {
       const gate = this.bp.entryGate;
       if (gate) {
-        const gx = this.origin.x + Number(gate.guardianDx || 0);
-        const gz = this.origin.z + Number(gate.guardianDz || 0);
+        const gx = this.outdoorOrigin.x + Number(gate.guardianDx || 0);
+        const gz = this.outdoorOrigin.z + Number(gate.guardianDz || 0);
         const dist = Math.hypot(playerPos.x - gx, playerPos.z - gz);
         if (dist <= Number(gate.interactRadius || 15.0)) {
           if (this.gateUnlocked) {
@@ -753,8 +774,8 @@ export class BlueprintSubRoomController {
     if (!this.inRoom && !this.isOutdoorOverlay) {
       const gate = this.bp.entryGate;
       if (!gate) return false;
-      const gx = this.origin.x + Number(gate.guardianDx || 0);
-      const gz = this.origin.z + Number(gate.guardianDz || 0);
+      const gx = this.outdoorOrigin.x + Number(gate.guardianDx || 0);
+      const gz = this.outdoorOrigin.z + Number(gate.guardianDz || 0);
       if (Math.hypot(playerPos.x - gx, playerPos.z - gz) > Number(gate.interactRadius || 15.0)) {
         this.pendingGateConfirm = false;
         return false;
@@ -914,8 +935,8 @@ export class BlueprintSubRoomController {
     if (!this.inRoom && !this.isOutdoorOverlay) {
       if (this.gateUnlocked && !this.transitioning) {
         const portal = this.bp.entryPortal || { dx: 0, dz: -78.2 };
-        const px = this.origin.x + Number(portal.dx || 0);
-        const pz = this.origin.z + Number(portal.dz || 0);
+        const px = this.outdoorOrigin.x + Number(portal.dx || 0);
+        const pz = this.outdoorOrigin.z + Number(portal.dz || 0);
         if (Math.hypot(playerPos.x - px, playerPos.z - pz) <= Number(portal.triggerRadius || 4.0)) {
           this.enterSubRoom({ skySystem, playerCollider, playerVelocity, guiSystem });
         }
@@ -962,7 +983,7 @@ export class BlueprintSubRoomController {
     }
     if (this.shrineCrystalMesh) {
       this.shrineCrystalMesh.rotation.y += dt * 1.4;
-      this.shrineCrystalMesh.position.y = this.origin.y + 0.12 + 2.5 + Math.sin(this.time * 2.4) * 0.18;
+      this.shrineCrystalMesh.position.y = this.roomOrigin.y + 0.12 + 2.5 + Math.sin(this.time * 2.4) * 0.18;
     }
 
     // Hazard pad check
@@ -1144,7 +1165,7 @@ export function getActiveBlueprintSubRoomFloorY(levelId) {
   const list = _activeRoomsByLevel.get(levelId);
   if (!Array.isArray(list)) return 0.12;
   const active = list.find((c) => c.inRoom);
-  return active ? active.origin.y + 0.12 : 0.12;
+  return active ? active.roomOrigin.y + 0.12 : 0.12;
 }
 
 export function listRegisteredBlueprintSubRoomsForLevel(levelId, { allowSandboxDrafts = false } = {}) {
@@ -1260,9 +1281,9 @@ export function exitAllBlueprintSubRooms({ skySystem = null, playerCollider = nu
           ctrl._teleportPlayer(
             playerCollider,
             playerVelocity,
-            ctrl.origin.x + Number(retOut.dx || 0),
-            ctrl.origin.y + 0.35,
-            ctrl.origin.z + Number(retOut.dz || 0)
+            ctrl.outdoorOrigin.x + Number(retOut.dx || 0),
+            ctrl.outdoorOrigin.y + 0.35,
+            ctrl.outdoorOrigin.z + Number(retOut.dz || 0)
           );
         }
       }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CUSTOM_SUBROOM_REGIONS } from "../systems/world-coordinate-registry.js?v=2026-12-30-coord-v1";
 
 /**
  * Level 4 West Wall Slime Tunnel & Glowing Green Arcane Slime Chamber.
@@ -10,7 +11,7 @@ import * as THREE from "three";
  *   FogExp2(0x04140a, 0.032), and a Central Slime Altar (+25,000 dSPOINC Client Preview).
  */
 
-const CHAMBER_CENTER = { x: 0, y: 0, z: 1000 };
+const CHAMBER_CENTER = CUSTOM_SUBROOM_REGIONS.LEVEL4_SLIME_CHAMBER_TUNNEL_01;
 const CHAMBER_SIZE = 48;
 const CHAMBER_HEIGHT = 16;
 const CHAMBER_REWARD_DSPOINC = 25000;

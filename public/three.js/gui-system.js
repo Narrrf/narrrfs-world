@@ -3878,29 +3878,59 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     if (state === "selection_required") {
       const choices = document.createElement("div");
       Object.assign(choices.style, {
-        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginTop: "18px",
-        maxHeight: "min(58vh, 560px)", overflowY: "auto", padding: "4px"
+        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "14px", marginTop: "18px",
+        maxHeight: "min(60vh, 600px)", overflowY: "auto", padding: "6px"
       });
+      const abilityOrder = ["HP", "SPEED", "AIR", "ATK", "DEF", "SPECIAL", "SPELLS", "CRAFTING", "EXPANSION"];
       genesis.forEach((descriptor) => {
         const choice = document.createElement("button");
         choice.type = "button";
         choice.setAttribute("aria-label", `Select ${descriptor.display_name || `Genesis Mouse #${descriptor.token_id}`}`);
         Object.assign(choice.style, {
-          display: "grid", gridTemplateColumns: "64px 1fr", alignItems: "center", gap: "12px", width: "100%", minHeight: "84px",
-          padding: "10px", border: "1px solid rgba(255, 224, 102, 0.35)", borderRadius: "10px", background: "rgba(15, 23, 42, 0.82)",
-          color: "#fef3c7", cursor: "pointer", textAlign: "left"
+          display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+          padding: "12px", border: "1.5px solid rgba(52, 211, 153, 0.55)", borderRadius: "14px",
+          background: "linear-gradient(165deg, rgba(15, 29, 38, 0.96), rgba(15, 23, 42, 0.94))",
+          color: "#f8fafc", cursor: "pointer", textAlign: "left",
+          boxShadow: "0 8px 22px rgba(0, 0, 0, 0.35)"
         });
-        this._appendGenesisArt(choice, descriptor.image_url, descriptor.display_name || "Genesis Mouse");
-        const copy = document.createElement("span");
-        copy.style.minWidth = "0";
+        this._appendGenesisArt(choice, descriptor.image_url, descriptor.display_name || "Genesis Mouse", "100%", "150px");
+
+        const header = document.createElement("div");
+        header.style.cssText = "text-align:center;";
         const name = document.createElement("strong");
         name.textContent = descriptor.display_name || `Genesis Mouse #${descriptor.token_id}`;
-        name.style.display = "block";
-        const token = document.createElement("small");
-        token.textContent = descriptor.token_id;
-        Object.assign(token.style, { display: "block", color: "#cbd5f5", overflowWrap: "anywhere", marginTop: "4px" });
-        copy.append(name, token);
-        choice.appendChild(copy);
+        name.style.cssText = "display:block;font-size:15px;color:#ffffff;";
+        const abPower = Number(descriptor.ability_power || 9);
+        const trCount = Number(descriptor.traits_count || 0);
+        const powerLine = document.createElement("div");
+        powerLine.textContent = `⚡ ${abPower + trCount * 4} POWER`;
+        powerLine.style.cssText = "font-size:13px;font-weight:800;color:#facc15;margin-top:2px;";
+        const metaLine = document.createElement("div");
+        const shortMint = descriptor.token_id.length > 14
+          ? `${descriptor.token_id.slice(0, 6)}…${descriptor.token_id.slice(-4)}`
+          : descriptor.token_id;
+        metaLine.textContent = `Traits ${trCount} · Abilities ${abPower} · ${shortMint}`;
+        metaLine.style.cssText = "font-size:11px;color:#94a3b8;margin-top:2px;";
+        header.append(name, powerLine, metaLine);
+        choice.appendChild(header);
+
+        const abGrid = document.createElement("div");
+        abGrid.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%;";
+        const abMap = descriptor.abilities || {};
+        abilityOrder.forEach((ak) => {
+          const cell = document.createElement("div");
+          cell.style.cssText = "background:rgba(15,23,42,0.85);border:1px solid rgba(52,211,153,0.28);border-radius:6px;padding:4px 5px;";
+          const kEl = document.createElement("div");
+          kEl.textContent = ak;
+          kEl.style.cssText = "font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:.03em;";
+          const vEl = document.createElement("div");
+          vEl.textContent = `Lv${Number(abMap[ak] || 1)}`;
+          vEl.style.cssText = "font-size:12px;font-weight:800;color:#f8fafc;";
+          cell.append(kEl, vEl);
+          abGrid.appendChild(cell);
+        });
+        choice.appendChild(abGrid);
+
         choice.addEventListener("click", () => { if (onSelect) onSelect(descriptor); });
         choices.appendChild(choice);
       });
@@ -3990,6 +4020,15 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
       panel.appendChild(details);
     }
 
+    if (onPlayAnimationLibrary) {
+      const f2pNotice = document.createElement("p");
+      f2pNotice.textContent = "ℹ️ Free-to-Play (Animation Library) supports your [I] Genetic Bag with base stats (no Genesis Abilities or Traits). To play with Narrrf, Mouse, or a full-skilled NFT, you need a verified Narrrf Genesis NFT.";
+      Object.assign(f2pNotice.style, {
+        marginTop: "14px", marginBottom: "0", fontSize: "12.5px", color: "#93c5fd", maxWidth: "680px", marginInline: "auto"
+      });
+      panel.appendChild(f2pNotice);
+    }
+
     const actions = document.createElement("div");
     Object.assign(actions.style, { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px", marginTop: "20px" });
     if (onRetry) actions.appendChild(this._createCompletionButton("Retry", onRetry, false));
@@ -4005,13 +4044,16 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
   }
 
   /** Render remote art over neutral local mouse art without propagating load failures. */
-  _appendGenesisArt(container, imageUrl, altText, size = "64px") {
+  _appendGenesisArt(container, imageUrl, altText, size = "64px", height = null) {
     const placeholder = document.createElement("div");
     Object.assign(placeholder.style, {
-      width: size, height: size, borderRadius: "10px", display: "grid", placeItems: "center", flex: "0 0 auto",
-      background: "linear-gradient(135deg, #facc15, #a16207)", color: "#1f2937", fontSize: "28px", fontWeight: "700"
+      width: size, height: height || size, borderRadius: "10px", display: "grid", placeItems: "center", flex: "0 0 auto",
+      position: "relative", overflow: "hidden",
+      background: "linear-gradient(135deg, #1e293b, #0f172a)", color: "#facc15", fontSize: "30px", fontWeight: "700"
     });
-    placeholder.textContent = "🐭";
+    const fallbackIcon = document.createElement("span");
+    fallbackIcon.textContent = "🐭";
+    placeholder.appendChild(fallbackIcon);
     placeholder.setAttribute("role", "img");
     placeholder.setAttribute("aria-label", altText);
     if (typeof imageUrl !== "string" || imageUrl.trim() === "") {
@@ -4021,14 +4063,20 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     try {
       const parsed = new URL(imageUrl, window.location.origin);
       if (!/^https?:$/.test(parsed.protocol)) throw new Error("Unsupported image protocol");
-      // Keep the local mouse visible when remote art fails. A CSS layer avoids
-      // dispatching an image-element error into the global game error overlay.
-      placeholder.style.backgroundImage = `url(${JSON.stringify(parsed.href)})`;
-      placeholder.style.backgroundSize = "cover";
-      placeholder.style.backgroundPosition = "center";
-      placeholder.style.backgroundRepeat = "no-repeat";
+      // CSS background-image layer covers the fallback emoji when loaded and never
+      // dispatches cross-origin <img> error events to window.onerror.
+      const artLayer = document.createElement("div");
+      Object.assign(artLayer.style, {
+        position: "absolute",
+        inset: "0",
+        backgroundImage: `url(${JSON.stringify(parsed.href)})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat"
+      });
+      placeholder.appendChild(artLayer);
     } catch (error) {
-      // The neutral local art is already the safe fallback.
+      // Keep neutral local fallback icon.
     }
     container.appendChild(placeholder);
   }

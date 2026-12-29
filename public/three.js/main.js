@@ -286,7 +286,7 @@ import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
 import { PlayerModel } from "./player-model.js?v=2026-12-27-narrrf-v2-test";
 import { initUe5ProceduralAnimator, updateUe5ProceduralAnimator, triggerUe5InteractAnimation, resetUe5AnimatorPose } from "./systems/ue5-procedural-animator.js?v=2026-12-27-narrrf-v2-anim-v32";
-import { GUISystem } from "./gui-system.js?v=2026-12-28-sublevels-v1";
+import { GUISystem } from "./gui-system.js?v=2026-12-29-fountain-v5";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js?v=2026-12-27-magic-trial-v1";
 import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
 import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
@@ -302,7 +302,7 @@ import {
   enterLevel1FountainSanctuaryDirectly,
   disposeLevel1FountainSanctuary,
   isInLevel1FountainSanctuary
-} from "./levels/level1-fountain-sanctuary.js?v=2026-12-29-fountain-v1";
+} from "./levels/level1-fountain-sanctuary.js?v=2026-12-30-coord-v1";
 import {
   buildLevel4WallsAndSecretCave,
   updateLevel4SecretCave,
@@ -312,7 +312,7 @@ import {
   enterLevel4SecretCaveDirectly,
   disposeLevel4SecretCave,
   isInLevel4SecretCave
-} from "./levels/level4-secret-cave.js?v=2026-12-28-sublevels-v1";
+} from "./levels/level4-secret-cave.js?v=2026-12-30-coord-v1";
 import {
   buildLevel4SlimeChamber,
   updateLevel4SlimeChamber,
@@ -323,7 +323,7 @@ import {
   disposeLevel4SlimeChamber,
   isInLevel4SlimeChamber,
   isLevel4SlimeTunnelUnlocked
-} from "./levels/level4-slime-chamber.js?v=2026-12-28-sublevels-v1";
+} from "./levels/level4-slime-chamber.js?v=2026-12-30-coord-v1";
 import {
   mountBlueprintSubRoomForLevel,
   syncBlueprintSubRoomsForLevel,
@@ -337,7 +337,7 @@ import {
   clampBlueprintSubRoomCameraForLevel,
   exitAllBlueprintSubRooms,
   disposeBlueprintSubRoomsForLevel
-} from "./systems/blueprint-world-loader.js?v=2026-12-29-fountain-v2";
+} from "./systems/blueprint-world-loader.js?v=2026-12-30-coord-v1";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -1744,7 +1744,15 @@ function normalizeGenesisSelectionDescriptor(value) {
     ? value.image_url.trim()
     : null;
 
-  return { token_id: tokenId, collection: "genesis", display_name: displayName, image_url: imageUrl };
+  return {
+    token_id: tokenId,
+    collection: "genesis",
+    display_name: displayName,
+    image_url: imageUrl,
+    abilities: (value.abilities && typeof value.abilities === "object") ? value.abilities : {},
+    traits_count: Number(value.traits_count || 0),
+    ability_power: Number(value.ability_power || 9)
+  };
 }
 
 function normalizeGenesisBootstrapSnapshot(body, expectedGenesis) {
@@ -1796,10 +1804,14 @@ function showGenesisBootstrapUi(options) {
 
 function showGenesisBootstrapFailure(status, message, retryable) {
   setGenesisBootstrapState({ status, reason: message, selection: null, snapshot: null });
+  const isAuth = status === GenesisBootstrapStatus.AUTH_REQUIRED;
   showGenesisBootstrapUi({
     state: status,
-    message,
+    message: isAuth
+      ? `${message} To play with a full-skilled Genesis NFT and attached abilities & traits, you need to own a verified Narrrf Genesis NFT — or jump in Free-to-Play with the standard Animation Library avatar (your [I] Genetic Bag is supported, with no Genesis Abilities or Traits).`
+      : message,
     onRetry: retryable ? () => beginGenesisPlayerBootstrap() : null,
+    onPlayAnimationLibrary: isAuth ? () => startAsAnimationLibraryGuest() : null,
     onBack: () => {
       invalidateGenesisPlayerBootstrap("selection_cancelled");
       guiSystem?.showMainMenu?.();
@@ -1976,7 +1988,7 @@ async function selectGenesisPlayerBootstrap(genesis) {
 }
 
 function showNoNamedGenesisMousePrompt(reasonPrefix = "") {
-  const funnyHint = "🧀 Name your mouse, train your mouse in the Genesis Lab, and come back to get some more cheese here! Or jump in right now as our Animation Library Robot.";
+  const funnyHint = "To play with a full-skilled Genesis NFT and attached abilities & traits, you need to own & name a Narrrf Genesis NFT in the Genesis Lab — or jump in Free-to-Play right now with the standard Animation Library avatar (your [I] Genetic Bag works, with no Genesis Abilities or Traits).";
   const fullMessage = reasonPrefix ? `${reasonPrefix} ${funnyHint}` : funnyHint;
   setGenesisBootstrapState({ status: GenesisBootstrapStatus.NO_VERIFIED_GENESIS, reason: fullMessage, selection: null, snapshot: null });
   showGenesisBootstrapUi({
@@ -1994,13 +2006,45 @@ function showNoNamedGenesisMousePrompt(reasonPrefix = "") {
   });
 }
 
-function startAsAnimationLibraryGuest() {
+let freeToPlayAnimationSnapshot = null;
+
+async function startAsAnimationLibraryGuest() {
   invalidateGenesisPlayerBootstrap("animation_library_guest");
   genesisAnimationLibraryGuest = true;
   selectedCharacterType = "animation_library";
-  genesisRuntimeSession.active = false;
-  genesisRuntimeSession.profile = null;
-  guiSystem?.hideZeldaPlayerHud?.();
+
+  let items = [];
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/user/get-user-genetic-items.php`, {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.success && Array.isArray(data.items)) {
+      items = data.items.map((it) => ({
+        traitType: String(it?.trait_type ?? ""),
+        traitValue: String(it?.trait_value ?? ""),
+        currentLevel: Math.max(1, Number(it?.current_level ?? 1))
+      }));
+    }
+  } catch {
+    items = [];
+  }
+
+  freeToPlayAnimationSnapshot = {
+    contractVersion: "free_to_play_v1",
+    snapshotRevision: null,
+    selectedGenesis: null,
+    traits: [],
+    abilities: [],
+    geneticInventory: {
+      state: items.length === 0 ? "inventory_verified_empty" : "inventory_ready",
+      items
+    }
+  };
+  syncGenesisRuntimeSession(true, "Animation Library (Free-to-Play)");
+
   guiSystem?.hideGenesisSelectionMenu?.();
   guiSystem?.hideCharacterSelectionMenu?.();
   if (typeof godMode !== "undefined" && godMode && guiSystem?.showLevelSelector) {
@@ -2035,8 +2079,10 @@ const genesisRuntimeSession = {
 window.genesisRuntimeSession = genesisRuntimeSession;
 
 function syncGenesisRuntimeSession(resetHp = false, explicitMouseName = "") {
-  const snapshot = genesisBootstrapState?.snapshot || null;
-  if (genesisAnimationLibraryGuest || !snapshot) {
+  const snapshot = genesisAnimationLibraryGuest
+    ? freeToPlayAnimationSnapshot
+    : (genesisBootstrapState?.snapshot || null);
+  if (!snapshot) {
     genesisRuntimeSession.active = false;
     genesisRuntimeSession.profile = null;
     guiSystem?.hideZeldaPlayerHud?.();
@@ -20248,7 +20294,9 @@ function awardCheesePoints() {
     cooldown_seconds: 1
   };
 
-  queueCheeseCapture(payload);
+  if (typeof window.queueCheeseCapture === "function") {
+    window.queueCheeseCapture(payload);
+  }
 }
 
 function buildLevel(mapData) {
@@ -30780,6 +30828,7 @@ function cleanupAllLevels() {
   disposeLevel4SecretCave(scene);
   disposeLevel4SlimeChamber(scene);
   exitAllBlueprintSubRooms({ skySystem });
+  disposeBlueprintSubRoomsForLevel();
   if (level5State && level5State.group) {
     level5State.group.visible = false;
   }
@@ -37959,7 +38008,7 @@ function ensurePlayerColliderDebugMarker() {
 
   const marker = new THREE.Mesh(geometry, material);
   marker.name = "playerColliderDebugMarker";
-  marker.visible = true;
+  marker.visible = Boolean(typeof window !== "undefined" && window.DEBUG_COLLIDER_MARKER);
 
   scene.add(marker);
   playerColliderDebugMarker = marker;
@@ -39065,7 +39114,6 @@ if (playerControls && !isVRSessionActive()) {
       });
     }
     
-    if (currentLevel === LEVEL_IDS.LEVEL1) {
     updateLevel1FountainSanctuary({
       delta,
       scene,
@@ -39076,8 +39124,10 @@ if (playerControls && !isVRSessionActive()) {
       playerCollider,
       playerVelocity,
       guiSystem,
-      audioSystem
+      audioSystem,
+      isWarping: Boolean(window.isLevelWarping || window.isLoadingLevel)
     });
+    if (currentLevel === LEVEL_IDS.LEVEL1) {
     if (isInLevel1FountainSanctuary()) {
       clampLevel1FountainSanctuaryBounds(playerCollider, camera);
     }

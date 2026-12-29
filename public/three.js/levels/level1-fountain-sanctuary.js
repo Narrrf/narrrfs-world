@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CUSTOM_SUBROOM_REGIONS } from "../systems/world-coordinate-registry.js?v=2026-12-30-coord-v1";
 
 /**
  * Level 1 Extra Push-Block Door & Double-Size Welcome Fountain Sanctuary.
@@ -15,7 +16,7 @@ import * as THREE from "three";
  *     • >= 2 owned #62 · Gold -> grants +50,000 dSPOINC compensation
  */
 
-const SANCTUARY_CENTER = { x: -420, y: 0, z: 60 };
+const SANCTUARY_CENTER = CUSTOM_SUBROOM_REGIONS.LEVEL1_FOUNTAIN_SANCTUARY_01;
 const SANCTUARY_SIZE = 112; // Double-size (2x 56x56)
 const SANCTUARY_HEIGHT = 22;
 
@@ -656,15 +657,23 @@ export function updateLevel1FountainSanctuary({
   playerCollider,
   playerVelocity,
   guiSystem,
-  audioSystem
+  audioSystem,
+  isWarping = false
 }) {
-  if (currentLevel !== level1LevelId) return;
+  if (currentLevel !== level1LevelId || isWarping) {
+    if (state.outdoorGroup) state.outdoorGroup.visible = false;
+    if (state.roomGroup) state.roomGroup.visible = false;
+    return;
+  }
   if (!state.built && (level1Group || scene)) {
     buildOutdoorPuzzle(level1Group || scene);
     buildSanctuaryRoom(scene);
     state.built = true;
   }
   if (!state.built) return;
+  if (state.outdoorGroup && !state.inRoom) {
+    state.outdoorGroup.visible = true;
+  }
 
   const pPos = (playerCollider && playerCollider.start && playerCollider.end)
     ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
@@ -771,8 +780,11 @@ export function getLevel1FountainSanctuaryPrompt({ currentLevel, level1LevelId, 
     return null;
   }
   const padDist = Math.hypot(playerPos.x - OUTDOOR_PAD_POS.x, playerPos.z - OUTDOOR_PAD_POS.z);
-  if (!state.doorUnlocked && padDist <= 10.0) {
-    return "🪨 Push the Golden Stone Block onto the glowing pad to open the Secret Sanctuary Door!";
+  const blockDist = state.pushBlockMesh
+    ? Math.hypot(playerPos.x - state.pushBlockMesh.position.x, playerPos.z - state.pushBlockMesh.position.z)
+    : 999;
+  if (!state.doorUnlocked && (padDist <= 10.0 || blockDist <= 5.5)) {
+    return "🪨 Push Golden Block onto the glowing pad · Press [E] to Reset Block if stuck";
   }
   return null;
 }
@@ -785,7 +797,22 @@ export function tryInteractLevel1FountainSanctuary({
   audioSystem,
   showRiddleRewardNotification
 }) {
-  if (currentLevel !== level1LevelId || !state.built || !state.inRoom || !playerPos) return false;
+  if (currentLevel !== level1LevelId || !state.built || !playerPos) return false;
+
+  if (!state.inRoom) {
+    if (!state.doorUnlocked && state.pushBlockMesh) {
+      const padDist = Math.hypot(playerPos.x - OUTDOOR_PAD_POS.x, playerPos.z - OUTDOOR_PAD_POS.z);
+      const blockDist = Math.hypot(playerPos.x - state.pushBlockMesh.position.x, playerPos.z - state.pushBlockMesh.position.z);
+      if (padDist <= 6.5 || blockDist <= 6.5) {
+        state.pushBlockMesh.position.set(OUTDOOR_BLOCK_START.x, OUTDOOR_BLOCK_START.y, OUTDOOR_BLOCK_START.z);
+        playSound(audioSystem, "step");
+        showToast(guiSystem, "🪨 Golden Stone Block reset to its starting spot!", "l1_fountain_block_reset", 4000);
+        return true;
+      }
+    }
+    return false;
+  }
+
   const d = Math.hypot(playerPos.x - SANCTUARY_CENTER.x, playerPos.z - SANCTUARY_CENTER.z);
   if (d > FOUNTAIN_INTERACT_RADIUS) return false;
 
