@@ -741,6 +741,34 @@ export function clampLevel4SlimeChamberCamera(camera) {
   camera.position.y = Math.min(CHAMBER_CENTER.y + CHAMBER_HEIGHT - margin, camera.position.y);
 }
 
+export function enterLevel4SlimeChamberDirectly({
+  scene,
+  level4Group,
+  skySystem,
+  playerCollider,
+  playerVelocity,
+  guiSystem,
+  audioSystem
+}) {
+  if (!slimeState.built || slimeState.inChamber) return false;
+  slimeState.tunnelUnlocked = true;
+  slimeState.lastTransitionAt = 0;
+  if (slimeState.tunnelGlowMat) {
+    slimeState.tunnelGlowMat.opacity = 0.88;
+  }
+  triggerSlimeChamberTransition({
+    enterChamber: true,
+    scene,
+    level4Group,
+    skySystem,
+    playerCollider,
+    playerVelocity,
+    guiSystem,
+    audioSystem
+  });
+  return true;
+}
+
 export function disposeLevel4SlimeChamber(scene) {
   if (slimeState.arenaTunnelGroup && slimeState.arenaTunnelGroup.parent) {
     slimeState.arenaTunnelGroup.parent.remove(slimeState.arenaTunnelGroup);

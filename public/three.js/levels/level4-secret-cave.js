@@ -797,6 +797,34 @@ export function clampLevel4ThirdPersonCamera(camera) {
   }
 }
 
+export function enterLevel4SecretCaveDirectly({
+  scene,
+  level4Group,
+  skySystem,
+  playerCollider,
+  playerVelocity,
+  guiSystem,
+  audioSystem
+}) {
+  if (!caveState.built || caveState.inCave) return false;
+  caveState.tunnelUnlocked = true;
+  caveState.lastTransitionAt = 0;
+  if (caveState.tunnelGlowMat) {
+    caveState.tunnelGlowMat.opacity = 0.88;
+  }
+  triggerZeldaRoomTransition({
+    enterCave: true,
+    scene,
+    level4Group,
+    skySystem,
+    playerCollider,
+    playerVelocity,
+    guiSystem,
+    audioSystem
+  });
+  return true;
+}
+
 export function disposeLevel4SecretCave(scene) {
   if (caveState.arenaGroup && caveState.arenaGroup.parent) {
     caveState.arenaGroup.parent.remove(caveState.arenaGroup);

@@ -73,19 +73,27 @@ try {
     $frozenBalance = (int)($frozenRow['frozen_balance'] ?? 0);
     $availableBalance = max(0, $balance - $frozenBalance);
 
-    // Owner-only God Mode policy:
+    // Admin God Mode policy:
     // - Local dev requires Windows non-Render runtime, loopback REMOTE_ADDR, and no proxy forwarding headers
-    // - Production requires verified PHP Discord session 328601656659017732 matching the queried user
-    $ownerDiscordId = '328601656659017732';
+    // - Production requires verified PHP Discord session matching the queried user in the 2-admin allowlist
+    $godModeAdminIds = [
+        '328601656659017732', // Narrrf (Owner)
+        '1224428436928594015', // Justme (Game Tester)
+    ];
     $remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
     $hasProxyHeaders = !empty($_SERVER['HTTP_X_FORWARDED_FOR']) || !empty($_SERVER['HTTP_CF_CONNECTING_IP']) || !empty($_SERVER['HTTP_X_REAL_IP']);
     $isLocalRuntime = (PHP_OS_FAMILY === 'Windows') && (getenv('RENDER') === false) && !$isProduction && !$hasProxyHeaders && in_array($remoteAddr, ['127.0.0.1', '::1'], true);
     $sessionDiscordId = trim((string)($_SESSION['discord_id'] ?? ''));
-    $godModeAllowed = $isLocalRuntime || (
-        $sessionDiscordId !== '' &&
-        hash_equals($ownerDiscordId, $sessionDiscordId) &&
-        hash_equals($ownerDiscordId, (string)$user['discord_id'])
-    );
+    $isAllowlistedSession = false;
+    if ($sessionDiscordId !== '' && hash_equals($sessionDiscordId, (string)$user['discord_id'])) {
+        foreach ($godModeAdminIds as $allowedId) {
+            if (hash_equals($allowedId, $sessionDiscordId)) {
+                $isAllowlistedSession = true;
+                break;
+            }
+        }
+    }
+    $godModeAllowed = $isLocalRuntime || $isAllowlistedSession;
     
     // Debug logging for local development
     if ($isLocal) {

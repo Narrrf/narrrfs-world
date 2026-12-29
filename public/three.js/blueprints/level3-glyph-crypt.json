@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "blueprint_schema_v1",
+  "id": "LEVEL3_ABC_GLYPH_CRYPT_01",
+  "parentLevelId": "LEVEL3",
+  "title": "Ancient ABC Glyph Crypt",
+  "introToast": "🔤 Ancient ABC Glyph Crypt: Evade or stomp the 2 Guardians and spell 'M · I · C · E' upon the 3D Glyph Monuments (beware decoys X & Z)!",
+  "entryGate": {
+    "initiallyUnlocked": false,
+    "guardianName": "Cheese God Cake",
+    "guardianDx": 70,
+    "guardianDz": -70,
+    "interactRadius": 15.5,
+    "requiredItemQuery": "any",
+    "requiredItemLabel": "Any Genetic Relic",
+    "allowExplorerFallback": true,
+    "hintText": "Beyond the North Wall lies the Ancient ABC Glyph Crypt.",
+    "confirmText": "Shall I unseal the North Wall Arch to the Ancient ABC Glyph Crypt?"
+  },
+  "entryPortal": {
+    "dx": 0,
+    "dz": -78.2,
+    "rotationY": 0,
+    "triggerRadius": 4.2
+  },
+  "outdoorReturnSpawn": {
+    "dx": 0,
+    "dz": -68.0
+  },
+  "room": {
+    "width": 56,
+    "depth": 56,
+    "height": 16,
+    "theme": {
+      "floorColor": 1382699,
+      "ceilingColor": 724506,
+      "wallColor": 2238530,
+      "pillarColor": 3226206,
+      "torchColor": 3718648,
+      "fogColor": 461593,
+      "fogDensity": 0.021
+    }
+  },
+  "playerSpawn": {
+    "x": 0,
+    "z": 16.5
+  },
+  "returnPortal": {
+    "x": 0,
+    "z": 24.8
+  },
+  "pillars": [
+    { "x": -8, "z": -8, "radius": 1.35, "height": 16 },
+    { "x": 8, "z": -8, "radius": 1.35, "height": 16 },
+    { "x": -8, "z": 8, "radius": 1.35, "height": 16 },
+    { "x": 8, "z": 8, "radius": 1.35, "height": 16 }
+  ],
+  "torches": [
+    { "x": -22, "y": 5.0, "z": -22, "color": 3718648, "intensity": 2.4, "distance": 36 },
+    { "x": 22, "y": 5.0, "z": -22, "color": 3718648, "intensity": 2.4, "distance": 36 },
+    { "x": -22, "y": 5.0, "z": 20, "color": 16435733, "intensity": 2.1, "distance": 34 },
+    { "x": 22, "y": 5.0, "z": 20, "color": 16435733, "intensity": 2.1, "distance": 34 }
+  ],
+  "hazards": [
+    { "x": -18, "z": 14, "width": 5.5, "depth": 5.5, "damage": 15, "label": "Acid Glyph Pool" },
+    { "x": 18, "z": 14, "width": 5.5, "depth": 5.5, "damage": 15, "label": "Acid Glyph Pool" }
+  ],
+  "glyphRiddle": {
+    "mode": "word_spell",
+    "targetWord": "MICE",
+    "clueText": "Spell the 4-letter rulers of the Cheese Temple: M · I · C · E (avoid decoys X & Z)!",
+    "monumentHeight": 3.5,
+    "interactRadius": 4.2,
+    "placements": [
+      { "id": "crypt_glyph_m", "char": "M", "x": -13, "z": -15 },
+      { "id": "crypt_glyph_i", "char": "I", "x": 13, "z": -15 },
+      { "id": "crypt_glyph_c", "char": "C", "x": -13, "z": 2 },
+      { "id": "crypt_glyph_e", "char": "E", "x": 13, "z": 2 },
+      { "id": "crypt_decoy_x", "char": "X", "x": -20, "z": -6.5 },
+      { "id": "crypt_decoy_z", "char": "Z", "x": 20, "z": -6.5 }
+    ]
+  },
+  "enemies": [
+    {
+      "id": "crypt_sentinel_alien",
+      "modelId": "l4_alien",
+      "name": "Crypt Alien Sentinel",
+      "archetype": "patrol_guard",
+      "x": -17,
+      "z": -18,
+      "hp": 60,
+      "moveSpeed": 6.8,
+      "chaseSpeed": 10.8,
+      "aggroRadius": 13.5,
+      "leashRadius": 22.0,
+      "attackRange": 3.1,
+      "attackDamage": 18,
+      "waypoints": [
+        { "x": -17, "z": -18 },
+        { "x": -17, "z": 8 }
+      ]
+    },
+    {
+      "id": "crypt_wraith_skull",
+      "modelId": "fly_ghost_skull",
+      "name": "Floating Glyph Wraith",
+      "archetype": "ranged_flyer",
+      "x": 17,
+      "z": -10,
+      "hp": 55,
+      "moveSpeed": 6.5,
+      "aggroRadius": 16.0,
+      "attackRange": 15.0,
+      "attackDamage": 15,
+      "attackCooldown": 2.2,
+      "hoverHeight": 2.4
+    }
+  ],
+  "requireAllEnemiesClearedForShrine": false,
+  "rewardShrine": {
+    "x": 0,
+    "z": -4,
+    "interactRadius": 4.8,
+    "title": "Ancient MICE Glyph Vault",
+    "rewardDspoinc": 30000
+  }
+}

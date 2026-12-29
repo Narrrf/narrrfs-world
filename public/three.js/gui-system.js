@@ -216,6 +216,8 @@ export class GUISystem {
       isGameStartPending: typeof config.isGameStartPending === "function" ? config.isGameStartPending : (() => false),
       setGameStartPending: typeof config.setGameStartPending === "function" ? config.setGameStartPending : (() => {}),
       onStartGameWithLevel: typeof config.onStartGameWithLevel === "function" ? config.onStartGameWithLevel : null,
+      getSubLevelsForLevel: typeof config.getSubLevelsForLevel === "function" ? config.getSubLevelsForLevel : (() => []),
+      onEnterSubLevel: typeof config.onEnterSubLevel === "function" ? config.onEnterSubLevel : null,
 
       
       // Level IDs constants (passed from main.js)
@@ -2868,6 +2870,50 @@ export class GUISystem {
       });
       
       buttonContainer.appendChild(btn);
+
+      // Sub-Levels / Side Rooms sub-menu beneath this level (Foundry Blueprints + Level 4 Caves)
+      const subLevels = this.config.getSubLevelsForLevel ? this.config.getSubLevelsForLevel(i) : [];
+      if (Array.isArray(subLevels) && subLevels.length > 0 && this.config.onEnterSubLevel) {
+        const subRow = document.createElement("div");
+        Object.assign(subRow.style, {
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "8px",
+          paddingLeft: "18px",
+          marginTop: "-6px",
+          marginBottom: "4px",
+          justifyContent: "flex-start"
+        });
+        for (const sub of subLevels) {
+          const subBtn = document.createElement("button");
+          subBtn.type = "button";
+          subBtn.textContent = `↳ ${sub.title || sub.id}`;
+          Object.assign(subBtn.style, {
+            padding: "6px 12px",
+            fontSize: "13px",
+            fontWeight: "600",
+            color: "#bae6fd",
+            background: "rgba(14, 116, 144, 0.25)",
+            border: "1px solid rgba(56, 189, 248, 0.45)",
+            borderRadius: "8px",
+            cursor: "pointer",
+            fontFamily: "Montserrat, Arial, sans-serif"
+          });
+          subBtn.addEventListener("mouseenter", () => { subBtn.style.background = "rgba(14, 116, 144, 0.48)"; });
+          subBtn.addEventListener("mouseleave", () => { subBtn.style.background = "rgba(14, 116, 144, 0.25)"; });
+          subBtn.addEventListener("click", () => {
+            this.hideLevelSelector();
+            this.config.onEnterSubLevel(i, sub);
+            setTimeout(() => {
+              if (this.config.onRequestPointerLockRestore) {
+                this.config.onRequestPointerLockRestore();
+              }
+            }, 600);
+          });
+          subRow.appendChild(subBtn);
+        }
+        buttonContainer.appendChild(subRow);
+      }
     }
     
     // Reset Chests buttons (admin/god mode only - for local testing)
@@ -5104,6 +5150,7 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
       this.zeldaInventoryDrawer = overlay;
     }
     this._renderZeldaInventoryDrawer();
+    window.dispatchEvent(new CustomEvent("narrrfs:zelda-bag-toggled", { detail: { open: true } }));
     return true;
   }
 
@@ -5111,6 +5158,7 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     if (this.zeldaInventoryDrawer) {
       this.zeldaInventoryDrawer.remove();
       this.zeldaInventoryDrawer = null;
+      window.dispatchEvent(new CustomEvent("narrrfs:zelda-bag-toggled", { detail: { open: false } }));
     }
   }
 

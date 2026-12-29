@@ -286,7 +286,7 @@ import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
 import { PlayerModel } from "./player-model.js?v=2026-12-27-narrrf-v2-test";
 import { initUe5ProceduralAnimator, updateUe5ProceduralAnimator, triggerUe5InteractAnimation, resetUe5AnimatorPose } from "./systems/ue5-procedural-animator.js?v=2026-12-27-narrrf-v2-anim-v32";
-import { GUISystem } from "./gui-system.js?v=2026-12-27-narrrf-v2-test";
+import { GUISystem } from "./gui-system.js?v=2026-12-28-sublevels-v1";
 import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js?v=2026-12-27-magic-trial-v1";
 import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
 import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
@@ -295,24 +295,49 @@ import { getLevel4MushroomTripPrompt, tryInteractLevel4MushroomTrip, updateLevel
 import { buildCheeseMetroWalkMap } from "./levels/level5-cheese-walk.js";
 import { buildLevel2GeneticGallery, buildLevel2DisabledGeneticCorridor, disposeLevel2GeneticGallery } from "./levels/level2-genetic-gallery.js";
 import {
+  updateLevel1FountainSanctuary,
+  tryInteractLevel1FountainSanctuary,
+  getLevel1FountainSanctuaryPrompt,
+  clampLevel1FountainSanctuaryBounds,
+  enterLevel1FountainSanctuaryDirectly,
+  disposeLevel1FountainSanctuary,
+  isInLevel1FountainSanctuary
+} from "./levels/level1-fountain-sanctuary.js?v=2026-12-29-fountain-v1";
+import {
   buildLevel4WallsAndSecretCave,
   updateLevel4SecretCave,
   tryInteractLevel4SecretCave,
   getLevel4SecretCavePrompt,
   clampLevel4ThirdPersonCamera,
+  enterLevel4SecretCaveDirectly,
   disposeLevel4SecretCave,
   isInLevel4SecretCave
-} from "./levels/level4-secret-cave.js?v=2026-12-27-4boss-clean-v1";
+} from "./levels/level4-secret-cave.js?v=2026-12-28-sublevels-v1";
 import {
   buildLevel4SlimeChamber,
   updateLevel4SlimeChamber,
   tryInteractLevel4SlimeChamber,
   getLevel4SlimeChamberPrompt,
   clampLevel4SlimeChamberCamera,
+  enterLevel4SlimeChamberDirectly,
   disposeLevel4SlimeChamber,
   isInLevel4SlimeChamber,
   isLevel4SlimeTunnelUnlocked
-} from "./levels/level4-slime-chamber.js?v=2026-12-27-4boss-clean-v1";
+} from "./levels/level4-slime-chamber.js?v=2026-12-28-sublevels-v1";
+import {
+  mountBlueprintSubRoomForLevel,
+  syncBlueprintSubRoomsForLevel,
+  listRegisteredBlueprintSubRoomsForLevel,
+  enterBlueprintSubRoomById,
+  getActiveBlueprintSubRoomFloorY,
+  isInBlueprintSubRoom,
+  updateBlueprintSubRoomsForLevel,
+  getBlueprintSubRoomPromptForLevel,
+  tryInteractBlueprintSubRoomsForLevel,
+  clampBlueprintSubRoomCameraForLevel,
+  exitAllBlueprintSubRooms,
+  disposeBlueprintSubRoomsForLevel
+} from "./systems/blueprint-world-loader.js?v=2026-12-29-fountain-v2";
 import { WeaponSystem } from "./weapon-system.js";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
@@ -1140,8 +1165,8 @@ function checkCanClimb() {
   // 🚨 CRITICAL PERFORMANCE FIX: Level 2 is a white room with no climbable surfaces - disable climbing entirely
   // Level 2 collision mesh has 2.9M vertices - checking it every frame causes massive FPS drops (4 FPS)
   // Level 2 uses simple math-based collision detection, not the collision mesh
-  if (isLevel2) {
-    return null; // Level 2 has no climbable surfaces - skip all climbing checks
+  if (isLevel2 || isInBlueprintSubRoom(currentLevel) || isInLevel1FountainSanctuary() || isInLevel4SecretCave() || isInLevel4SlimeChamber()) {
+    return null; // Skip climb traversal in Level 2 and enclosed Zelda Sub-Rooms
   }
   
   // Only check collisionMesh for Level 1 (Level 2 disabled above)
@@ -2095,16 +2120,35 @@ window.getGenesisWeaponDamageMultiplier = () => {
     : 1;
 };
 
+window.addEventListener("narrrfs:zelda-bag-toggled", (event) => {
+  const isOpen = Boolean(event?.detail?.open);
+  if (isOpen) {
+    if (typeof isGamePaused !== "undefined" && !isGamePaused) {
+      isGamePaused = true;
+      window._zeldaBagOpenedPause = true;
+    }
+    if (pauseMenu && pauseMenu.style.display !== "none") {
+      pauseMenu.style.display = "none";
+    }
+    if (document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+    document.body.style.cursor = "default";
+  } else if (window._zeldaBagOpenedPause) {
+    window._zeldaBagOpenedPause = false;
+    if (typeof isGamePaused !== "undefined") {
+      isGamePaused = false;
+    }
+  }
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   const tag = event.target?.tagName?.toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   if (event.code === "KeyI" && genesisRuntimeSession.active) {
     if (typeof isGamePaused !== "undefined" && isGamePaused && !guiSystem?.zeldaInventoryDrawer) return;
-    const opened = guiSystem?.toggleZeldaInventoryDrawer?.();
-    if (opened && document.pointerLockElement) {
-      document.exitPointerLock?.();
-    }
+    guiSystem?.toggleZeldaInventoryDrawer?.();
   }
 });
 
@@ -7740,7 +7784,7 @@ document.addEventListener("pointerlockchange", () => {
   }
   
   // Don't auto-pause when unlocking - allow free camera movement in third-person
-  if (!locked && !isGamePaused && isFirstPerson()) {
+  if (!locked && !isGamePaused && isFirstPerson() && !guiSystem?.zeldaInventoryDrawer) {
     togglePause(true);
   }
 });
@@ -11148,9 +11192,82 @@ markGameStartedAndSyncMobileControls(`warpToLevelWithLoading(${levelName})`);
 // Flag to track if game start is pending (waiting for level selection when GOD MODE is ON)
 let gameStartPendingLevel = null; // null = not pending, level ID = pending with specific level
 
+function toggleGodModeKeysOverview(forceShow = null) {
+  if (!godMode || !checkGodModeAccess()) {
+    const existing = document.getElementById("godModeKeysOverviewCard");
+    if (existing) existing.remove();
+    return false;
+  }
+  let card = document.getElementById("godModeKeysOverviewCard");
+  const isVisible = Boolean(card && card.style.display !== "none");
+  const nextShow = forceShow !== null ? Boolean(forceShow) : !isVisible;
+  if (!nextShow) {
+    if (card) card.style.display = "none";
+    return false;
+  }
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "godModeKeysOverviewCard";
+    Object.assign(card.style, {
+      position: "fixed",
+      right: "14px",
+      bottom: "14px",
+      width: "min(320px, calc(100vw - 28px))",
+      background: "rgba(10, 16, 32, 0.90)",
+      border: "1.5px solid rgba(250, 204, 21, 0.72)",
+      borderRadius: "12px",
+      padding: "10px 12px",
+      color: "#f8fafc",
+      fontFamily: "system-ui, -apple-system, sans-serif",
+      fontSize: "12px",
+      lineHeight: "1.45",
+      zIndex: "960",
+      boxShadow: "0 10px 28px rgba(0,0,0,0.45)",
+      backdropFilter: "blur(6px)"
+    });
+    const hdr = document.createElement("div");
+    hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:800;color:#fde047;";
+    const title = document.createElement("span");
+    title.textContent = "👑 GOD MODE HOTKEYS ([H] Toggle)";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = "background:transparent;border:0;color:#94a3b8;font-size:14px;cursor:pointer;padding:0 4px;";
+    closeBtn.addEventListener("click", () => { card.style.display = "none"; });
+    hdr.append(title, closeBtn);
+    card.appendChild(hdr);
+
+    const rows = [
+      ["[L]", "Open Level & Sub-Room Selector"],
+      ["[G]", "Cycle Riddle Steps (1 → 2 → 3)"],
+      ["[Space] / [Shift]", "Fly Up / Fly Down (when God Mode ON)"],
+      ["[B] / [N] / [F]", "Level 6 Phoenix / Spider / Fire Test"],
+      ["[H]", "Show / Hide this God Mode Key Guide"]
+    ];
+    for (const [k, desc] of rows) {
+      const r = document.createElement("div");
+      r.style.cssText = "display:flex;gap:8px;margin-top:3px;";
+      const kb = document.createElement("strong");
+      kb.style.cssText = "color:#38bdf8;min-width:96px;font-family:monospace;";
+      kb.textContent = k;
+      const d = document.createElement("span");
+      d.style.color = "#cbd5e1";
+      d.textContent = desc;
+      r.append(kb, d);
+      card.appendChild(r);
+    }
+    document.body.appendChild(card);
+  }
+  card.style.display = "block";
+  return true;
+}
+
 function startGame(startLevelId = null) {
   if (!requireGenesisBootstrapForGameStart()) {
     return;
+  }
+  if (godMode && checkGodModeAccess()) {
+    toggleGodModeKeysOverview(true);
   }
 
   // Use provided level ID or default to Level 1
@@ -13000,6 +13117,82 @@ onStartVRSession: async () => {
       onWarpToLevel4: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL4, () => warpToLevel4(), { fromUiFlow }),
       onWarpToLevel5: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL5, () => warpToLevel5(), { fromUiFlow }),
       onWarpToLevel6: (fromUiFlow = false) => requestExternalLevelWarp(LEVEL_IDS.LEVEL6, () => warpToLevel6(), { fromUiFlow }),
+      getSubLevelsForLevel: (levelNum) => {
+        const levelId = LEVEL_IDS[`LEVEL${levelNum}`];
+        const items = [];
+        if (levelNum === 1) {
+          items.push(
+            { id: "LEVEL1_FOUNTAIN_SANCTUARY_01", title: "⛲ Welcome Fountain Sanctuary", kind: "level1_fountain" }
+          );
+        }
+        if (levelNum === 4) {
+          items.push(
+            { id: "LEVEL4_SECRET_CAVE_TUNNEL_01", title: "🧀 Secret Cheese Cave", kind: "level4_cave" },
+            { id: "LEVEL4_SLIME_CHAMBER_TUNNEL_01", title: "🧪 Glowing Slime Chamber", kind: "level4_slime" }
+          );
+        }
+        if (levelId) {
+          const bpRooms = listRegisteredBlueprintSubRoomsForLevel(levelId, {
+            allowSandboxDrafts: isLocalhost3dEnvironment() || Boolean(godMode)
+          });
+          for (const r of bpRooms) {
+            items.push({ id: r.id, title: r.title, kind: "blueprint" });
+          }
+        }
+        return items;
+      },
+      onEnterSubLevel: (levelNum, subLevel) => {
+        if (!subLevel || !hasServerAuthorizedExternalWarp()) return;
+        const levelId = LEVEL_IDS[`LEVEL${levelNum}`];
+        const enterNow = () => {
+          if (subLevel.kind === "level1_fountain") {
+            enterLevel1FountainSanctuaryDirectly({ scene, level1Group: level1State?.group, skySystem, playerCollider, playerVelocity, guiSystem, audioSystem });
+          } else if (subLevel.kind === "level4_cave") {
+            enterLevel4SecretCaveDirectly({ scene, level4Group: level4State.group, skySystem, playerCollider, playerVelocity, guiSystem, audioSystem });
+          } else if (subLevel.kind === "level4_slime") {
+            enterLevel4SlimeChamberDirectly({ scene, level4Group: level4State.group, skySystem, playerCollider, playerVelocity, guiSystem, audioSystem });
+          } else if (subLevel.kind === "blueprint") {
+            const originMap = {
+              1: { group: level1State?.group || null, origin: { x: 60, y: 1, z: 60 } },
+              2: { group: level2State?.group || null, origin: level2Config?.origin },
+              3: { group: level3State?.group || null, origin: level3Config?.origin },
+              4: { group: level4State?.group || null, origin: level4Config?.origin },
+              5: { group: level5State?.group || null, origin: level5State?.spawnPosition || { x: 0, y: 0, z: 0 } },
+              6: { group: level6State?.group || null, origin: level6State?.spawnPosition || { x: 0, y: 0, z: 0 } }
+            };
+            const target = originMap[levelNum];
+            syncBlueprintSubRoomsForLevel({
+              levelId,
+              scene,
+              parentGroup: target?.group || null,
+              origin: target?.origin || { x: 0, y: 0, z: 0 },
+              loadModel,
+              resolveAssetPath,
+              allowSandboxDrafts: isLocalhost3dEnvironment() || Boolean(godMode)
+            }).then(() => {
+              enterBlueprintSubRoomById(levelId, subLevel.id, { skySystem, playerCollider, playerVelocity, guiSystem });
+            });
+          }
+        };
+
+        const isPending = Boolean(gameStartPendingLevel);
+        if (isPending) {
+          gameStartPendingLevel = false;
+          startGame(levelId);
+          setTimeout(enterNow, 1800);
+          return;
+        }
+        if (currentLevel !== levelId) {
+          const warpFns = { 1: warpToLevel1, 2: warpToLevel2, 3: warpToLevel3, 4: warpToLevel4, 5: warpToLevel5, 6: warpToLevel6 };
+          const fn = warpFns[levelNum];
+          if (fn) {
+            requestExternalLevelWarp(levelId, () => fn(), { fromUiFlow: true });
+            setTimeout(enterNow, 1800);
+          }
+        } else {
+          enterNow();
+        }
+      },
       onShowLevelSelector: () => showLevelSelector(),
       onHideLevelSelector: () => {
         // Restore previous God Mode state if needed
@@ -20773,6 +20966,25 @@ function handleLevel2Collisions() {
 }
 
 function playerCollisions() {
+  if (currentLevel && isInBlueprintSubRoom(currentLevel)) {
+    const subFloorY = getActiveBlueprintSubRoomFloorY(currentLevel) + PLAYER_RADIUS;
+    onGround = false;
+    const dist = playerCollider.start.y - subFloorY;
+    if (dist <= 0.08 && playerVelocity.y <= 0) {
+      playerCollider.start.y = subFloorY;
+      playerCollider.end.y = subFloorY + PLAYER_HEIGHT;
+      playerVelocity.y = Math.max(0, playerVelocity.y);
+      onGround = true;
+      hasDoubleJumped = false;
+    } else if (playerCollider.start.y < subFloorY) {
+      playerCollider.start.y = subFloorY;
+      playerCollider.end.y = subFloorY + PLAYER_HEIGHT;
+      playerVelocity.y = 0;
+      onGround = true;
+      hasDoubleJumped = false;
+    }
+    return;
+  }
   if (currentLevel === LEVEL_IDS.LEVEL2) {
     handleLevel2Collisions();
     return;
@@ -21166,8 +21378,10 @@ function updateCameraPosition(delta) {
     playerPos.z + cameraOffsetZ
   );
 
-  // Keep Level 3 3rd-person camera inside the 160x160 outer perimeter walls
-  if (currentLevel === LEVEL_IDS.LEVEL3 && level3Config?.origin && level3Config?.size) {
+  // Keep 3rd-person camera inside active Blueprint Sub-Room (any level) or Level 3/4 arenas
+  if (currentLevel && isInBlueprintSubRoom(currentLevel)) {
+    clampBlueprintSubRoomCameraForLevel(currentLevel, camera);
+  } else if (currentLevel === LEVEL_IDS.LEVEL3 && level3Config?.origin && level3Config?.size) {
     const camMargin = 0.75;
     const half = level3Config.size / 2;
     const ox = level3Config.origin.x;
@@ -21784,6 +21998,19 @@ function buildLevel3HuntArena() {
   } catch (e) {
     console.error("❌ [LEVEL 3] Failed to create Corner Bosses:", e);
   }
+
+  // Mount Blueprint-driven Zelda Sub-Rooms for Level 3 (static + optional local Owner Control Foundry drafts)
+  syncBlueprintSubRoomsForLevel({
+    levelId: LEVEL_IDS.LEVEL3,
+    scene,
+    parentGroup: level3State.group,
+    origin,
+    loadModel,
+    resolveAssetPath,
+    allowSandboxDrafts: isLocalhost3dEnvironment() || Boolean(godMode)
+  }).catch((bpErr) => {
+    console.error("❌ [LEVEL 3] Failed to mount Blueprint Sub-Room:", bpErr);
+  });
 
   level3State.built = true;
   
@@ -23787,6 +24014,7 @@ function updateLevel3TriggerBlockVisual(delta) {
 
 function updateLevel3(delta) {
   if (!level3State.built || currentLevel !== LEVEL_IDS.LEVEL3) return;
+  if (isInBlueprintSubRoom(LEVEL_IDS.LEVEL3)) return;
   updateLevel3MovingWalls(delta);
   updateLevel3CheeseBossBounce(delta);
   // Level 3 corner boss mythical speaks: proximity-based (within 25 units) - same as Level 1 blue cheese, Level 5 glyphs
@@ -30548,8 +30776,10 @@ function cleanupAllLevels() {
   if (level4State && level4State.group) {
     level4State.group.visible = false;
   }
+  disposeLevel1FountainSanctuary(scene);
   disposeLevel4SecretCave(scene);
   disposeLevel4SlimeChamber(scene);
+  exitAllBlueprintSubRooms({ skySystem });
   if (level5State && level5State.group) {
     level5State.group.visible = false;
   }
@@ -32819,14 +33049,23 @@ function hideLevel3CompletionScreen(clearFlag = true) {
 function handleLevel3Collisions() {
   const origin = level3Config.origin;
   const size = level3Config.size;
-  const floorY = origin.y + PLAYER_RADIUS;
+  const inSubRoom = isInBlueprintSubRoom(LEVEL_IDS.LEVEL3);
+  const floorY = origin.y + (inSubRoom ? 0.12 : 0) + PLAYER_RADIUS;
   const halfSize = size / 2;
   const minX = origin.x - halfSize;
   const maxX = origin.x + halfSize;
   const minZ = origin.z - halfSize;
   const maxZ = origin.z + halfSize;
   
-  if (playerCollider.start.y < floorY) {
+  onGround = false;
+  const distanceToFloor = playerCollider.start.y - floorY;
+  if (distanceToFloor <= 0.08 && playerVelocity.y <= 0) {
+    playerCollider.start.y = floorY;
+    playerCollider.end.y = floorY + PLAYER_HEIGHT;
+    playerVelocity.y = Math.max(0, playerVelocity.y);
+    onGround = true;
+    hasDoubleJumped = false; // Reset double jump when landing
+  } else if (playerCollider.start.y < floorY) {
     playerCollider.start.y = floorY;
     playerCollider.end.y = floorY + PLAYER_HEIGHT;
     playerVelocity.y = 0;
@@ -32856,9 +33095,8 @@ function handleLevel3Collisions() {
     playerVelocity.y = 0;
   }
 
-  // OPTIMIZATION: Only check walls near the player (reduces collision checks by ~80%)
-  // This dramatically improves performance by skipping distant walls
-  if (level3State.movingWalls && level3State.movingWalls.length > 0) {
+  // Skip outdoor Tetris moving-wall collision while inside an enclosed Level 3 Zelda Sub-Room!
+  if (!inSubRoom && level3State.movingWalls && level3State.movingWalls.length > 0) {
     const playerPos = playerCollider.start;
     const collisionCheckRadius = 30; // Only check walls within 30 units of player
     
@@ -37163,6 +37401,14 @@ document.addEventListener("keydown", (event) => {
       return;
     }
   }
+  // 👑 GOD mode hotkeys overview (press H to show/hide)
+  if ((event.key === 'h' || event.key === 'H') && !event.repeat) {
+    if (godMode && checkGodModeAccess()) {
+      toggleGodModeKeysOverview();
+      event.preventDefault();
+      return;
+    }
+  }
   if (event.code === "KeyP" || event.code === "Escape") {
     // Close level selector if open
     if (levelSelectorScreen && document.body.contains(levelSelectorScreen)) {
@@ -37307,9 +37553,24 @@ document.addEventListener("keydown", (event) => {
         }
         console.log("🔑 [DEBUG] E key not repeated, checking conditions...");
 
-        // 1️⃣ CHEST INTERACTION (ALL LEVELS)
+        // 0️⃣ BLUEPRINT ZELDA SUB-ROOMS & ABC GLYPH RIDDLES (ALL LEVELS)
+        {
+          const bpPlayerPos = (playerCollider && playerCollider.start && playerCollider.end)
+            ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
+            : (camera && camera.position ? camera.position : null);
+          if (currentLevel && tryInteractBlueprintSubRoomsForLevel(currentLevel, {
+            playerPos: bpPlayerPos,
+            genesisRuntimeSession,
+            guiSystem,
+            showRiddleRewardNotification
+          })) {
+            break;
+          }
+        }
+
+        // 1️⃣ CHEST INTERACTION (ALL LEVELS — skip outdoor chests while inside a sub-room)
         try {
-          if (chestSystem && typeof chestSystem.tryInteract === "function") {
+          if (chestSystem && typeof chestSystem.tryInteract === "function" && !isInBlueprintSubRoom(currentLevel)) {
             let playerPos = null;
 
             // Prefer camera position
@@ -37406,6 +37667,23 @@ document.addEventListener("keydown", (event) => {
             genesisRuntimeSession,
             guiSystem,
             audioSystem
+          })) {
+            break;
+          }
+        }
+
+        // 6b️⃣ LEVEL 1 WELCOME FOUNTAIN SANCTUARY (LEVEL 1)
+        if (currentLevel === LEVEL_IDS.LEVEL1) {
+          const l1FountainPos = (playerCollider && playerCollider.start && playerCollider.end)
+            ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
+            : (camera && camera.position ? camera.position : null);
+          if (tryInteractLevel1FountainSanctuary({
+            currentLevel,
+            level1LevelId: LEVEL_IDS.LEVEL1,
+            playerPos: l1FountainPos,
+            guiSystem,
+            audioSystem,
+            showRiddleRewardNotification
           })) {
             break;
           }
@@ -38683,11 +38961,73 @@ if (playerControls && !isVRSessionActive()) {
     // Check chest collision for all levels (universal collision check)
     checkChestCollision();
     
+    // Universal Blueprint Sub-Room sync & frame update across Levels 1–6
+    if (currentLevel) {
+      const nowBpSync = performance.now();
+      if (!window._lastBpFoundrySyncAt || nowBpSync - window._lastBpFoundrySyncAt > 1800 || window._lastBpSyncedLevel !== currentLevel) {
+        window._lastBpFoundrySyncAt = nowBpSync;
+        window._lastBpSyncedLevel = currentLevel;
+        const bpLevelMap = {
+          [LEVEL_IDS.LEVEL1]: { group: level1State?.group || null, origin: { x: 60, y: 1, z: 60 }, ready: Boolean(level1State?.built) },
+          [LEVEL_IDS.LEVEL2]: { group: level2State?.group || null, origin: level2Config?.origin, ready: Boolean(level2State?.built) },
+          [LEVEL_IDS.LEVEL3]: { group: level3State?.group || null, origin: level3Config?.origin, ready: Boolean(level3State?.built) },
+          [LEVEL_IDS.LEVEL4]: { group: level4State?.group || null, origin: level4Config?.origin, ready: Boolean(level4State?.built) },
+          [LEVEL_IDS.LEVEL5]: { group: level5State?.group || null, origin: level5State?.spawnPosition || { x: 0, y: 0, z: 0 }, ready: Boolean(level5State?.built) },
+          [LEVEL_IDS.LEVEL6]: { group: level6State?.group || null, origin: level6State?.spawnPosition || { x: 0, y: 0, z: 0 }, ready: Boolean(level6State?.built) }
+        };
+        const bpTarget = bpLevelMap[currentLevel];
+        if (bpTarget && bpTarget.ready && bpTarget.origin && !isInBlueprintSubRoom(currentLevel)) {
+          syncBlueprintSubRoomsForLevel({
+            levelId: currentLevel,
+            scene,
+            parentGroup: bpTarget.group,
+            origin: bpTarget.origin,
+            loadModel,
+            resolveAssetPath,
+            allowSandboxDrafts: isLocalhost3dEnvironment() || Boolean(godMode)
+          });
+        }
+      }
+      updateBlueprintSubRoomsForLevel(currentLevel, {
+        dt: delta,
+        skySystem,
+        playerCollider,
+        playerVelocity,
+        camera,
+        genesisRuntimeSession,
+        guiSystem,
+        getGroundY: (currentLevel === LEVEL_IDS.LEVEL1 && collisionMesh)
+          ? (gx, gz, curY) => {
+              if (!window._bpGroundRaycaster) {
+                window._bpGroundRaycaster = new THREE.Raycaster();
+                window._bpGroundRaycaster.firstHitOnly = true;
+              }
+              window._bpGroundRaycaster.set(
+                new THREE.Vector3(gx, curY + 5.5, gz),
+                new THREE.Vector3(0, -1, 0)
+              );
+              const hits = window._bpGroundRaycaster.intersectObject(collisionMesh, false);
+              return hits && hits.length > 0 ? hits[0].point.y : curY;
+            }
+          : null,
+        applyPlayerDamage: (dmg, src) => {
+          const res = applyGenesisPlayerDamage(dmg, src);
+          if (!res.handled || res.fatal) {
+            showRiddleToast(`💀 Defeated by ${src}! Respawning outside Sub-Room…`, { id: "bp_crypt_ko", duration: 4500 });
+            exitAllBlueprintSubRooms({ skySystem, playerCollider, playerVelocity });
+            syncGenesisRuntimeSession(true);
+          }
+        }
+      });
+    }
+
     if (currentLevel === LEVEL_IDS.LEVEL3) {
-      // Prevent player from walking into moving walls (must run every frame)
-      checkLevel3WallCollision();
-      // Prevent player from walking through corner bosses
-      checkLevel3CornerBossCollision();
+      if (!isInBlueprintSubRoom(LEVEL_IDS.LEVEL3)) {
+        // Prevent player from walking into moving walls (must run every frame)
+        checkLevel3WallCollision();
+        // Prevent player from walking through corner bosses
+        checkLevel3CornerBossCollision();
+      }
     } else if (currentLevel === LEVEL_IDS.LEVEL4) {
       updateLevel4SecretCave({
         delta,
@@ -38726,6 +39066,21 @@ if (playerControls && !isVRSessionActive()) {
     }
     
     if (currentLevel === LEVEL_IDS.LEVEL1) {
+    updateLevel1FountainSanctuary({
+      delta,
+      scene,
+      currentLevel,
+      level1LevelId: LEVEL_IDS.LEVEL1,
+      level1Group: level1State?.group || null,
+      skySystem,
+      playerCollider,
+      playerVelocity,
+      guiSystem,
+      audioSystem
+    });
+    if (isInLevel1FountainSanctuary()) {
+      clampLevel1FountainSanctuaryBounds(playerCollider, camera);
+    }
     // Check bear trap collision (deadly trap)
     if (level1State.bearTrap && !level1State.bearTrapTriggered) {
       checkLevel1BearTrapCollision();
@@ -38989,21 +39344,32 @@ if (chestSystem && currentLevel && !isGamePaused) {
     0.5
   );
 
-  // Update chest system and get nearest interactable chest
-  nearestInteractableChest = chestSystem.update(currentLevel, playerPos, delta);
+  // Update chest system and get nearest interactable chest (skip outdoor chests while inside a sub-room)
+  nearestInteractableChest = isInBlueprintSubRoom(currentLevel)
+    ? null
+    : chestSystem.update(currentLevel, playerPos, delta);
 
-  // Show/hide interaction prompt based on nearest chest or Level 3 corner boss
+  // Show/hide interaction prompt based on nearest chest, Blueprint Sub-Room/Glyphs, or Level 3 corner boss
   if (guiSystem) {
     let desiredVisible = false;
     let desiredMessage = null;
+    const blueprintPrompt = getBlueprintSubRoomPromptForLevel(currentLevel, {
+      playerPos,
+      genesisRuntimeSession
+    });
 
     if (nearestInteractableChest && !nearestInteractableChest.opened) {
       // Chest in range → takes priority
       desiredVisible = true;
       desiredMessage = "Press [E] to Open";
       nearestInteractableBoss = null;
+    } else if (blueprintPrompt) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = blueprintPrompt;
     } else if (
       currentLevel === LEVEL_IDS.LEVEL3 &&
+      !isInBlueprintSubRoom(LEVEL_IDS.LEVEL3) &&
       typeof updateLevel3InteractableBoss === "function"
     ) {
       // Level 3 corner bosses: E-key toaster (same as Level 1 blue cheese, Level 4/5 glyphs)
@@ -39027,6 +39393,21 @@ if (chestSystem && currentLevel && !isGamePaused) {
       nearestInteractableBoss = null;
       desiredVisible = true;
       desiredMessage = "Press [E] to Inspect Blue Cheese";
+    } else if (
+      currentLevel === LEVEL_IDS.LEVEL1 &&
+      getLevel1FountainSanctuaryPrompt({
+        currentLevel,
+        level1LevelId: LEVEL_IDS.LEVEL1,
+        playerPos
+      })
+    ) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = getLevel1FountainSanctuaryPrompt({
+        currentLevel,
+        level1LevelId: LEVEL_IDS.LEVEL1,
+        playerPos
+      });
     } else if (
       currentLevel === LEVEL_IDS.LEVEL5 &&
       isNearLevel5GoldGlyph({
@@ -45712,7 +46093,7 @@ function checkLevel1BearTrapCollision() {
 // - Chests: Push-away AND reward interaction (dual behavior)
 //
 function checkChestCollision() {
-  if (!chestSystem) {
+  if (!chestSystem || isInBlueprintSubRoom(currentLevel) || isInLevel1FountainSanctuary() || isInLevel4SecretCave() || isInLevel4SlimeChamber()) {
     return;
   }
   

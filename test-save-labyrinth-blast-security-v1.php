@@ -85,9 +85,9 @@ labyrinth_test_assert(
 labyrinth_test_assert(
     str_contains(
         $source,
-        'LABYRINTH_MAX_DSP_REWARD = 5000'
+        'LABYRINTH_MAX_DSP_REWARD = 10000'
     ),
-    'Labyrinth maximum reward remains 5000'
+    'Labyrinth maximum reward extended to 10000'
 );
 
 labyrinth_test_assert(
@@ -195,15 +195,15 @@ labyrinth_test_assert(
 labyrinth_test_assert(
     str_contains(
         $source,
-        'beginTransaction()'
+        'narrrfs_sqlite_begin_immediate('
     ) &&
     str_contains(
         $source,
-        'commit()'
+        'narrrfs_sqlite_commit('
     ) &&
     str_contains(
         $source,
-        'rollBack()'
+        'narrrfs_sqlite_rollback('
     ),
     'all writes use transactional safety'
 );

@@ -150,18 +150,36 @@ try {
             ];
         }
 
-        $currentStmt = $db->prepare("
-            SELECT
-    discord_id,
-    MAX(discord_name) as discord_name,
-    MAX(score) as score,
-    MIN(timestamp) as timestamp
-FROM tbl_tetris_scores
-WHERE game = ? AND season = ?
-GROUP BY discord_id
-ORDER BY score DESC, timestamp ASC
-LIMIT 10
-        ");
+        // Labyrinth ties are ordered by the first run that reached the score.
+        // Other arcade games keep their established ranking behavior.
+        if ($game === 'labyrinth_blast') {
+            $currentStmt = $db->prepare("
+                WITH ranked_runs AS (
+                    SELECT id, discord_id, discord_name, score, timestamp,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY discord_id
+                            ORDER BY score DESC, timestamp ASC, id ASC
+                        ) AS rn
+                    FROM tbl_tetris_scores
+                    WHERE game = ? AND season = ?
+                )
+                SELECT discord_id, discord_name, score, timestamp
+                FROM ranked_runs
+                WHERE rn = 1
+                ORDER BY score DESC, timestamp ASC, id ASC
+                LIMIT 10
+            ");
+        } else {
+            $currentStmt = $db->prepare("
+                SELECT discord_id, MAX(discord_name) AS discord_name,
+                    MAX(score) AS score, MIN(timestamp) AS timestamp
+                FROM tbl_tetris_scores
+                WHERE game = ? AND season = ?
+                GROUP BY discord_id
+                ORDER BY score DESC, timestamp ASC
+                LIMIT 10
+            ");
+        }
         $currentStmt->execute([$game, $currentSeason]);
         $currentLeaderboard = $currentStmt->fetchAll(PDO::FETCH_ASSOC);
 

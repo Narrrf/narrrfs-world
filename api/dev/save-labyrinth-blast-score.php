@@ -36,9 +36,9 @@ const LABYRINTH_GAME_SOURCE = 'game_reward';
 const LABYRINTH_GAME_NAME = 'Labyrinth Blast';
 
 const LABYRINTH_CONVERSION_RATE = 10;
-const LABYRINTH_MAX_DSP_REWARD = 5000;
-const LABYRINTH_MAX_RAW_SCORE = 250000;
-const LABYRINTH_MAX_LEVEL = 100;
+const LABYRINTH_MAX_DSP_REWARD = 10000;
+const LABYRINTH_MAX_RAW_SCORE = 1000000;
+const LABYRINTH_MAX_LEVEL = 250;
 const LABYRINTH_MAX_DURATION_SECONDS = 86400;
 const LABYRINTH_MAX_REQUEST_BYTES = 8192;
 const LABYRINTH_REPLAY_WINDOW_SECONDS = 30;
@@ -132,7 +132,7 @@ function labyrinth_role_bonus(array $roles): array
  *
  * floor(raw score × server role multiplier / 10)
  *
- * Reward stays between 1 and 5000 DSPOINC for an accepted positive run.
+ * Reward is capped by LABYRINTH_MAX_DSP_REWARD for an accepted positive run.
  */
 function labyrinth_calculate_reward(
     int $rawScore,
@@ -241,6 +241,8 @@ if (
  * There is deliberately no Host-based localhost authentication fallback.
  */
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/start-labyrinth-blast-run.php';
 
 $sessionDiscordId = trim(
     (string)($_SESSION['discord_id'] ?? '')
@@ -502,6 +504,18 @@ if (
     ]);
 }
 
+$runToken = strtolower(trim(
+    (string)($request['run_token'] ?? '')
+));
+
+if (!preg_match('/\A[a-f0-9]{48}\z/', $runToken)) {
+    labyrinth_response(400, [
+        'success' => false,
+        'code' => 'missing_run_token',
+        'error' => 'A valid Labyrinth Blast run token is required.',
+    ]);
+}
+
 
 $dbPath = __DIR__
     . '/../../db/narrrf_world.sqlite';
@@ -532,9 +546,19 @@ try {
         ]
     );
 
-    $db->exec(
-        'PRAGMA busy_timeout = 5000'
-    );
+    // Serialize the run-token verification, season, roles, duplicate check and reward writes together.
+    narrrfs_sqlite_begin_immediate($db);
+
+    $nowTs = time();
+    $tokenCheck = labyrinth_verify_run_token($db, $sessionDiscordId, $runToken, $rawScore, $level, $nowTs, $character);
+    if (($tokenCheck['ok'] ?? false) !== true) {
+        narrrfs_sqlite_rollback($db);
+        labyrinth_response((int)($tokenCheck['status'] ?? 403), [
+            'success' => false,
+            'code' => (string)($tokenCheck['code'] ?? 'invalid_run_token'),
+            'error' => (string)($tokenCheck['error'] ?? 'Run token verification failed.'),
+        ]);
+    }
 
 
     /*
@@ -635,8 +659,19 @@ try {
     }
 
 
-    $db->beginTransaction();
 
+
+    /*
+     * Atomically consume the single-use run token before writing any reward.
+     */
+    if (!labyrinth_consume_run_token($db, $sessionDiscordId, $runToken, $rawScore, $nowTs)) {
+        narrrfs_sqlite_rollback($db);
+        labyrinth_response(409, [
+            'success' => false,
+            'code' => 'run_token_already_used',
+            'error' => 'This Labyrinth Blast run token has already been used.',
+        ]);
+    }
 
     /*
      * Prevent an immediate exact replay from issuing a second reward.
@@ -701,7 +736,7 @@ try {
         $existingAuditId =
             $auditStmt->fetchColumn();
 
-        $db->commit();
+        narrrfs_sqlite_commit($db);
 
         if ($existingAuditId === false) {
             labyrinth_response(409, [
@@ -831,7 +866,7 @@ try {
     ]);
 
 
-    $db->commit();
+    narrrfs_sqlite_commit($db);
 
 
     labyrinth_response(200, [
@@ -865,9 +900,9 @@ try {
     if (
         isset($db) &&
         $db instanceof PDO &&
-        $db->inTransaction()
+        narrrfs_sqlite_in_transaction($db)
     ) {
-        $db->rollBack();
+        narrrfs_sqlite_rollback($db);
     }
 
     error_log(
