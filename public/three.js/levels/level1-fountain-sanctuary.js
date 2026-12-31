@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CUSTOM_SUBROOM_REGIONS } from "../systems/world-coordinate-registry.js?v=2026-12-30-coord-v1";
+import { createTutorialLessonController } from "../systems/tutorial-lesson-modal.js?v=2026-12-30-lessons-v1";
 
 /**
  * Level 1 Extra Push-Block Door & Double-Size Welcome Fountain Sanctuary.
@@ -460,159 +461,66 @@ function buildSanctuaryRoom(scene) {
   state.roomGroup = grp;
 }
 
+let fountainActionCtx = null;
+const fountainLessonModal = createTutorialLessonController({
+  id: "level1FountainTutorialOverlay",
+  extraAction: {
+    label: "✨ Claim #62 · Gold (or 50k dSPOINC)",
+    isVisible: () => !state.claimed,
+    onClick: async (ui) => {
+      if (!fountainActionCtx || state.claiming) return;
+      state.claiming = true;
+      ui.setBusy(true);
+      ui.setStatus("⏳ Contacting Narrrfs World vault…");
+      try {
+        const res = await fetch("/api/user/claim-level1-fountain-reward.php", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (!res.ok || data.success !== true) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        state.claimed = true;
+        playSound(fountainActionCtx.audioSystem, "unlock");
+        if (data.already_claimed) {
+          ui.setStatus("✅ " + (data.message || "Already claimed!"));
+          showToast(fountainActionCtx.guiSystem, "⛲ " + (data.message || "You already claimed the Welcome Fountain blessing!"), "l1_fountain_claimed", 6500);
+        } else if (data.reward_type === "genetic_item") {
+          ui.setStatus("🧬 " + data.message);
+          if (typeof fountainActionCtx.showRiddleRewardNotification === "function") {
+            fountainActionCtx.showRiddleRewardNotification(0, 1.0, false, "🧬 Genetic Item Drop: #62 · Gold!");
+          }
+          showToast(fountainActionCtx.guiSystem, data.message, "l1_fountain_gold_drop", 8000);
+        } else {
+          const amt = Number(data.dspoinc_awarded || 50000);
+          ui.setStatus("💰 " + data.message);
+          if (typeof fountainActionCtx.showRiddleRewardNotification === "function") {
+            fountainActionCtx.showRiddleRewardNotification(amt, 1.0, false, "💰 2× #62 Gold Owned → +50,000 dSPOINC Compensation!");
+          }
+          showToast(fountainActionCtx.guiSystem, data.message, "l1_fountain_50k", 8000);
+        }
+        ui.hideAction();
+        ui.setCloseLabel("✅ Done — Back to Sanctuary");
+      } catch (err) {
+        ui.setStatus("⚠️ " + (err.message || "Please sign in with Discord to claim."));
+        ui.setBusy(false);
+      } finally {
+        state.claiming = false;
+      }
+    }
+  }
+});
+
 function closeTutorialOverlay() {
-  state.tutorialOpen = false;
-  if (state.tutorialOverlay) {
-    state.tutorialOverlay.style.display = "none";
-    state.tutorialOverlay.hidden = true;
-  }
-}
-
-async function claimFountainReward(guiSystem, audioSystem, showRiddleRewardNotification) {
-  if (state.claiming) return;
-  state.claiming = true;
-  const btn = state.tutorialOverlay?.querySelector("[data-fountain-claim]");
-  const statusEl = state.tutorialOverlay?.querySelector("[data-fountain-status]");
-  if (btn) btn.disabled = true;
-  if (statusEl) statusEl.textContent = "⏳ Contacting Narrrfs World vault…";
-
-  try {
-    const res = await fetch("/api/user/claim-level1-fountain-reward.php", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({})
-    });
-    const data = await res.json();
-    if (!res.ok || data.success !== true) {
-      throw new Error(data.error || `HTTP ${res.status}`);
-    }
-
-    state.claimed = true;
-    playSound(audioSystem, "unlock");
-
-    if (data.already_claimed) {
-      if (statusEl) statusEl.textContent = "✅ " + (data.message || "Already claimed!");
-      showToast(guiSystem, "⛲ " + (data.message || "You already claimed the Welcome Fountain blessing!"), "l1_fountain_claimed", 6500);
-    } else if (data.reward_type === "genetic_item") {
-      if (statusEl) statusEl.textContent = "🧬 " + data.message;
-      if (typeof showRiddleRewardNotification === "function") {
-        showRiddleRewardNotification(0, 1.0, false, "🧬 Genetic Item Drop: #62 · Gold!");
-      }
-      showToast(guiSystem, data.message, "l1_fountain_gold_drop", 8000);
-    } else {
-      const amt = Number(data.dspoinc_awarded || 50000);
-      if (statusEl) statusEl.textContent = "💰 " + data.message;
-      if (typeof showRiddleRewardNotification === "function") {
-        showRiddleRewardNotification(amt, 1.0, false, "💰 2× #62 Gold Owned → +50,000 dSPOINC Compensation!");
-      }
-      showToast(guiSystem, data.message, "l1_fountain_50k", 8000);
-    }
-    if (btn) btn.style.display = "none";
-    const closeEl = state.tutorialOverlay?.querySelector("[data-fountain-close]");
-    if (closeEl) closeEl.textContent = "✅ Done — Back to Sanctuary";
-  } catch (err) {
-    if (statusEl) statusEl.textContent = "⚠️ " + (err.message || "Please sign in with Discord to claim.");
-    if (btn) btn.disabled = false;
-  } finally {
-    state.claiming = false;
-  }
+  fountainLessonModal.close();
 }
 
 function renderTutorialOverlay(guiSystem, audioSystem, showRiddleRewardNotification) {
-  if (typeof document === "undefined") return;
-  if (!state.tutorialOverlay) {
-    const wrap = document.createElement("div");
-    wrap.id = "level1FountainTutorialOverlay";
-    wrap.style.cssText = [
-      "position:fixed",
-      "inset:0",
-      "display:flex",
-      "align-items:center",
-      "justify-content:center",
-      "background:rgba(4,8,20,0.72)",
-      "z-index:10050",
-      "padding:16px"
-    ].join(";");
-    const card = document.createElement("div");
-    card.style.cssText = [
-      "width:min(520px, 100%)",
-      "background:linear-gradient(160deg,#0f172a,#1e293b)",
-      "border:2px solid #facc15",
-      "border-radius:16px",
-      "padding:22px",
-      "color:#f8fafc",
-      "font-family:system-ui,-apple-system,sans-serif",
-      "box-shadow:0 20px 50px rgba(0,0,0,0.55)"
-    ].join(";");
-
-    const badge = document.createElement("div");
-    badge.setAttribute("data-fountain-badge", "1");
-    badge.style.cssText = "font-size:12px;font-weight:700;letter-spacing:.08em;color:#facc15;margin-bottom:6px;";
-
-    const title = document.createElement("h2");
-    title.setAttribute("data-fountain-title", "1");
-    title.style.cssText = "margin:0 0 10px;font-size:20px;color:#fef08a;";
-
-    const body = document.createElement("p");
-    body.setAttribute("data-fountain-body", "1");
-    body.style.cssText = "margin:0 0 14px;font-size:14.5px;line-height:1.55;color:#cbd5e1;";
-
-    const status = document.createElement("p");
-    status.setAttribute("data-fountain-status", "1");
-    status.style.cssText = "margin:0 0 14px;font-size:13.5px;color:#7dd3fc;min-height:20px;";
-
-    const btnRow = document.createElement("div");
-    btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;";
-
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.setAttribute("data-fountain-close", "1");
-    closeBtn.textContent = "Close";
-    closeBtn.style.cssText = "padding:9px 14px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;font-weight:600;";
-    closeBtn.addEventListener("click", closeTutorialOverlay);
-    wrap.addEventListener("click", (ev) => {
-      if (ev.target === wrap) closeTutorialOverlay();
-    });
-
-    const nextBtn = document.createElement("button");
-    nextBtn.type = "button";
-    nextBtn.setAttribute("data-fountain-next", "1");
-    nextBtn.style.cssText = "padding:9px 16px;border-radius:8px;border:0;background:#38bdf8;color:#082f49;cursor:pointer;font-weight:700;";
-    nextBtn.addEventListener("click", () => {
-      if (state.tutorialStep < TUTORIAL_STEPS.length - 1) {
-        state.tutorialStep += 1;
-        renderTutorialOverlay(guiSystem, audioSystem, showRiddleRewardNotification);
-      }
-    });
-
-    const claimBtn = document.createElement("button");
-    claimBtn.type = "button";
-    claimBtn.setAttribute("data-fountain-claim", "1");
-    claimBtn.textContent = "✨ Claim #62 · Gold (or 50k dSPOINC)";
-    claimBtn.style.cssText = "padding:9px 16px;border-radius:8px;border:0;background:#facc15;color:#111827;cursor:pointer;font-weight:800;";
-    claimBtn.addEventListener("click", () => claimFountainReward(guiSystem, audioSystem, showRiddleRewardNotification));
-
-    btnRow.append(closeBtn, nextBtn, claimBtn);
-    card.append(badge, title, body, status, btnRow);
-    wrap.appendChild(card);
-    document.body.appendChild(wrap);
-    state.tutorialOverlay = wrap;
-  }
-
-  const step = TUTORIAL_STEPS[state.tutorialStep] || TUTORIAL_STEPS[0];
-  state.tutorialOverlay.querySelector("[data-fountain-badge]").textContent = step.badge;
-  state.tutorialOverlay.querySelector("[data-fountain-title]").textContent = step.title;
-  state.tutorialOverlay.querySelector("[data-fountain-body]").textContent = step.body;
-  const nextBtn = state.tutorialOverlay.querySelector("[data-fountain-next]");
-  const claimBtn = state.tutorialOverlay.querySelector("[data-fountain-claim]");
-  const isLast = state.tutorialStep >= TUTORIAL_STEPS.length - 1;
-  nextBtn.style.display = isLast ? "none" : "inline-block";
-  nextBtn.textContent = `Next (${state.tutorialStep + 1}/${TUTORIAL_STEPS.length}) →`;
-  claimBtn.style.display = (isLast && !state.claimed) ? "inline-block" : "none";
-  state.tutorialOverlay.style.display = "flex";
-  state.tutorialOverlay.hidden = false;
-  state.tutorialOpen = true;
+  fountainActionCtx = { guiSystem, audioSystem, showRiddleRewardNotification };
+  fountainLessonModal.open(TUTORIAL_STEPS);
 }
 
 export function isInLevel1FountainSanctuary() {
@@ -855,11 +763,7 @@ export function enterLevel1FountainSanctuaryDirectly({
 }
 
 export function disposeLevel1FountainSanctuary(scene) {
-  closeTutorialOverlay();
-  if (state.tutorialOverlay && state.tutorialOverlay.parentNode) {
-    state.tutorialOverlay.parentNode.removeChild(state.tutorialOverlay);
-  }
-  state.tutorialOverlay = null;
+  fountainLessonModal.dispose();
   if (state.outdoorGroup && state.outdoorGroup.parent) {
     state.outdoorGroup.parent.remove(state.outdoorGroup);
   }

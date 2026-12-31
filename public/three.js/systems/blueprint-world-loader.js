@@ -766,7 +766,7 @@ export class BlueprintSubRoomController {
     return null;
   }
 
-  tryInteract({ playerPos, genesisRuntimeSession, guiSystem, showRiddleRewardNotification }) {
+  tryInteract({ playerPos, genesisRuntimeSession, guiSystem, showRiddleRewardNotification, onGateUnlocked }) {
     if (!playerPos || this.transitioning) return false;
     const profile = genesisRuntimeSession?.profile || null;
 
@@ -832,6 +832,9 @@ export class BlueprintSubRoomController {
         `${this.bp.id}_gate_exec`,
         7000
       );
+      if (typeof onGateUnlocked === "function") {
+        onGateUnlocked({ controller: this, blueprint: this.bp, parentLevelId: this.parentLevelId });
+      }
       return true;
     }
 

@@ -496,6 +496,7 @@ export class WeaponSystem {
 
     // State getters (from config)
     this.getCurrentLevel = config.getCurrentLevel || (() => null);
+    this.canAccessWeaponSlot = config.canAccessWeaponSlot || (() => ({ allowed: true, requiredLabel: null }));
     this.getLevel4State = config.getLevel4State || (() => ({}));
     this.getLevel4RiddleState = config.getLevel4RiddleState || (() => ({}));
     this.getLevel5State = config.getLevel5State || (() => ({})); // Level 5 state getter (January 11, 2026)
@@ -577,6 +578,7 @@ export class WeaponSystem {
    */
   async loadWeapon(slotNumber = null, weaponPath = null, preloadOnly = false) {
     const targetSlot = slotNumber || this.currentSlot;
+    if (this.getCurrentLevel() === "LEVEL4" && !this.canAccessWeaponSlot(targetSlot).allowed) return null;
     
     // Validate slot
     if (!this.weaponSlots[targetSlot]) {
@@ -1050,6 +1052,12 @@ export class WeaponSystem {
       return;
     }
 
+    const slotAccess = this.canAccessWeaponSlot(slotNumber);
+    if (slotAccess && slotAccess.allowed === false) {
+      console.log(`🔒 [WEAPON] Slot ${slotNumber} locked (requires ${slotAccess.requiredLabel || "ownership"})`);
+      return;
+    }
+
     // Don't switch if already on this slot
     if (this.currentSlot === slotNumber && this.weaponViewmodel && this.camera.children.includes(this.weaponViewmodel)) {
       console.log("🔫 [WEAPON] Already using weapon slot", slotNumber);
@@ -1159,6 +1167,7 @@ export class WeaponSystem {
    */
   fire() {
     const currentLevel = this.getCurrentLevel();
+    if (currentLevel === "LEVEL4" && !this.canAccessWeaponSlot(this.currentSlot).allowed) return;
 
     // 🔫 Only log when weapon fire debug is enabled
     if (

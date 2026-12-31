@@ -4451,6 +4451,19 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
   // LEVEL 4 HUD (Progress HUD and Hit Indicator)
   // ========================================
   
+  _positionBelowZeldaHud(el, fallbackTop = 70, leftPx = 14) {
+    if (!el) return;
+    let topPx = fallbackTop;
+    if (this.zeldaPlayerHud && this.zeldaPlayerHud.style.display !== "none") {
+      const rect = this.zeldaPlayerHud.getBoundingClientRect();
+      if (rect && rect.bottom > 0) {
+        topPx = Math.round(rect.bottom + 10);
+      }
+    }
+    el.style.top = `${topPx}px`;
+    el.style.left = `${leftPx}px`;
+  }
+
   /**
    * Create Level 4 progress HUD
    */
@@ -4462,7 +4475,7 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     this.level4ProgressHUD = document.createElement("div");
     this.level4ProgressHUD.id = "level4ProgressHUD";
     Object.assign(this.level4ProgressHUD.style, {
-      position: "fixed", top: "70px", left: "20px", // Moved to top-left (below FPS counter) to avoid blocking center view (January 4, 2026)
+      position: "fixed", top: "200px", left: "14px",
       background: "rgba(5, 7, 16, 0.85)", border: "2px solid rgba(139, 92, 246, 0.5)", borderRadius: "12px",
       padding: "10px 16px", zIndex: "1000", color: "#fef3c7", fontFamily: "Montserrat, Arial, sans-serif",
       fontSize: "14px", fontWeight: "600", textAlign: "left", boxShadow: "0 4px 16px rgba(0, 0, 0, 0.5)",
@@ -4470,6 +4483,7 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
       display: "none" // Hidden until Step 1 starts
     });
     this.container.appendChild(this.level4ProgressHUD);
+    this._positionBelowZeldaHud(this.level4ProgressHUD, 70, 14);
     this.updateLevel4ProgressHUD();
   }
   
@@ -4492,6 +4506,7 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     if (!this.level4ProgressHUD) {
       this.createLevel4ProgressHUD();
     }
+    this._positionBelowZeldaHud(this.level4ProgressHUD, 70, 14);
     
     const level4RiddleState = this.config.getLevel4RiddleState();
     const level4State = this.config.getLevel4State();
@@ -4573,25 +4588,37 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
       `;
       this.level4ProgressHUD.style.display = "block";
     } else if (level4RiddleState.step2Active) {
-      // Monster waves progress
-      const LEVEL4_TOTAL_MONSTERS = this.config.getLevel4TotalMonsters ? this.config.getLevel4TotalMonsters() : 15;
-      const LEVEL4_MONSTER_WAVES_COUNT = this.config.getLevel4MonsterWavesCount ? this.config.getLevel4MonsterWavesCount() : 4;
+      // Multi-Plate Arena & Smart AI waves progress
+      const LEVEL4_TOTAL_MONSTERS = this.config.getLevel4TotalMonsters ? this.config.getLevel4TotalMonsters() : 24;
+      const LEVEL4_MONSTER_WAVES_COUNT = this.config.getLevel4MonsterWavesCount ? this.config.getLevel4MonsterWavesCount() : 7;
       const LEVEL4_MONSTERS_PER_WAVE = this.config.getLevel4MonstersPerWave ? this.config.getLevel4MonstersPerWave() : 3;
       
       const progress = level4RiddleState.monstersDefeated;
       const total = LEVEL4_TOTAL_MONSTERS;
       const percentage = Math.floor((progress / total) * 100);
-      
+      const currentPlate = level4RiddleState.currentPlate || 1;
+      const isAwaitingPlate = Boolean(level4RiddleState.awaitingPlateActivation);
       const isFinalWave = level4RiddleState.currentMonsterWave > LEVEL4_MONSTER_WAVES_COUNT;
-      const waveText = isFinalWave ? "FINAL BOSS WAVE" : `Monster Wave ${level4RiddleState.currentMonsterWave}/${LEVEL4_MONSTER_WAVES_COUNT + 1}`;
       const monstersInWave = level4RiddleState.monstersInCurrentWave;
       const monstersNeededForWave = LEVEL4_MONSTERS_PER_WAVE;
-      
-      const colorHex = isFinalWave ? "#ff0000" : "#ff3300";
+
+      let headerHtml = "";
+      let subHtml = "";
+      if (isAwaitingPlate) {
+        const plateName = level4RiddleState.activePlateName || `Arena Plate ${currentPlate}`;
+        const distM = typeof level4RiddleState.nextPlateDistanceM === "number" ? ` · ${Math.round(level4RiddleState.nextPlateDistanceM)}m` : "";
+        headerHtml = `<div style="font-size: 13px; color: #facc15; margin-bottom: 3px; font-weight: bold;">🧭 FIND PLATE ${currentPlate}/4</div>`;
+        subHtml = `<div style="font-size: 11px; color: #fde68a; margin-bottom: 3px;">${plateName}${distM} (Follow Golden Beacon)</div>`;
+      } else {
+        const waveText = isFinalWave ? "FINAL BOSS WAVE" : `Wave ${level4RiddleState.currentMonsterWave}/${LEVEL4_MONSTER_WAVES_COUNT + 1}`;
+        const colorHex = isFinalWave ? "#ff0000" : "#ff5533";
+        headerHtml = `<div style="font-size: 13px; color: ${colorHex}; margin-bottom: 3px; font-weight: bold;">⚔️ PLATE ${currentPlate}/4 · ${waveText} (AI Tier ${currentPlate})</div>`;
+        subHtml = `<div style="font-size: 11px; color: rgba(255,255,255,0.82); margin-bottom: 3px;">Wave Progress: ${monstersInWave}/${monstersNeededForWave}</div>`;
+      }
       
       this.level4ProgressHUD.innerHTML = `
-        <div style="font-size: 13px; color: ${colorHex}; margin-bottom: 3px; font-weight: bold;">${waveText}</div>
-        <div style="font-size: 11px; color: rgba(255,255,255,0.8); margin-bottom: 3px;">Wave Progress: ${monstersInWave}/${monstersNeededForWave}</div>
+        ${headerHtml}
+        ${subHtml}
         <div style="font-size: 14px; margin-bottom: 5px; font-weight: 600;">🐉 Monsters Defeated: ${progress}/${total} (${percentage}%)</div>
         <div style="font-size: 12px; color: rgba(255,224,102,0.9); border-top: 1px solid rgba(255,224,102,0.3); padding-top: 6px; margin-top: 6px;">
           <div style="margin-bottom: 2px;">Weapon: <span style="color: #ffe066; font-weight: bold;">${weaponName}</span> (Slot ${currentSlot})</div>
@@ -5062,6 +5089,9 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     if (this.zeldaPlayerHud && this.zeldaHudState) {
       this.zeldaPlayerHud.style.display = "flex";
     }
+    if (this.level4ProgressHUD && this.level4ProgressHUD.style.display !== "none") {
+      this._positionBelowZeldaHud(this.level4ProgressHUD, 70, 14);
+    }
   }
 
   hideZeldaPlayerHud() {
@@ -5084,6 +5114,8 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
     const currentHp = Math.max(0, Math.round(hudState.currentHp ?? 100));
     const maxHp = Math.max(20, Math.round(hudState.maxHp ?? 100));
     const totalHearts = Math.max(1, Math.ceil(maxHp / 20));
+    const visibleHearts = Math.min(10, totalHearts);
+    const hpLevel = Math.max(1, Math.round(hudState?.modifiers?.hpLevel ?? hudState?.abilityMap?.HP ?? 1));
     const mouseName = hudState.mouseName || `Mouse #${hudState.tokenId || "?"}`;
     const mousepower = hudState.mousepower ?? 100;
 
@@ -5096,11 +5128,22 @@ const controlsBtn = this._createCompletionButton("Controls", () => {
 
     if (heartsRow) {
       let heartsHtml = "";
-      for (let i = 0; i < totalHearts; i += 1) {
+      for (let i = 0; i < visibleHearts; i += 1) {
         const heartStart = i * 20;
         const hpInHeart = Math.max(0, Math.min(20, currentHp - heartStart));
         const fill = hpInHeart >= 15 ? "full" : hpInHeart >= 5 ? "half" : "empty";
         heartsHtml += this._buildZeldaHeartSvg(fill);
+      }
+      if (totalHearts > 10) {
+        const bonusHeartsTotal = totalHearts - 10;
+        const bonusHpCurrent = Math.max(0, currentHp - 200);
+        const bonusHeartsActive = Math.ceil(bonusHpCurrent / 20);
+        const bonusText = bonusHeartsActive < bonusHeartsTotal
+          ? `+${bonusHeartsActive}/${bonusHeartsTotal} ❤️ · HP Lv${hpLevel}`
+          : `+${bonusHeartsTotal} ❤️ · HP Lv${hpLevel}`;
+        heartsHtml += `<span title="Genesis HP Ability Lv ${hpLevel}: ${maxHp} Max HP (${totalHearts} Hearts)" style="display:inline-flex;align-items:center;margin-left:5px;padding:1px 7px;border-radius:999px;background:rgba(255,215,0,0.16);border:1px solid rgba(255,215,0,0.45);color:#ffe57f;font-size:11px;font-weight:800;letter-spacing:0.3px;line-height:1.3;white-space:nowrap;">${bonusText}</span>`;
+      } else if (hpLevel > 1 || totalHearts > 5) {
+        heartsHtml += `<span title="Genesis HP Ability Lv ${hpLevel}: ${maxHp} Max HP (${totalHearts} Hearts)" style="display:inline-flex;align-items:center;margin-left:5px;padding:1px 6px;border-radius:999px;background:rgba(255,215,0,0.12);border:1px solid rgba(255,215,0,0.35);color:#ffe57f;font-size:11px;font-weight:700;letter-spacing:0.3px;line-height:1.3;white-space:nowrap;">+HP Lv${hpLevel}</span>`;
       }
       heartsRow.innerHTML = heartsHtml;
     }
