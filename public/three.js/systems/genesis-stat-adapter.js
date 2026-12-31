@@ -148,9 +148,22 @@ export function computeGenesisLoadoutProfile(snapshot, equippedKeys = [], levelP
     else equippedAttackLevels += item.currentLevel;
   }
 
-  // Classic Zelda scaling: 1 full heart = 20 HP, base 5 hearts (100 HP), capped at 10 hearts (200 HP)
-  const hpBonus = Math.min(80, Math.max(0, abilityMap.HP - 1) * 8 + traitDefenseLevels * 2 + equippedDefenseLevels * 4);
-  const maxHp = Math.min(200, 100 + hpBonus);
+  // Balanced Zelda HP scaling:
+  // - Base: 5 hearts (100 HP) for Free-to-Play or HP Lv 1
+  // - Smooth diminishing returns across HP Lv 2..100+ so every tier matters:
+  //     Lv 2..10: +5 HP/lv (+45), Lv 11..30: +3 HP/lv (+60), Lv 31..60: +2 HP/lv (+60), Lv 61..100: +1 HP/lv (+40)
+  // - Plus Outfit trait defense (+1.5/lv) & equipped defense relics (+3/lv), capped at 360 HP (18 hearts)
+  const hpExtraLevels = Math.max(0, abilityMap.HP - 1);
+  const hpAbilityBonus =
+    Math.min(9, hpExtraLevels) * 5 +
+    Math.min(20, Math.max(0, hpExtraLevels - 9)) * 3 +
+    Math.min(30, Math.max(0, hpExtraLevels - 29)) * 2 +
+    Math.min(40, Math.max(0, hpExtraLevels - 59)) * 1;
+  const hpBonus = Math.min(
+    260,
+    Math.round(hpAbilityBonus + traitDefenseLevels * 1.5 + equippedDefenseLevels * 3)
+  );
+  const maxHp = Math.min(360, 100 + hpBonus);
   const heartCount = Math.ceil(maxHp / 20);
 
   const defenseReduction = Math.min(
@@ -190,6 +203,7 @@ export function computeGenesisLoadoutProfile(snapshot, equippedKeys = [], levelP
     modifiers: {
       maxHp,
       heartCount,
+      hpLevel: abilityMap.HP,
       defenseReduction: Number(defenseReduction.toFixed(2)),
       attackMultiplier,
       speedMultiplier,

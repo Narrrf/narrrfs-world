@@ -286,8 +286,8 @@ import { VRInputProvider } from "./vr-input-provider.js";
 import { VRUIRaycaster } from "./vr-ui-raycaster.js"; // ✅ VR UI interaction system (January 20, 2026)
 import { PlayerModel } from "./player-model.js?v=2026-12-27-narrrf-v2-test";
 import { initUe5ProceduralAnimator, updateUe5ProceduralAnimator, triggerUe5InteractAnimation, resetUe5AnimatorPose } from "./systems/ue5-procedural-animator.js?v=2026-12-27-narrrf-v2-anim-v32";
-import { GUISystem } from "./gui-system.js?v=2026-12-28-sublevels-v1";
-import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js?v=2026-12-27-magic-trial-v1";
+import { GUISystem } from "./gui-system.js?v=2026-12-30-l4-plates-v1";
+import { computeGenesisLoadoutProfile } from "./systems/genesis-stat-adapter.js?v=2026-12-30-hp-v1";
 import { isNearLevel1BlueCheese, tryInteractLevel1BlueCheese, resetLevel1BlueCheeseInteraction } from "./systems/level1-blue-cheese-interaction.js?v=2026-12-26-blue-cheese-v2";
 import { isNearLevel5GoldGlyph, tryInteractLevel5GoldGlyph, resetLevel5GoldGlyphInteraction } from "./systems/level5-gold-glyph-interaction.js?v=2026-12-26-gold-glyph-v1";
 import { getLevel4MagicStaffTrialPrompt, tryInteractLevel4MagicStaffTrial, resetLevel4MagicStaffTrial } from "./systems/level4-magic-staff-trial.js?v=2026-12-27-4boss-clean-v1";
@@ -302,7 +302,46 @@ import {
   enterLevel1FountainSanctuaryDirectly,
   disposeLevel1FountainSanctuary,
   isInLevel1FountainSanctuary
-} from "./levels/level1-fountain-sanctuary.js?v=2026-12-29-fountain-v1";
+} from "./levels/level1-fountain-sanctuary.js?v=2026-12-30-lessons-v1";
+import {
+  isWallClimbMastered,
+  isWallClimbAllowedForLevel,
+  isLevel5ClimbableTowerPoint,
+  updateLevel5ClimbTrial,
+  getLevel5ClimbTrialPrompt,
+  tryInteractLevel5ClimbTrial
+} from "./levels/level5-climb-trial.js?v=2026-12-30-lessons-v1";
+import {
+  triggerLevel3ItemEquipLesson,
+  updateLevel3Lessons,
+  getLevel3LessonsPrompt,
+  tryInteractLevel3Lessons
+} from "./levels/level3-lessons.js?v=2026-12-30-lessons-v1";
+import {
+  triggerLevel4WeaponLesson,
+  triggerLevel4BestiaryLesson,
+  getWeaponSlotAccess,
+  getFirstUnlockedWeaponSlot,
+  closeLevel4Lessons
+} from "./levels/level4-lessons.js?v=2026-12-30-l4-plates-v1";
+import {
+  createTacticalBrain,
+  stepTacticalSquadAI,
+  getMonsterSpeciesDossier
+} from "./systems/tactical-combat-ai.js?v=2026-12-30-l4-plates-v1";
+import {
+  LEVEL4_WAVE_FLATTENED_QUEUE,
+  buildLevel4MultiPlateArena,
+  resetLevel4MultiPlateArena,
+  setLevel4ActiveBeacon,
+  resolveLevel4ArenaCollisions,
+  updateLevel4MultiPlateArena,
+  getPlateForWave,
+  getWaveConfig,
+  getPlateFlankSpawnPositions,
+  spawnPlateHeartPickup,
+  doesPointHitArenaPillar
+} from "./levels/level4-multi-plate-arena.js?v=2026-12-30-l4-plates-v1";
 import {
   buildLevel4WallsAndSecretCave,
   updateLevel4SecretCave,
@@ -312,7 +351,7 @@ import {
   enterLevel4SecretCaveDirectly,
   disposeLevel4SecretCave,
   isInLevel4SecretCave
-} from "./levels/level4-secret-cave.js?v=2026-12-28-sublevels-v1";
+} from "./levels/level4-secret-cave.js?v=2026-12-30-coord-v1";
 import {
   buildLevel4SlimeChamber,
   updateLevel4SlimeChamber,
@@ -323,7 +362,7 @@ import {
   disposeLevel4SlimeChamber,
   isInLevel4SlimeChamber,
   isLevel4SlimeTunnelUnlocked
-} from "./levels/level4-slime-chamber.js?v=2026-12-28-sublevels-v1";
+} from "./levels/level4-slime-chamber.js?v=2026-12-30-coord-v1";
 import {
   mountBlueprintSubRoomForLevel,
   syncBlueprintSubRoomsForLevel,
@@ -337,8 +376,8 @@ import {
   clampBlueprintSubRoomCameraForLevel,
   exitAllBlueprintSubRooms,
   disposeBlueprintSubRoomsForLevel
-} from "./systems/blueprint-world-loader.js?v=2026-12-29-fountain-v2";
-import { WeaponSystem } from "./weapon-system.js";
+} from "./systems/blueprint-world-loader.js?v=2026-12-30-lessons-v1";
+import { WeaponSystem } from "./weapon-system.js?v=2026-12-30-weapons-v2";
 import { PhoenixBoss2 } from "./phoenix2.js"; // New clean implementation
 import { AlienSpiderBoss, AlienSpiderMinion } from "./alien-spider.js"; // Alien Spider boss + minions
 // Cache-bust chest system to avoid stale module during rapid iteration.
@@ -1055,7 +1094,59 @@ const RIDDLE_UI_UPDATE_INTERVAL = 100; // Update UI max once per 100ms (10 times
  * Check if player can climb (Mouse character or Animation Library, near vertical wall)
  * @returns {Object|null} Climb info {canClimb: boolean, surfaceNormal: THREE.Vector3} or null
  */
+function tryMantleClimbLedge(normal) {
+  if (!normal || !collisionMesh || !collisionMesh.geometry || !collisionMesh.geometry.boundsTree || !playerCollider?.start || !playerCollider?.end) {
+    return false;
+  }
+  const raycaster = new THREE.Raycaster();
+  const origin = new THREE.Vector3(
+    playerCollider.start.x - normal.x * 0.9,
+    playerCollider.start.y + 1.4,
+    playerCollider.start.z - normal.z * 0.9
+  );
+  raycaster.set(origin, new THREE.Vector3(0, -1, 0));
+  raycaster.far = 2.2;
+  raycaster.near = 0;
+  try {
+    const hits = raycaster.intersectObject(collisionMesh, false);
+    if (hits.length === 0) return false;
+    const hit = hits[0];
+    let n = hit.face?.normal ? hit.face.normal.clone() : null;
+    if (n && hit.object?.matrixWorld) {
+      n.transformDirection(hit.object.matrixWorld).normalize();
+    }
+    if (
+      n &&
+      n.y > 0.7 &&
+      hit.point.y >= playerCollider.start.y - 0.5 &&
+      hit.point.y <= playerCollider.start.y + 1.15
+    ) {
+      const liftY = (hit.point.y + 0.40) - playerCollider.start.y;
+      if (liftY > 0) {
+        playerCollider.start.y += liftY;
+        playerCollider.end.y += liftY;
+      }
+      const nudgeX = -normal.x * 0.72;
+      const nudgeZ = -normal.z * 0.72;
+      playerCollider.start.x += nudgeX;
+      playerCollider.end.x += nudgeX;
+      playerCollider.start.z += nudgeZ;
+      playerCollider.end.z += nudgeZ;
+      if (playerVelocity && playerVelocity.y < 0) {
+        playerVelocity.y = 0;
+      }
+      return true;
+    }
+  } catch {
+    // Non-critical ledge mantle fallback
+  }
+  return false;
+}
+
 function checkCanClimb() {
+  if (!isWallClimbAllowedForLevel(currentLevel, LEVEL_IDS)) {
+    return { canClimb: false, objectName: null };
+  }
   // Check if player model is loaded and has climb support
   let canCharacterClimb = false;
   
@@ -1092,8 +1183,8 @@ function checkCanClimb() {
     }
   }
   
-  // Method 3: Fallback - Check characterType property directly (Mouse)
-  if (!canCharacterClimb && playerModelModule && playerModelModule.characterType === 'mouse') {
+  // Method 3: Fallback - Check characterType property directly (Mouse or Narrrf V2)
+  if (!canCharacterClimb && playerModelModule && (playerModelModule.characterType === 'mouse' || playerModelModule.characterType === 'narrrf_v2')) {
     canCharacterClimb = true;
   }
   
@@ -1161,6 +1252,7 @@ function checkCanClimb() {
   const objectsToCheck = [];
   const isLevel1 = currentLevel === LEVEL_IDS.LEVEL1;
   const isLevel2 = currentLevel === LEVEL_IDS.LEVEL2;
+  const isLevel5 = currentLevel === LEVEL_IDS.LEVEL5;
   
   // 🚨 CRITICAL PERFORMANCE FIX: Level 2 is a white room with no climbable surfaces - disable climbing entirely
   // Level 2 collision mesh has 2.9M vertices - checking it every frame causes massive FPS drops (4 FPS)
@@ -1169,18 +1261,18 @@ function checkCanClimb() {
     return null; // Skip climb traversal in Level 2 and enclosed Zelda Sub-Rooms
   }
   
-  // Only check collisionMesh for Level 1 (Level 2 disabled above)
-  if (collisionMesh && collisionMesh.geometry && collisionMesh.geometry.boundsTree && isLevel1) {
+  // Only check collisionMesh for Level 1 and Level 5 (Level 2 disabled above)
+  if (collisionMesh && collisionMesh.geometry && collisionMesh.geometry.boundsTree && (isLevel1 || isLevel5)) {
     objectsToCheck.push({ obj: collisionMesh, name: 'collisionMesh' });
   }
   
   // ✅ STABLE VERSION - December 16, 2025: All 5 inner towers climbable, borders blocked correctly
-  // DO NOT check scene objects for Level 1/2 - this prevents climbing on grass, trees, chests, monster statues, etc.
+  // DO NOT check scene objects for Level 1/2/5 - this prevents climbing on grass, trees, chests, monster statues, etc.
   // Level 2 has 40+ monster preview statues which were causing 144 object checks every frame (FPS killer!)
   
-  // Only check scene objects if NOT Level 1 or Level 2 (other levels may have climbable scene objects)
+  // Only check scene objects if NOT Level 1, Level 2, or Level 5 (other levels may have climbable scene objects)
   // CRITICAL: Level 2 has many monster statues - checking them all causes massive FPS drops
-  if (!isLevel1 && !isLevel2) {
+  if (!isLevel1 && !isLevel2 && !isLevel5) {
     // Also check scene for climbable objects (towers, walls, etc.)
     // Filter out non-climbable objects (player, camera, lights, etc.)
     // 🚨 CRITICAL: Exclude player model and all its children from climb detection
@@ -1334,11 +1426,17 @@ function checkCanClimb() {
           const maxSafeZ = currentMapSize - thickWallZone; // Maximum safe Z coordinate (top border is 108 to 120)
           
           // Check if hit point is within border wall zone (outside safe play area)
-          const isInBorderWallZone = 
-            hit.point.x < minSafeX ||      // Too close to left border (x < 12)
-            hit.point.x > maxSafeX ||      // Too close to right border (x > 108)
-            hit.point.z < minSafeZ ||      // Too close to bottom border (z < 12)
-            hit.point.z > maxSafeZ;        // Too close to top border (z > 108)
+          const halfSpan = Math.max(40, currentMapSize * 0.5 - thickWallZone);
+          const isInBorderWallZone = isLevel1
+            ? (
+                hit.point.x < minSafeX ||      // Too close to left border (x < 12)
+                hit.point.x > maxSafeX ||      // Too close to right border (x > 108)
+                hit.point.z < minSafeZ ||      // Too close to bottom border (z < 12)
+                hit.point.z > maxSafeZ         // Too close to top border (z > 108)
+              )
+            : isLevel5
+              ? !isLevel5ClimbableTowerPoint(hit.point.x, hit.point.z)
+              : (Math.abs(hit.point.x) > halfSpan || Math.abs(hit.point.z) > halfSpan);
           
           // Reject climb attempts on border walls (outside safe play area)
           if (isInBorderWallZone) {
@@ -1624,6 +1722,7 @@ const GENESIS_BOOTSTRAP_ENDPOINTS = Object.freeze({
   snapshot: `${API_BASE_URL}/api/user/get-genesis-player-bootstrap.php`
 });
 let genesisAnimationLibraryGuest = false;
+let freeToPlayAnimationSnapshot = null;
 
 const GenesisBootstrapStatus = Object.freeze({
   IDLE: "idle",
@@ -1683,6 +1782,7 @@ function invalidateGenesisPlayerBootstrap(reason = "session_changed") {
   resetLevel4MushroomTrip();
   genesisRuntimeSession.itemLevelPenalties = {};
   genesisAnimationLibraryGuest = false;
+  freeToPlayAnimationSnapshot = null;
   genesisRuntimeSession.active = false;
   genesisRuntimeSession.profile = null;
   genesisRuntimeSession.equippedKeys = [];
@@ -1744,7 +1844,15 @@ function normalizeGenesisSelectionDescriptor(value) {
     ? value.image_url.trim()
     : null;
 
-  return { token_id: tokenId, collection: "genesis", display_name: displayName, image_url: imageUrl };
+  return {
+    token_id: tokenId,
+    collection: "genesis",
+    display_name: displayName,
+    image_url: imageUrl,
+    abilities: (value.abilities && typeof value.abilities === "object") ? value.abilities : {},
+    traits_count: Number(value.traits_count || 0),
+    ability_power: Number(value.ability_power || 9)
+  };
 }
 
 function normalizeGenesisBootstrapSnapshot(body, expectedGenesis) {
@@ -1796,10 +1904,14 @@ function showGenesisBootstrapUi(options) {
 
 function showGenesisBootstrapFailure(status, message, retryable) {
   setGenesisBootstrapState({ status, reason: message, selection: null, snapshot: null });
+  const isAuth = status === GenesisBootstrapStatus.AUTH_REQUIRED;
   showGenesisBootstrapUi({
     state: status,
-    message,
+    message: isAuth
+      ? `${message} To play with a full-skilled Genesis NFT and attached abilities & traits, you need to own a verified Narrrf Genesis NFT — or jump in Free-to-Play with the standard Animation Library avatar (your [I] Genetic Bag is supported, with no Genesis Abilities or Traits).`
+      : message,
     onRetry: retryable ? () => beginGenesisPlayerBootstrap() : null,
+    onPlayAnimationLibrary: isAuth ? () => startAsAnimationLibraryGuest() : null,
     onBack: () => {
       invalidateGenesisPlayerBootstrap("selection_cancelled");
       guiSystem?.showMainMenu?.();
@@ -1976,7 +2088,7 @@ async function selectGenesisPlayerBootstrap(genesis) {
 }
 
 function showNoNamedGenesisMousePrompt(reasonPrefix = "") {
-  const funnyHint = "🧀 Name your mouse, train your mouse in the Genesis Lab, and come back to get some more cheese here! Or jump in right now as our Animation Library Robot.";
+  const funnyHint = "To play with a full-skilled Genesis NFT and attached abilities & traits, you need to own & name a Narrrf Genesis NFT in the Genesis Lab — or jump in Free-to-Play right now with the standard Animation Library avatar (your [I] Genetic Bag works, with no Genesis Abilities or Traits).";
   const fullMessage = reasonPrefix ? `${reasonPrefix} ${funnyHint}` : funnyHint;
   setGenesisBootstrapState({ status: GenesisBootstrapStatus.NO_VERIFIED_GENESIS, reason: fullMessage, selection: null, snapshot: null });
   showGenesisBootstrapUi({
@@ -1994,13 +2106,45 @@ function showNoNamedGenesisMousePrompt(reasonPrefix = "") {
   });
 }
 
-function startAsAnimationLibraryGuest() {
+async function startAsAnimationLibraryGuest() {
   invalidateGenesisPlayerBootstrap("animation_library_guest");
+  const generation = genesisBootstrapGeneration;
   genesisAnimationLibraryGuest = true;
   selectedCharacterType = "animation_library";
-  genesisRuntimeSession.active = false;
-  genesisRuntimeSession.profile = null;
-  guiSystem?.hideZeldaPlayerHud?.();
+
+  let items = [];
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/user/get-user-genetic-items.php`, {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.success && Array.isArray(data.items)) {
+      items = data.items.map((it) => ({
+        traitType: String(it?.trait_type ?? ""),
+        traitValue: String(it?.trait_value ?? ""),
+        currentLevel: Math.max(1, Number(it?.current_level ?? 1))
+      }));
+    }
+  } catch {
+    items = [];
+  }
+
+  if (!isCurrentGenesisBootstrapRequest(generation) || !genesisAnimationLibraryGuest) return;
+  freeToPlayAnimationSnapshot = {
+    contractVersion: "free_to_play_v1",
+    snapshotRevision: null,
+    selectedGenesis: null,
+    traits: [],
+    abilities: [],
+    geneticInventory: {
+      state: items.length === 0 ? "inventory_verified_empty" : "inventory_ready",
+      items
+    }
+  };
+  syncGenesisRuntimeSession(true, "Animation Library (Free-to-Play)");
+
   guiSystem?.hideGenesisSelectionMenu?.();
   guiSystem?.hideCharacterSelectionMenu?.();
   if (typeof godMode !== "undefined" && godMode && guiSystem?.showLevelSelector) {
@@ -2035,8 +2179,10 @@ const genesisRuntimeSession = {
 window.genesisRuntimeSession = genesisRuntimeSession;
 
 function syncGenesisRuntimeSession(resetHp = false, explicitMouseName = "") {
-  const snapshot = genesisBootstrapState?.snapshot || null;
-  if (genesisAnimationLibraryGuest || !snapshot) {
+  const snapshot = genesisAnimationLibraryGuest
+    ? freeToPlayAnimationSnapshot
+    : (genesisBootstrapState?.snapshot || null);
+  if (!snapshot) {
     genesisRuntimeSession.active = false;
     genesisRuntimeSession.profile = null;
     guiSystem?.hideZeldaPlayerHud?.();
@@ -5111,6 +5257,7 @@ const level4State = {
   tripleShotNextBulletTime: 0, // Time for next bullet in burst
   // Monster Projectiles (Final Wave)
   monsterProjectiles: [], // NEW: Array of active monster projectiles
+  multiPlateArena: null, // Level 4 Multi-Plate terraces, pillars, beacons & hearts
   // 📖 Portal Waypoint Register System (January 18, 2026 - Phase 2)
   portalRegister: {
     isOpen: false, // Is register UI currently open?
@@ -5141,7 +5288,11 @@ const level4RiddleState = {
   waveCountdownTime: 0, // Countdown timer
   waveCountdownCallback: null, // Callback to execute after countdown
   step1TraitUnlocked: false,
-  // NEW: Monster wave state
+  // NEW: Monster wave state (4 Plates × 2 Waves = 8 Waves / 24 Monsters)
+  currentPlate: 1,
+  awaitingPlateActivation: false,
+  activePlateName: "",
+  nextPlateDistanceM: 0,
   monstersDefeated: 0,
   currentMonsterWave: 1,
   monstersInCurrentWave: 0,
@@ -5213,15 +5364,15 @@ const LEVEL4_CHEESES_PER_WAVE = 4; // 4 cheeses per wave
 const LEVEL4_FINAL_WAVE_CHEESES = 2; // Final wave: 2 extra big aggressive cheeses
 const LEVEL4_DSPOINC_PER_CHEESE = 50; // dSPOINC reward per cheese
 const LEVEL4_WAVE_COUNTDOWN_TIME = 3; // 3 second countdown between waves
-// NEW: Monster wave constants
-const LEVEL4_MONSTER_WAVES_COUNT = 10; // 10 waves of 3 monsters each
+// NEW: Monster wave constants (4 Plates × 2 Waves = 8 total waves, 24 monsters)
+const LEVEL4_MONSTER_WAVES_COUNT = 7; // Waves 1..7 + Wave 8 Final Boss Wave
 const LEVEL4_MONSTERS_PER_WAVE = 3; // 3 monsters per wave (troops)
-const LEVEL4_TOTAL_MONSTERS = 30; // 30 monsters total
+const LEVEL4_TOTAL_MONSTERS = 24; // 4 plates × 2 waves × 3 monsters
 const LEVEL4_DSPOINC_PER_MONSTER = 50; // dSPOINC reward per monster
 const LEVEL4_MONSTER_WAVE_COUNTDOWN = 3; // 3 seconds between waves
-const LEVEL4_FINAL_MONSTER_WAVE_HEALTH = 2; // Final wave: 2 hits per monster
-const LEVEL4_MONSTER_PROJECTILE_SPEED = 12; // Projectile speed for final wave
-const LEVEL4_MONSTER_PROJECTILE_COOLDOWN = 3000; // 3 seconds between shots per monster
+const LEVEL4_FINAL_MONSTER_WAVE_HEALTH = 3; // Final wave: 3 hits per monster
+const LEVEL4_MONSTER_PROJECTILE_SPEED = 20; // Balanced predictive bolt speed (dodgeable by jumping/strafing)
+const LEVEL4_MONSTER_PROJECTILE_COOLDOWN = 2200; // Base cooldown between ranged shots
 const LEVEL4_WEAPON_PATH = "/textures/3d models/Fire Weapons 1/FBX/Pistol_1.fbx";
 
 // ==================== LEVEL 5: MONSTER HUD + VISIBILITY SAFETY (Jan 12, 2026) ====================
@@ -5450,76 +5601,8 @@ const LEVEL4_WEAPON_SLOTS = {
   // Future slots 3-9 can be added here
 };
 
-// NEW: Level 4 Monster Wave Queue (10 waves × 3 monsters = 30 monsters)
-const LEVEL4_MONSTER_WAVE_QUEUE = [
-  // Wave 1: Big monsters (easy) - 120% size - USING PROVEN LEVEL 3 MONSTERS
-  [
-    "/textures/3d models/Monster 1/Big/glTF/Demon.gltf",    // ✅ WORKING in Level 3
-    "/textures/3d models/Monster 1/Big/glTF/Frog.gltf",    // ✅ WORKING in Level 3
-    "/textures/3d models/Monster 1/Big/glTF/Orc.gltf"      // ✅ WORKING in Level 3
-  ],
-  // Wave 2: Big monsters (easy) - 120% size
-  [
-    "/textures/3d models/Monster 1/Big/glTF/Orc_Skull.gltf",
-    "/textures/3d models/Monster 1/Big/glTF/Birb.gltf",
-    "/textures/3d models/Monster 1/Big/glTF/Fish.gltf"
-  ],
-  // Wave 3: Mixed Big + Blob - 110% base with variation (130%/100%/90%)
-  [
-    "/textures/3d models/Monster 1/Big/glTF/Cactoro.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/GreenBlob.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/PinkBlob.gltf"
-  ],
-  // Wave 4: Mixed Big + Blob - 110% base with variation
-  // NOTE: Using different Level 3 proven models to avoid skeleton issues with Orc/Frog/Demon when cloned
-  [
-    "/textures/3d models/Monster 1/Big/glTF/Dino.gltf",        // ✅ WORKING in Level 3 Step 1
-    "/textures/3d models/Monster 1/Big/glTF/Ninja.gltf",       // ✅ WORKING in Level 3 Step 1
-    "/textures/3d models/Monster 1/Big/glTF/BlueDemon.gltf"    // ✅ WORKING in Level 3 Step 2
-  ],
-  // Wave 5: Blob monsters - 100% base with variation (110%/100%/90%)
-  [
-    "/textures/3d models/Monster 1/Blob/glTF/Dog.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/GreenSpikyBlob.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Wizard.gltf"
-  ],
-  // Wave 6: Blob monsters - 100% base with variation
-  [
-    "/textures/3d models/Monster 1/Blob/glTF/Mushnub.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Mushnub_Evolved.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Alien.gltf"
-  ],
-  // Wave 7: Advanced Blob - 85% base with variation (95%/85%/75%)
-  [
-    "/textures/3d models/Monster 1/Blob/glTF/Orc.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Fish.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Ninja.gltf"
-  ],
-  // Wave 8: Advanced Blob - 85% base with variation
-  [
-    "/textures/3d models/Monster 1/Blob/glTF/Pigeon.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Yeti.gltf",
-    "/textures/3d models/Monster 1/Blob/glTF/Cactoro.gltf"
-  ],
-  // Wave 9: Flying monsters - 150% HUGE
-  [
-    "/textures/3d models/Monster 1/Flying/glTF/Alpaking.gltf",
-    "/textures/3d models/Monster 1/Flying/glTF/Armabee.gltf",
-    "/textures/3d models/Monster 1/Flying/glTF/Dragon.gltf"
-  ],
-  // Wave 10: Flying monsters - 150% HUGE
-  [
-    "/textures/3d models/Monster 1/Flying/glTF/Ghost.gltf",
-    "/textures/3d models/Monster 1/Flying/glTF/Glub.gltf",
-    "/textures/3d models/Monster 1/Flying/glTF/Goleling.gltf"
-  ],
-  // Final Wave: Evolved Flying monsters - 180% MASSIVE, can shoot, 2 hits each
-  [
-    "/textures/3d models/Monster 1/Flying/glTF/Alpaking_Evolved.gltf",
-    "/textures/3d models/Monster 1/Flying/glTF/Armabee_Evolved.gltf",
-    "/textures/3d models/Monster 1/Flying/glTF/Dragon_Evolved.gltf"
-  ]
-];
+// Level 4 Multi-Plate Monster Wave Queue (4 Plates × 2 Waves × 3 Monsters = 24)
+const LEVEL4_MONSTER_WAVE_QUEUE = LEVEL4_WAVE_FLATTENED_QUEUE;
 
 // Level 4 Weapon Transform Overrides (for different model orientations)
 const LEVEL4_WEAPON_TRANSFORMS = {
@@ -7225,6 +7308,7 @@ function handleLevel4Shooting() {
     if (Math.random() < 0.01) console.log("🔫 [SHOOTING] Shooting blocked:", { currentLevel, level4Step1: level4RiddleState?.step1Active, level4Step2: level4RiddleState?.step2Active, level5Step1: level5RiddleState?.step1Active, level5WeaponsEnabled: level5RiddleState?.weaponsEnabled });
     return;
   }
+  if (isLevel4 && !getWeaponSlotAccess(level4State.currentWeaponSlot, genesisRuntimeSession?.profile?.inventory).allowed) return;
   // Level 4 step check is now handled above (isLevel4 check)
   // Level 5 step check is also handled above (isLevel5 check)
   if (!isFirstPerson()) {
@@ -7593,6 +7677,7 @@ function requestDesktopPointerLock(reason, event) {
     isOptionsActuallyOpen ||
     isLevelSelOpen ||
     isZeldaBagOpen ||
+    window.narrrfsTutorialModalOpen ||
     document.getElementById("genesis-selector-overlay") ||
     (guiSystem?.mainMenu && guiSystem.mainMenu.style.display !== "none")
   );
@@ -7611,6 +7696,7 @@ function requestDesktopPointerLock(reason, event) {
     !isGamePaused &&
     !isOptionsActuallyOpen &&
     !isZeldaBagOpen &&
+    !window.narrrfsTutorialModalOpen &&
     !isJoystickView() &&
     controls
   );
@@ -7667,19 +7753,26 @@ document.addEventListener("mousedown", (event) => {
   const isLevel4WithActiveStep = currentLevel === LEVEL_IDS.LEVEL4 && (level4RiddleState.step1Active || level4RiddleState.step2Active);
   const isLevel5 = currentLevel === LEVEL_IDS.LEVEL5;
   const isLevel6 = currentLevel === LEVEL_IDS.LEVEL6;
-  const canShoot = (isLevel4WithActiveStep || isLevel5 || isLevel6) && 
+  const canShoot = (isLevel4WithActiveStep || isLevel5 || isLevel6) &&
       isFirstPerson() && 
       playerControls && playerControls.getPointerLockControls().isLocked && 
                    event.button === 0;
   
   if (canShoot) {
+    const invItems = genesisRuntimeSession?.profile?.inventory || [];
+    const activeSlot = weaponSystem?.getCurrentSlot?.() || getFirstUnlockedWeaponSlot(invItems);
+    const slotCheck = activeSlot ? getWeaponSlotAccess(activeSlot, invItems) : { allowed: false, requiredLabel: "#70 · Gun Standard or #69 · Gun Special" };
+    if (!activeSlot || !slotCheck.allowed) {
+      showRiddleToast(`🔒 Weapon locked — Requires owning ${slotCheck.requiredLabel}!`, { id: "weapon_slot_locked", duration: 4200 });
+      event.preventDefault();
+      return;
+    }
     // Use Weapon System if available, otherwise fallback to legacy function
     if (weaponSystem && typeof weaponSystem.fire === 'function') {
       // CRITICAL: Ensure weapon is loaded before firing
       if (!weaponSystem.weaponViewmodel || !weaponSystem.camera.children.includes(weaponSystem.weaponViewmodel)) {
         console.warn("⚠️ [WEAPON] Weapon not loaded, attempting to load...");
-        const currentSlot = weaponSystem.getCurrentSlot() || 1;
-        weaponSystem.loadWeapon(currentSlot).then(() => {
+        weaponSystem.loadWeapon(activeSlot).then(() => {
       weaponSystem.fire();
         }).catch(err => {
           console.error("❌ [WEAPON] Failed to load weapon for shooting:", err);
@@ -7784,7 +7877,7 @@ document.addEventListener("pointerlockchange", () => {
   }
   
   // Don't auto-pause when unlocking - allow free camera movement in third-person
-  if (!locked && !isGamePaused && isFirstPerson() && !guiSystem?.zeldaInventoryDrawer) {
+  if (!locked && !isGamePaused && isFirstPerson() && !guiSystem?.zeldaInventoryDrawer && !window.narrrfsTutorialModalOpen) {
     togglePause(true);
   }
 });
@@ -11896,35 +11989,60 @@ class FloatingCheese {
       this.targetChangeInterval = this.madMode ? (0.3 + Math.random() * 0.5) : this.targetChangeInterval;
     }
 
-    // Move towards target with dynamic speed (slow down and speed up)
-    if (distance > 0.1) {
-      // Additional random speed variation for more erratic movement
-      // MAD MODE: Even more erratic (70-130% variation)
-      const randomVariation = this.madMode ? (0.7 + Math.random() * 0.6) : (0.85 + Math.random() * 0.3);
-      planar.normalize().multiplyScalar(currentMoveSpeed * randomVariation * delta);
-      current.add(planar);
-    }
+    // Move towards target with dynamic speed + Level 4 3D S-curve weaving & reactive crosshair jink
+    if (!this.weavePhase) this.weavePhase = Math.random() * Math.PI * 2;
+    this.weavePhase += delta * (this.madMode ? 6.4 : (2.8 + (this.aggressiveness || 0.3) * 2.4));
+    this.jinkCooldown = Math.max(0, (this.jinkCooldown || 0) - delta);
+    this.jinkTimer = Math.max(0, (this.jinkTimer || 0) - delta);
 
-    // Enhanced vertical movement - jumping + bobbing + smart height variation
-    // MAD MODE: Bigger jumps and faster bobbing
-    const jumpMultiplier = this.madMode ? 1.5 : 1.0;
-    const bobMultiplier = this.madMode ? 1.3 : 1.0;
-    
-    // Smart height variation: Fly higher when player is aiming (Level 4 only)
-    let smartHeightOffset = 0;
+    let isPlayerAimingNow = false;
     if (this.levelId === "CHEESE_TEMPLE_LEVEL4" && playerPosition && camera) {
       const cameraForward = new THREE.Vector3();
       camera.getWorldDirection(cameraForward);
       const toCheese = new THREE.Vector3().subVectors(current, playerPosition);
-      toCheese.normalize();
-      const angleToCheese = cameraForward.angleTo(toCheese);
-      if (angleToCheese < 0.3) {
-        // Player is aiming - fly higher (unpredictable)
-        smartHeightOffset = 3 + Math.random() * 2; // 3-5 units higher
+      const distToCam = toCheese.length();
+      if (distToCam > 0.1) {
+        toCheese.divideScalar(distToCam);
+        const angleToCheese = cameraForward.angleTo(toCheese);
+        isPlayerAimingNow = angleToCheese < 0.26; // ~15 deg crosshair cone
+        if (isPlayerAimingNow && distToCam < 85 && this.jinkCooldown <= 0) {
+          this.jinkTimer = 0.45;
+          this.jinkCooldown = Math.max(0.75, 1.65 - (this.aggressiveness || 0.3) * 0.85);
+          this.jinkDir = (Math.random() < 0.5 ? -1 : 1);
+          this.targetHeightOffset = (Math.random() < 0.5 ? -1 : 1) * (2.5 + Math.random() * 2.5);
+        }
       }
     }
-    
-    const totalVerticalOffset = (bob * bobMultiplier) + (jumpHeight * jumpMultiplier) + (jumpBounce * jumpMultiplier) + this.targetHeightOffset + smartHeightOffset;
+
+    if (distance > 0.1) {
+      const randomVariation = this.madMode ? (0.7 + Math.random() * 0.6) : (0.85 + Math.random() * 0.3);
+      const dir = planar.clone().normalize();
+      const stepDist = currentMoveSpeed * randomVariation * delta;
+      current.addScaledVector(dir, stepDist);
+
+      if (this.levelId === "CHEESE_TEMPLE_LEVEL4") {
+        // Lateral S-curve weave + reactive burst jink perpendicular to travel direction
+        const perpX = -dir.z;
+        const perpZ = dir.x;
+        const weaveAmp = (this.madMode ? 1.15 : (0.48 + (this.smartness || 0.3) * 0.55));
+        const jinkBoost = this.jinkTimer > 0 ? (this.jinkDir || 1) * 1.95 : 0;
+        const lateralMove = (Math.sin(this.weavePhase) * weaveAmp + jinkBoost) * currentMoveSpeed * delta;
+        current.x += perpX * lateralMove;
+        current.z += perpZ * lateralMove;
+
+        const maxHalf = (this.gameFieldSize || 160) * 0.5 - 8;
+        current.x = Math.max(this.center.x - maxHalf, Math.min(this.center.x + maxHalf, current.x));
+        current.z = Math.max(this.center.z - maxHalf, Math.min(this.center.z + maxHalf, current.z));
+      }
+    }
+
+    // Enhanced vertical movement - jumping + bobbing + smooth damped aim evasion
+    const jumpMultiplier = this.madMode ? 1.5 : 1.0;
+    const bobMultiplier = this.madMode ? 1.3 : 1.0;
+    const targetSmartHeight = isPlayerAimingNow ? (3.5 + (this.smartness || 0.3) * 2.0) : 0;
+    this.currentSmartHeightOffset = (this.currentSmartHeightOffset || 0) + (targetSmartHeight - (this.currentSmartHeightOffset || 0)) * Math.min(1, delta * 5.0);
+
+    const totalVerticalOffset = (bob * bobMultiplier) + (jumpHeight * jumpMultiplier) + (jumpBounce * jumpMultiplier) + this.targetHeightOffset + this.currentSmartHeightOffset;
     current.y = this.center.y + this.baseHeight + totalVerticalOffset;
     this.mesh.position.copy(current);
 
@@ -13469,6 +13587,7 @@ function initializeWeaponSystem() {
           captureLevel4Cheese(index);
         }
       },
+      canAccessWeaponSlot: (slot) => getWeaponSlotAccess(slot, genesisRuntimeSession?.profile?.inventory || []),
       onHitIndicator: () => {
         if (guiSystem && typeof guiSystem.showLevel4HitIndicator === "function") {
           guiSystem.showLevel4HitIndicator();
@@ -20248,7 +20367,9 @@ function awardCheesePoints() {
     cooldown_seconds: 1
   };
 
-  queueCheeseCapture(payload);
+  if (typeof window.queueCheeseCapture === "function") {
+    window.queueCheeseCapture(payload);
+  }
 }
 
 function buildLevel(mapData) {
@@ -21042,14 +21163,14 @@ function playerCollisions() {
     // Use Three.js Raycaster for reliable collision detection
     const raycaster = new THREE.Raycaster();
     
-    // Ground check: raycast downward from player feet
-    // Use longer raycast to detect platforms below
+    // Ground check: raycast downward from player feet (in Level 5 start from waist height so fast falls / god-mode flyDown never start below the Y=0.5 ground slab)
     const rayStart = playerCollider.start.clone();
-    rayStart.y += 0.1; // Start slightly above feet to avoid self-intersection
+    const isLevel5Ground = currentLevel === LEVEL_IDS.LEVEL5;
+    rayStart.y += isLevel5Ground ? 0.85 : 0.1;
     const rayDir = new THREE.Vector3(0, -1, 0);
     
     raycaster.set(rayStart, rayDir);
-    raycaster.far = 5.0; // Increased from 1.0 to detect platforms below (allows falling)
+    raycaster.far = isLevel5Ground ? 5.85 : 5.0; // Preserve 5.0u check below feet
     raycaster.near = 0;
     
     // Level 6: Use map geometry for collision (hills and terrain) - ONLY if using GLTF map
@@ -21162,11 +21283,15 @@ function playerCollisions() {
     } else if (collisionMesh) {
       // Other levels: Use collision mesh
       groundHits = raycaster.intersectObject(collisionMesh, false);
+      if (isLevel5Ground && groundHits.length > 0) {
+        // Ignore downward-facing DoubleSide undersides (e.g. ground slab bottom at Y=-1.5)
+        groundHits = groundHits.filter((h) => !h.face?.normal || h.face.normal.y > 0.3);
+      }
     }
     
     if (groundHits.length > 0) {
       const hit = groundHits[0];
-      const groundY = hit.point.y + 0.35; // Player radius
+      const groundY = isLevel5Ground ? Math.max(0.85, hit.point.y + 0.35) : (hit.point.y + 0.35); // Player radius
       const distanceToGround = playerCollider.start.y - groundY;
       
       // 🚀 GOD MODE: Always prevent going below ground (same as Level 2, 3, 4)
@@ -21224,8 +21349,13 @@ function playerCollisions() {
     } else {
       // No ground found - player is in air, allow falling
       onGround = false;
-      // Only reset if falling too far (safety net)
-      if (playerCollider.start.y < -10) {
+      // Level 5 safety floor: ground slab top is Y=0.5 (+ 0.35 radius = 0.85)
+      if (isLevel5Ground && playerCollider.start.y < 0.85) {
+        playerCollider.start.y = 0.85;
+        playerCollider.end.y = 0.85 + PLAYER_HEIGHT;
+        playerVelocity.y = Math.max(0, playerVelocity.y);
+        onGround = true;
+      } else if (playerCollider.start.y < -10) {
         playerCollider.start.y = 5;
         playerCollider.end.y = 6.4;
         playerVelocity.y = 0;
@@ -24127,8 +24257,13 @@ function buildLevel4FirstShotArena() {
       size: level4Config.size,
       loadTexture
     });
+    level4State.multiPlateArena = buildLevel4MultiPlateArena({
+      group: level4State.group,
+      origin,
+      loadTexture
+    });
   } catch (caveErr) {
-    console.warn("⚠️ [LEVEL 4] Failed to build outer walls & Secret Cave:", caveErr);
+    console.warn("⚠️ [LEVEL 4] Failed to build outer walls, Secret Cave, or Multi-Plate Arena:", caveErr);
   }
 
   level4State.built = true;
@@ -27444,12 +27579,12 @@ function calculateLevel4WaveDifficulty(waveNumber) {
   const waveProgress = (normalizedWave - 1) / (LEVEL4_WAVES_COUNT + 1); // 0 to 1
   
   // Difficulty multipliers (steeper curve for last 2 waves)
-  const aggressiveness = isFinalWave ? 1.0 : Math.min(0.9, 0.2 + waveProgress * 0.7);
-  const smartness = isFinalWave ? 1.0 : Math.min(0.95, 0.3 + waveProgress * 0.65);
-  const speedMultiplier = isFinalWave ? 2.5 : 1.0 + (waveProgress * 1.5); // 1.0x to 2.5x
+  const aggressiveness = isFinalWave ? 1.0 : Math.min(0.95, 0.28 + waveProgress * 0.67);
+  const smartness = isFinalWave ? 1.0 : Math.min(0.95, 0.38 + waveProgress * 0.57);
+  const speedMultiplier = isFinalWave ? 2.8 : 1.25 + (waveProgress * 1.55); // 1.25x to 2.8x
   const sizeMultiplier = isFinalWave ? 0.6 : 1.0 - (waveProgress * 0.4); // 1.0 to 0.6
-  const dodgeDistance = isFinalWave ? 30 : 12 + (waveProgress * 18); // 12 to 30 units
-  const targetChangeSpeed = isFinalWave ? 0.5 : 3.0 - (waveProgress * 2.5); // 3.0 to 0.5 seconds
+  const dodgeDistance = isFinalWave ? 36 : 18 + (waveProgress * 18); // 18 to 36 units
+  const targetChangeSpeed = isFinalWave ? 0.45 : 2.1 - (waveProgress * 1.65); // 2.1 to 0.45 seconds
   
   // Color based on wave (like Snake bosses)
   let color = new THREE.Color(0xffff00); // Yellow (default)
@@ -27726,7 +27861,7 @@ function createLevel4TriggerBlock() {
 // NEW: Spawn individual Level 4 Monster
 // FOLLOWS RULE #14: Use SkeletonUtils.clone() for GLTF models with animations
 // PATTERN MATCHES Level 3 (which works perfectly) but with cloning for multiple instances
-async function spawnLevel4Monster(monsterPath, spawnPosition, waveNumber, sizeMultiplier, speedMultiplier, isFinalWave) {
+async function spawnLevel4Monster(monsterPath, spawnPosition, waveNumber, sizeMultiplier, speedMultiplier, isFinalWave, options = {}) {
   try {
     const gltf = await loadModel(monsterPath);
     
@@ -27848,10 +27983,15 @@ async function spawnLevel4Monster(monsterPath, spawnPosition, waveNumber, sizeMu
     }
     const targetPosition = new THREE.Vector3(targetX, targetY, targetZ);
     
-    // Monster speed (base speed * multiplier)
-    const baseSpeed = isFlying ? 4.0 : 3.0;
+    // Monster speed (base speed * multiplier) & tactical role
+    const baseSpeed = isFlying ? 5.2 : 4.2;
     const speed = baseSpeed * speedMultiplier;
-    
+    const dossier = getMonsterSpeciesDossier(monsterPath);
+    const aiRole = dossier.role || (isFlying ? "flyer_swooper" : "hunter_lunger");
+    const maxHealth = Math.max(1, Number(options.hpOverride || (isFinalWave ? 3 : (waveNumber >= 3 ? 2 : 1))));
+    const skillTier = Number(options.skillTier || getPlateForWave(waveNumber).skillTier || 1);
+    const slotIndex = Number(options.slotIndex ?? level4State.monsters.length);
+
     // Monster properties
     const monster = {
       mesh: monsterMesh,
@@ -27861,14 +28001,23 @@ async function spawnLevel4Monster(monsterPath, spawnPosition, waveNumber, sizeMu
       speed: speed,
       path: monsterPath,
       waveNumber: waveNumber,
+      skillTier: skillTier,
       isFlying: isFlying,
       isFinalWave: isFinalWave,
-      health: isFinalWave ? LEVEL4_FINAL_MONSTER_WAVE_HEALTH : 1, // Final wave: 2 hits
+      aiRole: aiRole,
+      aiTime: Math.random() * Math.PI * 2,
+      strafeDir: Math.random() < 0.5 ? -1 : 1,
+      strafeSwitchTimer: 2.0 + Math.random() * 1.5,
+      lungeTimer: 0,
+      lungeCooldown: 1.5 + Math.random() * 1.5,
+      health: maxHealth,
+      maxHealth: maxHealth,
       defeated: false,
       sizeMultiplier: sizeMultiplier,
       baseY: baseY, // Store baseY for consistent Y positioning (matches Level 3)
-      lastProjectileTime: 0 // For final wave shooting
+      lastProjectileTime: performance.now() - Math.random() * 1200 // Staggered initial ranged fire
     };
+    createTacticalBrain(monster, { skillTier, slotIndex });
     
     // Ensure monster mesh is visible and properly positioned
     monsterMesh.visible = true;
@@ -27991,7 +28140,7 @@ async function spawnLevel4Monster(monsterPath, spawnPosition, waveNumber, sizeMu
   }
 }
 
-// NEW: Spawn Monster Wave (spawns 3 monsters in triangle formation)
+// Spawn Monster Wave across wide flanking angles around the active Plate
 async function spawnMonsterWave(waveNumber) {
   const waveIndex = waveNumber - 1; // 0-based index
   if (waveIndex < 0 || waveIndex >= LEVEL4_MONSTER_WAVE_QUEUE.length) {
@@ -28005,126 +28154,54 @@ async function spawnMonsterWave(waveNumber) {
     return;
   }
   
-  const isFinalWave = waveNumber > LEVEL4_MONSTER_WAVES_COUNT;
-  
-  // Calculate size multipliers based on wave
-  let baseSizeMultiplier;
-  const sizeVariations = [1.2, 1.0, 0.9]; // For waves 3-8 variation
-  
-  if (waveNumber <= 2) {
-    baseSizeMultiplier = 1.2; // 120% - LARGE
-  } else if (waveNumber <= 4) {
-    baseSizeMultiplier = 1.1; // 110% base with variation
-  } else if (waveNumber <= 6) {
-    baseSizeMultiplier = 1.0; // 100% base with variation
-  } else if (waveNumber <= 8) {
-    baseSizeMultiplier = 0.85; // 85% base with variation
-  } else if (waveNumber <= 10) {
-    baseSizeMultiplier = 1.5; // 150% - HUGE flying monsters
-  } else {
-    baseSizeMultiplier = 1.8; // 180% - MASSIVE final wave
-  }
-  
-  // Calculate speed multiplier
-  let speedMultiplier = 1.0;
-  if (waveNumber <= 2) speedMultiplier = 1.0;
-  else if (waveNumber <= 4) speedMultiplier = 1.2;
-  else if (waveNumber <= 6) speedMultiplier = 1.4;
-  else if (waveNumber <= 8) speedMultiplier = 1.6;
-  else if (waveNumber <= 10) speedMultiplier = 2.0;
-  else speedMultiplier = 2.5; // Final wave
-  
-  // Spawn position (triangle formation, IN FRONT OF player for visibility)
-  const origin = level4Config.origin;
-  const size = level4Config.size;
-  const margin = 20;
-  const playerSpawn = level4Config.spawnPosition;
-  
-  // CRITICAL: Spawn monsters IN FRONT of player (positive Z direction) for immediate visibility
-  // Player spawns at z: 950, looking forward (positive Z), so spawn monsters at z: 960-980 (in front)
-  const spawnDistance = 15 + Math.random() * 10; // 15-25 units IN FRONT of player
-  const spawnAngle = (Math.PI / 6) + (Math.random() * (Math.PI / 3)); // 30-90 degrees (front-right quadrant)
-  // Spawn in front of player (positive Z direction from player spawn)
-  const forwardOffset = spawnDistance * 0.8; // Most of the distance forward
-  const sideOffset = (Math.random() - 0.5) * spawnDistance * 0.6; // Some side variation
-  const centerX = playerSpawn.x + sideOffset;
-  const centerZ = playerSpawn.z + forwardOffset; // IN FRONT (positive Z)
-  
-  // Clamp to arena bounds
-  const minX = origin.x - size / 2 + margin;
-  const maxX = origin.x + size / 2 - margin;
-  const minZ = origin.z - size / 2 + margin;
-  const maxZ = origin.z + size / 2 - margin;
-  const finalCenterX = Math.max(minX, Math.min(maxX, centerX));
-  const finalCenterZ = Math.max(minZ, Math.min(maxZ, centerZ));
-  
-  const triangleRadius = 8; // Distance between monsters
-  
-  console.log(`🐉 [LEVEL 4] Spawning wave ${waveNumber} near player:`, {
-    playerSpawn: { x: playerSpawn.x.toFixed(2), z: playerSpawn.z.toFixed(2) },
-    spawnCenter: { x: finalCenterX.toFixed(2), z: finalCenterZ.toFixed(2) },
-    distance: Math.sqrt(Math.pow(finalCenterX - playerSpawn.x, 2) + Math.pow(finalCenterZ - playerSpawn.z, 2)).toFixed(2)
-  });
-  
-  // DEBUG: Log monster paths array
-  console.log(`🐉 [LEVEL 4] Monster paths for wave ${waveNumber}:`, {
+  const waveCfg = getWaveConfig(waveNumber);
+  const plateDef = waveCfg.plate || getPlateForWave(waveNumber);
+  const isFinalWave = Boolean(waveCfg.isFinalWave || waveNumber > LEVEL4_MONSTER_WAVES_COUNT);
+  const baseSizeMultiplier = waveCfg.sizeMultiplier || 1.2;
+  const speedMultiplier = waveCfg.speedMultiplier || 1.0;
+
+  level4RiddleState.currentPlate = plateDef.plateIndex;
+  level4RiddleState.activePlateName = plateDef.name;
+  level4RiddleState.awaitingPlateActivation = false;
+
+  const flankPositions = getPlateFlankSpawnPositions({
+    plateIndex: plateDef.plateIndex,
+    origin: level4Config.origin,
+    arenaSize: level4Config.size,
     count: monsterPaths.length,
-    paths: monsterPaths.map(p => p.split('/').pop())
+    pillars: level4State.multiPlateArena?.pillars || []
+  });
+
+  console.log(`🐉 [LEVEL 4] Spawning Plate ${plateDef.plateIndex}/4 Wave ${waveNumber} (AI Tier ${plateDef.skillTier}):`, {
+    plate: plateDef.name,
+    paths: monsterPaths.map((p) => p.split('/').pop()),
+    spawns: flankPositions.map((p) => [p.x.toFixed(1), p.z.toFixed(1)])
   });
   
-  // Spawn all 3 monsters (await each one)
   for (let i = 0; i < monsterPaths.length; i++) {
-    console.log(`🐉 [LEVEL 4] Attempting to spawn monster ${i + 1}/${monsterPaths.length} for wave ${waveNumber}...`);
-    // Triangle formation: position monsters in equilateral triangle
-    const angle = (Math.PI * 2 * i) / 3; // 0, 120°, 240°
-    const offsetX = Math.cos(angle) * triangleRadius;
-    const offsetZ = Math.sin(angle) * triangleRadius;
-    
-    const spawnX = finalCenterX + offsetX;
-    const spawnZ = finalCenterZ + offsetZ;
-    
-    // Size variation for waves 3-8
-    let sizeMultiplier = baseSizeMultiplier;
-    if (waveNumber >= 3 && waveNumber <= 8) {
-      sizeMultiplier = baseSizeMultiplier * sizeVariations[i % sizeVariations.length];
-    }
+    const sp = flankPositions[i] || { x: level4Config.origin.x, y: 0, z: level4Config.origin.z + 20 };
+    const sizeVariation = [1.08, 1.0, 0.94][i % 3];
+    const sizeMultiplier = isFinalWave ? baseSizeMultiplier : baseSizeMultiplier * sizeVariation;
+    const hpOverride = Array.isArray(waveCfg.hpOverrides) ? waveCfg.hpOverrides[i] : waveCfg.hp;
     
     try {
-      console.log(`🐉 [LEVEL 4] Calling spawnLevel4Monster for monster ${i + 1}...`);
       await spawnLevel4Monster(
         monsterPaths[i],
-        new THREE.Vector3(spawnX, 0, spawnZ), // Y will be adjusted in spawn function
+        new THREE.Vector3(sp.x, 0, sp.z),
         waveNumber,
         sizeMultiplier,
         speedMultiplier,
-        isFinalWave
+        isFinalWave,
+        { skillTier: plateDef.skillTier, slotIndex: i, hpOverride }
       );
-      console.log(`✅ [LEVEL 4] Monster ${i + 1}/${monsterPaths.length} spawned successfully for wave ${waveNumber}`);
+      console.log(`✅ [LEVEL 4] Monster ${i + 1}/${monsterPaths.length} spawned for Plate ${plateDef.plateIndex} Wave ${waveNumber}`);
     } catch (error) {
       console.error(`❌ [LEVEL 4] Failed to spawn monster ${i + 1} for wave ${waveNumber}:`, error);
-      console.error(`❌ [LEVEL 4] Error details:`, error.message, error.stack);
     }
   }
   
-  const waveText = isFinalWave ? "FINAL BOSS WAVE" : `Monster Wave ${waveNumber}`;
-  console.log(`🐉 [LEVEL 4] ===== WAVE ${waveNumber} SPAWN COMPLETE =====`);
-  console.log(`🐉 [LEVEL 4] Expected to spawn: ${monsterPaths.length} monsters`);
-  console.log(`🐉 [LEVEL 4] Actually spawned: ${level4State.monsters.length} monsters in array`);
-  console.log(`🐉 [LEVEL 4] Completed spawning ${monsterPaths.length} monsters for ${waveText}. Active monsters: ${level4State.monsters.length}`);
-  
-  // Debug: Log all active monsters to verify they're in the scene
-  if (level4State.monsters.length > 0) {
-    console.log(`🐉 [LEVEL 4] ✅ Active monsters (${level4State.monsters.length}):`, level4State.monsters.map(m => ({
-      name: m.path.split('/').pop(),
-      position: [m.mesh.position.x.toFixed(2), m.mesh.position.y.toFixed(2), m.mesh.position.z.toFixed(2)],
-      visible: m.mesh.visible,
-      inScene: level4State.group.children.includes(m.mesh)
-    })));
-  } else {
-    console.error("❌ [LEVEL 4] No monsters in array after spawning wave! Check spawn errors above.");
-  }
-  
-  console.log(`🐉 [LEVEL 4] ===== END WAVE ${waveNumber} SPAWN SUMMARY =====`);
+  const waveText = isFinalWave ? "FINAL BOSS WAVE" : `Plate ${plateDef.plateIndex} · Wave ${waveNumber}`;
+  console.log(`🐉 [LEVEL 4] ${waveText} ready (${level4State.monsters.length} active).`);
 }
 
 function resetLevel4Progress() {
@@ -28145,13 +28222,18 @@ function resetLevel4Progress() {
     countdownElement.parentNode.removeChild(countdownElement);
   }
   level4RiddleState.step1TraitUnlocked = false;
-  // NEW: Reset monster wave system
+  // NEW: Reset monster wave & multi-plate system
   level4RiddleState.step2Active = false;
+  level4RiddleState.currentPlate = 1;
+  level4RiddleState.awaitingPlateActivation = false;
+  level4RiddleState.activePlateName = "";
+  level4RiddleState.nextPlateDistanceM = 0;
   level4RiddleState.monstersDefeated = 0;
   level4RiddleState.currentMonsterWave = 1;
   level4RiddleState.monstersInCurrentWave = 0;
   level4RiddleState.monsterWaveCountdownActive = false;
   level4RiddleState.monsterWaveCountdownTime = 0;
+  resetLevel4MultiPlateArena(level4State.multiPlateArena);
   // Remove monster wave countdown element if exists
   const monsterCountdownElement = document.getElementById('level4-monster-wave-countdown');
   if (monsterCountdownElement && monsterCountdownElement.parentNode) {
@@ -28269,47 +28351,25 @@ async function updateLevel4Step0(delta) {
       showLevel4WaveCountdown(level4RiddleState.currentWave, () => {
         spawnLevel4Cheeses(); // Spawn first wave after countdown
       });
-      // CRITICAL: Ensure weapons are loaded (they should already be loaded at Level 4 start)
-      // If weapons aren't loaded yet, load them now
-      if (isFirstPerson()) {
-        if (weaponSystem && typeof weaponSystem.loadWeapon === 'function') {
-          const hasWeapon = weaponSystem.weaponViewmodel !== null && weaponSystem.camera && weaponSystem.camera.children.includes(weaponSystem.weaponViewmodel);
-          if (!hasWeapon) {
-            // Load slot 1 (active weapon) if not already loaded
-            console.log("🔫 [LEVEL 4] Weapon not loaded, loading weapon slot 1 (active)...");
-            await weaponSystem.loadWeapon(1, null, false); // false = active weapon
-            console.log("✅ [LEVEL 4] Weapon slot 1 loaded");
-          } else {
-            console.log("✅ [LEVEL 4] Weapon already loaded from Level 4 start");
-          }
-          
-          // Ensure slot 2 is preloaded (check if it's cached)
-          if (!weaponSystem.weapons || !weaponSystem.weapons[2]) {
-            console.log("🔫 [LEVEL 4] Preloading weapon slot 2 (SF13)...");
-            weaponSystem.loadWeapon(2, null, true).then((weapon) => { // true = preload only
-              if (weapon) {
-                console.log("✅ [LEVEL 4] Weapon slot 2 preloaded successfully (cached, not attached)");
-              } else {
-                console.warn("⚠️ [LEVEL 4] Weapon slot 2 preload returned null");
-              }
-            }).catch(err => {
-              console.error("❌ [LEVEL 4] Failed to preload weapon slot 2:", err);
-            });
-          } else {
-            console.log("✅ [LEVEL 4] Weapon slot 2 already preloaded");
-          }
-        } else if (typeof loadLevel4WeaponViewmodel === 'function') {
-          // Legacy fallback
-          const hasWeapon = level4State.weaponViewmodel !== null;
-          if (!hasWeapon) {
-            await loadLevel4WeaponViewmodel(null, 1);
-          }
-          // Preload slot 2
-          loadLevel4WeaponViewmodel(null, 2).catch(err => {
-            console.warn("⚠️ [LEVEL 4] Failed to preload weapon slot 2:", err);
-          });
+      // CRITICAL: Ensure unlocked weapon slots (#70 -> Slot 1, #69 -> Slot 2) are loaded
+      const invItems = genesisRuntimeSession?.profile?.inventory || [];
+      const firstSlot = getFirstUnlockedWeaponSlot(invItems);
+      if (isFirstPerson() && weaponSystem && typeof weaponSystem.loadWeapon === 'function') {
+        const hasWeapon = weaponSystem.weaponViewmodel !== null && weaponSystem.camera && weaponSystem.camera.children.includes(weaponSystem.weaponViewmodel);
+        if (!hasWeapon && firstSlot) {
+          await weaponSystem.loadWeapon(firstSlot, null, false);
+        }
+        if (getWeaponSlotAccess(2, invItems).allowed && (!weaponSystem.weapons || !weaponSystem.weapons[2])) {
+          weaponSystem.loadWeapon(2, null, true).catch(() => {});
         }
       }
+      triggerLevel4WeaponLesson({
+        onClose: () => {
+          if (!isMobile && !isJoystickView() && isFirstPerson() && !isGamePaused) {
+            playerControls?.getPointerLockControls?.()?.lock?.();
+          }
+        }
+      });
       // Automatically request pointer lock for shooting (if not already locked and not in joystick view)
       if (playerControls && !playerControls.getPointerLockControls().isLocked && !isJoystickView() && !isGamePaused) {
         try {
@@ -28374,6 +28434,9 @@ function updateLevel4(delta) {
   // Decorative corner bosses (visual only)
   updateLevel4CheeseBossBounce(delta);
   checkLevel4CheeseBossCollision();
+  if (isGamePaused || window.narrrfsTutorialModalOpen) {
+    return;
+  }
   updateLevel4Step0(delta);
   
   // Update wave countdown if active
@@ -28482,13 +28545,61 @@ function updateLevel4(delta) {
     }
   }
   
-  // NEW: Step 2: Update monsters if active
+  // NEW: Step 2: Update Multi-Plate Arena, Tactical AI & Projectiles
   if (level4RiddleState.step2Active) {
-    // Update monster movement and AI
+    const playerPosition = new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5);
+    const currentPlateIdx = level4RiddleState.currentPlate || 1;
+    const currentPlateObj = level4State.multiPlateArena?.plates?.find((p) => p.plateIndex === currentPlateIdx);
+    if (level4RiddleState.awaitingPlateActivation && currentPlateObj) {
+      level4RiddleState.activePlateName = currentPlateObj.name;
+      level4RiddleState.nextPlateDistanceM = Math.hypot(
+        playerPosition.x - currentPlateObj.worldPos.x,
+        playerPosition.z - currentPlateObj.worldPos.z
+      );
+    }
+
+    if (level4State.multiPlateArena) {
+      updateLevel4MultiPlateArena({
+        arenaState: level4State.multiPlateArena,
+        delta,
+        playerPosition,
+        awaitingPlate: Boolean(level4RiddleState.awaitingPlateActivation),
+        targetPlateIndex: currentPlateIdx,
+        onPlateActivated: (plate) => {
+          level4RiddleState.awaitingPlateActivation = false;
+          level4RiddleState.activePlateName = plate.name;
+          showRiddleToast(plate.callout, {
+            id: `level4_plate_${plate.plateIndex}_start`,
+            duration: 5500
+          });
+          const firstWave = (plate.plateIndex - 1) * 2 + 1;
+          level4RiddleState.currentMonsterWave = firstWave;
+          level4RiddleState.monstersInCurrentWave = 0;
+          showLevel4MonsterWaveCountdown(firstWave, () => {
+            spawnMonsterWave(firstWave);
+          });
+        },
+        onHeartCollected: (healAmount) => {
+          if (genesisRuntimeSession?.active) {
+            genesisRuntimeSession.currentHp = Math.min(
+              genesisRuntimeSession.maxHp,
+              genesisRuntimeSession.currentHp + healAmount
+            );
+            syncGenesisRuntimeSession(false);
+          }
+          showRiddleToast(`❤️ +${healAmount} HP Restored! Stay sharp for the next Plate!`, {
+            id: `level4_heart_heal_${Math.round(performance.now())}`,
+            duration: 3200
+          });
+        }
+      });
+    }
+
+    // Update monster movement and smart tactical AI
     updateLevel4Monsters(delta);
     
-    // SAFETY CHECK: Auto-complete wave if stuck (monsters exist but none visible for too long)
-    if (level4State.monsters.length > 0 && level4RiddleState.monstersInCurrentWave < LEVEL4_MONSTERS_PER_WAVE) {
+    // SAFETY CHECK: Auto-complete wave if stuck (only while wave is actually spawned & NOT awaiting plate)
+    if (!level4RiddleState.awaitingPlateActivation && level4State.monsters.length > 0 && level4RiddleState.monstersInCurrentWave < LEVEL4_MONSTERS_PER_WAVE) {
       const visibleMonsters = level4State.monsters.filter(m => m.mesh && m.mesh.visible && !m.defeated);
       if (visibleMonsters.length === 0) {
         // No visible monsters but monsters array has entries - possible stuck state
@@ -28812,9 +28923,9 @@ function triggerLevel6GameOver(deathType) {
 function updateLevel5(delta) {
   if (!level5State.built || currentLevel !== LEVEL_IDS.LEVEL5) return;
 
-  // CRITICAL: Pause must freeze Level 5 gameplay.
-  // Without this, the game continues running behind completion screens / pause UI.
-  if (isGamePaused) {
+  // CRITICAL: Pause or tutorial modal must freeze Level 5 gameplay.
+  // Without this, the game continues running behind completion screens / pause UI / climb guide.
+  if (isGamePaused || window.narrrfsTutorialModalOpen) {
     // Still allow the completion HUD to update if it’s on-screen.
     updateLevel5MonsterHud();
     return;
@@ -29356,21 +29467,33 @@ function startMonsterWaves() {
     }
   }
   
-  if (weaponSystem ? weaponSystem.weaponViewmodel : level4State.weaponViewmodel) {
-    level4State.weaponViewmodel.visible = true; // Make sure weapon is visible
+  const activeVm = weaponSystem ? weaponSystem.weaponViewmodel : level4State.weaponViewmodel;
+  if (activeVm) {
+    activeVm.visible = true;
   }
-  
-  showRiddleToast("🐉 Monster Waves Begin! Defeat 30 monsters in waves of 3!", {
+
+  // Enter Plate 1 Awaiting Mode instead of spawning all monsters in a static circle
+  level4RiddleState.currentPlate = 1;
+  level4RiddleState.currentMonsterWave = 1;
+  level4RiddleState.monstersInCurrentWave = 0;
+  level4RiddleState.awaitingPlateActivation = true;
+  level4RiddleState.activePlateName = "Outpost Alpha";
+  setLevel4ActiveBeacon(level4State.multiPlateArena, 1);
+
+  showRiddleToast("🧭 Follow the Golden Beacon to Plate 1/4: Outpost Alpha! (2 waves per plate)", {
     id: "level4_monster_waves_start",
-    duration: 4000
+    duration: 6000
+  });
+
+  triggerLevel4BestiaryLesson({
+    onClose: () => {
+      if (!isMobile && !isJoystickView() && isFirstPerson() && !isGamePaused) {
+        playerControls?.getPointerLockControls?.()?.lock?.();
+      }
+    }
   });
   
-  // Show countdown and spawn first wave
-  showLevel4MonsterWaveCountdown(level4RiddleState.currentMonsterWave, () => {
-    spawnMonsterWave(level4RiddleState.currentMonsterWave);
-  });
-  
-  console.log("🐉 [LEVEL 4] Monster waves started! Wave 1 preparing...");
+  console.log("🐉 [LEVEL 4] Multi-Plate Arena active! Waiting for player at Plate 1/4.");
 }
 
 // NEW: Monster Wave Countdown (similar to cheese wave countdown)
@@ -29455,19 +29578,25 @@ function defeatLevel4Monster(monsterIndex) {
     console.warn(`⚠️ [LEVEL 4] Monster is invisible, but proceeding with defeat (might be skeleton issue)`);
   }
   
-  // Final wave: monsters have 2 health
-  if (monster.isFinalWave && monster.health > 1) {
+  // Multi-hit feedback (Waves 4+ = 2 HP, Final Wave = 3 HP)
+  if (monster.health > 1) {
     monster.health--;
-    // Visual feedback: flash red
-    if (monster.mesh.material && monster.mesh.material.emissive) {
-      monster.mesh.material.emissive.setHex(0xff0000);
-      setTimeout(() => {
-        if (monster.mesh && monster.mesh.material && monster.mesh.material.emissive) {
-          monster.mesh.material.emissive.setHex(0x000000); // Reset
-        }
-      }, 200);
-    }
-    console.log(`🐉 [LEVEL 4] Monster hit! Health remaining: ${monster.health}/2`);
+    // Visual feedback: flash red across child meshes
+    monster.mesh.traverse((child) => {
+      if (child.isMesh && child.material && child.material.emissive) {
+        child.material.emissive.setHex(0xff0000);
+      }
+    });
+    setTimeout(() => {
+      if (monster.mesh) {
+        monster.mesh.traverse((child) => {
+          if (child.isMesh && child.material && child.material.emissive) {
+            child.material.emissive.setHex(0x000000);
+          }
+        });
+      }
+    }, 180);
+    console.log(`🐉 [LEVEL 4] Monster hit! Health remaining: ${monster.health}/${monster.maxHealth || 2}`);
     return; // Not defeated yet
   }
   
@@ -29515,26 +29644,49 @@ function defeatLevel4Monster(monsterIndex) {
   
   console.log(`🐉 [LEVEL 4] Monster ${level4RiddleState.monstersDefeated}/${LEVEL4_TOTAL_MONSTERS} defeated!`);
   
-  // Check if current wave is complete
-  const isFinalWave = level4RiddleState.currentMonsterWave > LEVEL4_MONSTER_WAVES_COUNT;
+  // Check if current wave is complete (4 Plates × 2 Waves = 8 Waves / 24 Monsters)
   const monstersNeededForWave = LEVEL4_MONSTERS_PER_WAVE; // Always 3
   const waveComplete = level4RiddleState.monstersInCurrentWave >= monstersNeededForWave;
   
-  // Spawn new wave if not all 30 defeated
   if (level4RiddleState.monstersDefeated < LEVEL4_TOTAL_MONSTERS) {
     if (waveComplete) {
-      // Wave complete - show countdown and spawn next wave
-      level4RiddleState.currentMonsterWave++;
+      const finishedWave = level4RiddleState.currentMonsterWave;
+      const finishedPlate = getPlateForWave(finishedWave);
+      const isSecondWaveOfPlate = finishedWave % 2 === 0;
+      level4RiddleState.currentMonsterWave = finishedWave + 1;
       level4RiddleState.monstersInCurrentWave = 0;
-      
-      // Show countdown popup (3 seconds)
-      showLevel4MonsterWaveCountdown(level4RiddleState.currentMonsterWave, () => {
-        // Spawn next wave after countdown
-        spawnMonsterWave(level4RiddleState.currentMonsterWave);
-      });
+
+      if (!isSecondWaveOfPlate) {
+        // Same Plate — launch Wave 2/2 after 3s countdown!
+        showRiddleToast(`⚔️ ${finishedPlate.name} — Wave 2 approaching!`, {
+          id: `level4_plate_${finishedPlate.plateIndex}_wave2`,
+          duration: 3000
+        });
+        showLevel4MonsterWaveCountdown(level4RiddleState.currentMonsterWave, () => {
+          spawnMonsterWave(level4RiddleState.currentMonsterWave);
+        });
+      } else {
+        // Plate cleared! Drop +45 HP Heart pickup & guide player to the next Plate's Beacon!
+        if (level4State.multiPlateArena) {
+          const clearedPlateObj = level4State.multiPlateArena.plates.find((p) => p.plateIndex === finishedPlate.plateIndex);
+          if (clearedPlateObj) clearedPlateObj.cleared = true;
+          if (finishedPlate.plateIndex < 4) {
+            spawnPlateHeartPickup(level4State.multiPlateArena, finishedPlate.plateIndex, 45);
+          }
+        }
+        const nextPlate = getPlateForWave(level4RiddleState.currentMonsterWave);
+        level4RiddleState.currentPlate = nextPlate.plateIndex;
+        level4RiddleState.activePlateName = nextPlate.name;
+        level4RiddleState.awaitingPlateActivation = true;
+        setLevel4ActiveBeacon(level4State.multiPlateArena, nextPlate.plateIndex);
+        showRiddleToast(`✅ Plate ${finishedPlate.plateIndex}/4 Cleared! ❤️ +45 HP Heart dropped! Follow the Golden Beacon to Plate ${nextPlate.plateIndex}/4: ${nextPlate.name}!`, {
+          id: `level4_next_plate_${nextPlate.plateIndex}`,
+          duration: 7500
+        });
+      }
     }
   } else {
-    // All 30 monsters defeated - complete Step 2
+    // All 24 monsters defeated — complete Step 2 & open Exit Portal
     completeMonsterWaves();
   }
 }
@@ -29847,132 +29999,107 @@ window.fixLevel4MonsterVisibility = function(monsterIndex) {
   console.log(`  Position: (${monster.mesh.position.x.toFixed(2)}, ${monster.mesh.position.y.toFixed(2)}, ${monster.mesh.position.z.toFixed(2)})`);
 };
 
-// NEW: Update Level 4 Monsters Movement and AI
+// Smart Tactical Combat AI update loop for Level 4 Arena
 function updateLevel4Monsters(delta) {
   if (!level4RiddleState.step2Active || !level4State.monsters) return;
+  if (level4State.monsters.length === 0) return;
   
   const playerPosition = new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5);
   const origin = level4Config.origin;
-  const size = level4Config.size;
-  const margin = 20;
-  
-  level4State.monsters.forEach((monster, index) => {
-    if (!monster || monster.defeated) return;
-    
-    // Simple validation (like Level 3)
-    if (!monster.mesh || !monster.mesh.parent) return;
-    
-    // Update animation mixer
-    if (monster.mixer) {
-      monster.mixer.update(delta);
-    }
-    
-    // Update monster movement (EXACTLY like Level 3 pattern - simple and working)
-    const monsterPos = monster.mesh.position.clone();
-    const targetPos = monster.targetPosition.clone();
-    
-    // For ground monsters, ignore Y when calculating direction (like Level 3)
-    if (!monster.isFlying) {
-      monsterPos.y = 0;
-      targetPos.y = 0;
-    }
-    
-    const direction = new THREE.Vector3().subVectors(targetPos, monsterPos).normalize();
-    
-    // Calculate horizontal distance (like Level 3)
-    const horizontalDistance = new THREE.Vector2(monster.mesh.position.x, monster.mesh.position.z)
-      .distanceTo(new THREE.Vector2(monster.targetPosition.x, monster.targetPosition.z));
-    
-    if (horizontalDistance > 2.0) {
-      // Move towards target (EXACTLY like Level 3)
-      const moveDistance = monster.speed * delta;
-      monster.mesh.position.x += direction.x * moveDistance;
-      monster.mesh.position.z += direction.z * moveDistance;
-      
-      // ALWAYS use stored baseY for Y position (prevents falling/standing issues - matches Level 3)
-      if (monster.isFlying) {
-        // Flying monsters: interpolate Y to target Y
-        const currentY = monster.mesh.position.y;
-        const targetY = monster.targetPosition.y;
-        if (Math.abs(currentY - targetY) > 0.5) {
-          monster.mesh.position.y += Math.sign(targetY - currentY) * moveDistance * 0.5;
+  const halfArena = (level4Config.size || 160) * 0.5 - 5;
+  const now = performance.now();
+  const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  const playerJustFired = (now - (level4State.lastShotTime || 0)) < 180;
+  const activePlate = getPlateForWave(level4RiddleState.currentMonsterWave || 1);
+
+  stepTacticalSquadAI({
+    monsters: level4State.monsters,
+    delta,
+    nowMs: now,
+    playerPosition,
+    playerVelocity: {
+      x: playerVelocity?.x || 0,
+      y: playerVelocity?.y || 0,
+      z: playerVelocity?.z || 0
+    },
+    playerAimDir: aimDir,
+    playerJustFired,
+    arenaBounds: {
+      minX: origin.x - halfArena,
+      maxX: origin.x + halfArena,
+      minZ: origin.z - halfArena,
+      maxZ: origin.z + halfArena,
+      floorY: origin.y
+    },
+    platforms: level4State.multiPlateArena?.platforms || [],
+    pillars: level4State.multiPlateArena?.pillars || [],
+    skillTier: activePlate.skillTier || 1,
+    projectileSpeed: LEVEL4_MONSTER_PROJECTILE_SPEED,
+    onMeleeHit: (monster, damage, knockback) => {
+      if (knockback && playerVelocity) {
+        playerVelocity.x += knockback.x || 0;
+        playerVelocity.y = Math.max(playerVelocity.y || 0, knockback.y || 4.0);
+        playerVelocity.z += knockback.z || 0;
+      }
+      const label = monster?.speciesTitle || monster?.brain?.dossier?.title || "Arena Monster";
+      if (genesisRuntimeSession?.active) {
+        const dmgRes = applyGenesisPlayerDamage(damage, label);
+        if (!dmgRes.handled || dmgRes.fatal) {
+          triggerLevel4MonsterGameOver();
         }
       } else {
-        // Ground monsters: ALWAYS use baseY (prevents falling/standing)
-        monster.mesh.position.y = monster.baseY;
+        triggerLevel4MonsterGameOver();
       }
-      
-      // Rotate to face movement direction (EXACTLY like Level 3)
-      if (direction.lengthSq() > 0.01) {
-        const targetRotation = Math.atan2(direction.x, direction.z);
-        monster.mesh.rotation.y = targetRotation;
-      }
-    } else {
-      // Reached target, pick new random target (EXACTLY like Level 3)
-      if (monster.isFlying) {
-        // Flying monsters: full 3D movement
-        const newX = origin.x + (Math.random() * (size - margin * 2) - (size / 2 - margin));
-        const newZ = origin.z + (Math.random() * (size - margin * 2) - (size / 2 - margin));
-        const newY = origin.y + 3 + Math.random() * 9; // Random height 3-12
-        monster.targetPosition.set(newX, newY, newZ);
-      } else {
-        // Ground monsters: 2D movement (ALWAYS use stored baseY like Level 3)
-        const newX = origin.x + (Math.random() * (size - margin * 2) - (size / 2 - margin));
-        const newZ = origin.z + (Math.random() * (size - margin * 2) - (size / 2 - margin));
-        const newY = monster.baseY; // ALWAYS use stored baseY
-        monster.targetPosition.set(newX, newY, newZ);
-      }
-    }
-    
-    monster.mesh.updateMatrixWorld(true);
-    
-    // Final wave: Monster projectile shooting
-    if (monster.isFinalWave && !monster.defeated) {
-      const currentTime = performance.now();
-      if (currentTime - monster.lastProjectileTime > LEVEL4_MONSTER_PROJECTILE_COOLDOWN) {
-        // Shoot projectile at player
-        shootMonsterProjectile(monster, playerPosition);
-        monster.lastProjectileTime = currentTime;
-      }
+      showRiddleToast(`💥 ${label} hit you (-${damage} HP)! Strafe & jump!`, {
+        id: "level4_melee_hit_feedback",
+        duration: 1500
+      });
+    },
+    onSpawnProjectile: (monster, dir, damage, opts) => {
+      spawnTacticalMonsterProjectile(monster, dir, damage, opts);
     }
   });
-  
-  // Update monster projectiles
-  updateMonsterProjectiles(delta);
 }
 
-// NEW: Shoot monster projectile at player (final wave only)
-function shootMonsterProjectile(monster, playerPosition) {
+// Spawn a predictive tactical monster projectile (single or boss volley)
+function spawnTacticalMonsterProjectile(monster, dir, damage = 18, opts = {}) {
+  if (!monster?.mesh) return;
   const monsterPos = monster.mesh.position.clone();
-  const direction = new THREE.Vector3().subVectors(playerPosition, monsterPos);
-  const distance = direction.length();
-  if (distance < 0.1) return; // Too close
-  direction.normalize();
-  
-  // Create projectile
+  monsterPos.y += monster.isFlying ? 0.4 : 1.2;
+
+  const colorHex = opts.colorHex ?? 0xff2244;
+  const projSpeed = opts.speed ?? LEVEL4_MONSTER_PROJECTILE_SPEED;
+
   const projectile = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 8, 8),
-    new THREE.MeshLambertMaterial({ 
-      color: 0xff0000,
-      emissive: 0xff0000,
-      emissiveIntensity: 0.8
+    new THREE.SphereGeometry(0.36, 10, 10),
+    new THREE.MeshLambertMaterial({
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.95
     })
   );
   projectile.position.copy(monsterPos);
-  
-  // Calculate velocity (clone direction to avoid modifying original)
-  const velocity = direction.clone().multiplyScalar(LEVEL4_MONSTER_PROJECTILE_SPEED);
-  
+
+  const velocity = new THREE.Vector3(dir.x, dir.y, dir.z).normalize().multiplyScalar(projSpeed);
   level4State.group.add(projectile);
   level4State.monsterProjectiles.push({
     mesh: projectile,
-    velocity: velocity,
+    velocity,
+    damage: Math.max(8, Math.round(damage || 18)),
+    sourceLabel: monster.speciesTitle || monster.brain?.dossier?.title || "Level 4 Arena Monster",
     lifetime: 5.0,
     age: 0
   });
 }
 
-// NEW: Update monster projectiles
+// Legacy wrapper retained for compatibility
+function shootMonsterProjectile(monster, playerPosition) {
+  const monsterPos = monster.mesh.position.clone();
+  const direction = new THREE.Vector3().subVectors(playerPosition, monsterPos).normalize();
+  spawnTacticalMonsterProjectile(monster, direction, 18, { speed: LEVEL4_MONSTER_PROJECTILE_SPEED, colorHex: 0xff2244 });
+}
+
+// Update monster projectiles (pillar cover collision + full player capsule check)
 function updateMonsterProjectiles(delta) {
   level4State.monsterProjectiles = level4State.monsterProjectiles.filter(projectile => {
     if (!projectile.mesh || !projectile.mesh.parent) return false;
@@ -29983,19 +30110,33 @@ function updateMonsterProjectiles(delta) {
       return false;
     }
     
-    // Update position
     projectile.mesh.position.addScaledVector(projectile.velocity, delta);
-    
-    // Check collision with player
-    const playerPos = new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5);
-    const distance = projectile.mesh.position.distanceTo(playerPos);
-    const PLAYER_RADIUS = 0.5;
-    
-    if (distance < PLAYER_RADIUS) {
-      // Player hit! Game over!
-      console.error("💥 [LEVEL 4] Player hit by monster projectile! Game over!");
-      triggerLevel4MonsterGameOver();
+
+    // Pillars & terrace walls genuinely block incoming plasma bolts!
+    if (doesPointHitArenaPillar(projectile.mesh.position, level4State.multiPlateArena, 0.25)) {
       level4State.group.remove(projectile.mesh);
+      return false;
+    }
+    
+    // Full player capsule collision check (XZ radius + vertical height span)
+    const pPos = projectile.mesh.position;
+    const dx = pPos.x - playerCollider.start.x;
+    const dz = pPos.z - playerCollider.start.z;
+    const distXZ = Math.hypot(dx, dz);
+    const minY = playerCollider.start.y - 0.35;
+    const maxY = playerCollider.end.y + 0.35;
+    
+    if (distXZ < 0.78 && pPos.y >= minY && pPos.y <= maxY) {
+      level4State.group.remove(projectile.mesh);
+      const dmg = projectile.damage || 18;
+      if (genesisRuntimeSession?.active) {
+        const dmgRes = applyGenesisPlayerDamage(dmg, projectile.sourceLabel || "Level 4 Arena Monster");
+        if (!dmgRes.handled || dmgRes.fatal) {
+          triggerLevel4MonsterGameOver();
+        }
+      } else {
+        triggerLevel4MonsterGameOver();
+      }
       return false;
     }
     
@@ -30589,6 +30730,21 @@ function handleLevel4Collisions() {
     hasDoubleJumped = false; // Reset double jump when landing
   }
 
+  // Multi-Plate Arena parkour terraces, steps & cover pillar collisions
+  if (level4State.multiPlateArena) {
+    const platRes = resolveLevel4ArenaCollisions({
+      arenaState: level4State.multiPlateArena,
+      playerCollider,
+      playerVelocity,
+      playerRadius: PLAYER_RADIUS,
+      playerHeight: PLAYER_HEIGHT
+    });
+    if (platRes.landedOnPlatform) {
+      onGround = true;
+      hasDoubleJumped = false;
+    }
+  }
+
   // Wall collisions (160x160 bounds)
   if (playerCollider.start.x < origin.x - halfSize) {
     playerCollider.start.x = origin.x - halfSize;
@@ -30780,6 +30936,7 @@ function cleanupAllLevels() {
   disposeLevel4SecretCave(scene);
   disposeLevel4SlimeChamber(scene);
   exitAllBlueprintSubRooms({ skySystem });
+  disposeBlueprintSubRoomsForLevel();
   if (level5State && level5State.group) {
     level5State.group.visible = false;
   }
@@ -31253,23 +31410,18 @@ function updateLevel4ProgressHUD() {
     `;
     level4ProgressHUD.style.display = "block";
   } else if (level4RiddleState.step2Active) {
-    // NEW: Monster waves progress
+    // Multi-Plate Arena & Smart AI waves progress (fallback HUD)
     const progress = level4RiddleState.monstersDefeated;
     const total = LEVEL4_TOTAL_MONSTERS;
     const percentage = Math.floor((progress / total) * 100);
-    
-    // Monster wave information
+    const currentPlate = level4RiddleState.currentPlate || 1;
     const isFinalWave = level4RiddleState.currentMonsterWave > LEVEL4_MONSTER_WAVES_COUNT;
-    const waveText = isFinalWave ? "FINAL BOSS WAVE" : `Monster Wave ${level4RiddleState.currentMonsterWave}/${LEVEL4_MONSTER_WAVES_COUNT + 1}`;
-    const monstersInWave = level4RiddleState.monstersInCurrentWave;
-    const monstersNeededForWave = LEVEL4_MONSTERS_PER_WAVE; // Always 3
-    
-    // Color for monster waves (red/orange theme)
-    const colorHex = isFinalWave ? "#ff0000" : "#ff3300";
+    const headerHtml = level4RiddleState.awaitingPlateActivation
+      ? `<div style="font-size: 14px; color: #facc15; margin-bottom: 4px; font-weight: bold;">🧭 FIND PLATE ${currentPlate}/4</div><div style="font-size: 12px; color: #fde68a; margin-bottom: 4px;">${level4RiddleState.activePlateName || "Arena Plate"} · ${Math.round(level4RiddleState.nextPlateDistanceM || 0)}m</div>`
+      : `<div style="font-size: 14px; color: ${isFinalWave ? "#ff0000" : "#ff5533"}; margin-bottom: 4px; font-weight: bold;">⚔️ PLATE ${currentPlate}/4 · ${isFinalWave ? "FINAL BOSS WAVE" : `Wave ${level4RiddleState.currentMonsterWave}/${LEVEL4_MONSTER_WAVES_COUNT + 1}`}</div><div style="font-size: 12px; color: rgba(255,255,255,0.8); margin-bottom: 4px;">Wave Progress: ${level4RiddleState.monstersInCurrentWave}/${LEVEL4_MONSTERS_PER_WAVE}</div>`;
     
     level4ProgressHUD.innerHTML = `
-      <div style="font-size: 14px; color: ${colorHex}; margin-bottom: 4px; font-weight: bold;">${waveText}</div>
-      <div style="font-size: 12px; color: rgba(255,255,255,0.8); margin-bottom: 4px;">Wave Progress: ${monstersInWave}/${monstersNeededForWave}</div>
+      ${headerHtml}
       <div style="font-size: 16px; margin-bottom: 6px;">🐉 Monsters Defeated: ${progress}/${total} (${percentage}%)</div>
       <div style="font-size: 12px; color: rgba(255,224,102,0.9); border-top: 1px solid rgba(255,224,102,0.3); padding-top: 6px; margin-top: 6px;">
         <div style="margin-bottom: 2px;">Weapon: <span style="color: #ffe066; font-weight: bold;">${weaponName}</span> (Slot ${currentSlot})</div>
@@ -31398,26 +31550,20 @@ async function warpToLevel4() {
   if (weaponSystem && typeof weaponSystem.loadWeapon === 'function') {
     console.log("🔫 [LEVEL 4] Initializing weapon system at Level 4 start...");
     
-    // Load slot 1 (active weapon) - CRITICAL: Use await to ensure it loads
-    console.log("🔫 [LEVEL 4] Loading weapon slot 1 (active)...");
+    // Load unlocked active slot (#70 -> Slot 1, #69 -> Slot 2)
     try {
-      await weaponSystem.loadWeapon(1, null, false); // false = active weapon
-      console.log("✅ [LEVEL 4] Weapon slot 1 loaded and active");
-      
-      // Preload slot 2 (SF13) in background so it's ready when needed
-      console.log("🔫 [LEVEL 4] Preloading weapon slot 2 (SF13)...");
-      weaponSystem.loadWeapon(2, null, true).then((weapon) => { // true = preload only
-        if (weapon) {
-          console.log("✅ [LEVEL 4] Weapon slot 2 preloaded successfully (cached, not attached)");
-        } else {
-          console.warn("⚠️ [LEVEL 4] Weapon slot 2 preload returned null");
-        }
-      }).catch(err => {
-        console.error("❌ [LEVEL 4] Failed to preload weapon slot 2:", err);
-      });
-      console.log("✅ [LEVEL 4] Both weapon slots loading initiated (Slot 1 active, Slot 2 preloading)");
+      const invItems = genesisRuntimeSession?.profile?.inventory || [];
+      const firstSlot = getFirstUnlockedWeaponSlot(invItems);
+      if (firstSlot) {
+        await weaponSystem.loadWeapon(firstSlot, null, false); // false = active weapon
+        console.log(`✅ [LEVEL 4] Weapon slot ${firstSlot} loaded and active`);
+      }
+      if (getWeaponSlotAccess(2, invItems).allowed && firstSlot !== 2) {
+        // Preload slot 2 (SF13) in background so it's ready when needed
+        weaponSystem.loadWeapon(2, null, true).catch(() => {});
+      }
     } catch (err) {
-      console.error("❌ [LEVEL 4] Failed to load weapon slot 1:", err);
+      console.error("❌ [LEVEL 4] Failed to load unlocked weapon slot:", err);
     }
   } else if (typeof loadLevel4WeaponViewmodel === 'function') {
     // Legacy fallback
@@ -36477,13 +36623,18 @@ function jumpToLevel4MonsterWave(waveNumber) {
   });
   level4State.monsters = [];
   
-  // Set the wave number
+  // Set the wave number & sync active plate (God Mode [G] skip)
+  const plateDef = getPlateForWave(waveNumber);
+  level4RiddleState.currentPlate = plateDef.plateIndex;
+  level4RiddleState.activePlateName = plateDef.name;
+  level4RiddleState.awaitingPlateActivation = false;
   level4RiddleState.currentMonsterWave = waveNumber;
   level4RiddleState.monstersDefeated = (waveNumber - 1) * LEVEL4_MONSTERS_PER_WAVE;
   level4RiddleState.monstersInCurrentWave = 0;
+  setLevel4ActiveBeacon(level4State.multiPlateArena, null);
   
   // Spawn the wave
-  console.log(`🧩 [LEVEL 4] Jumping to Monster Wave ${waveNumber}`);
+  console.log(`🧩 [LEVEL 4] Jumping to Plate ${plateDef.plateIndex}/4 Wave ${waveNumber}`);
   spawnMonsterWave(waveNumber).then(() => {
     console.log(`✅ [LEVEL 4] Jumped to Monster Wave ${waveNumber} - Monsters spawned`);
   }).catch((error) => {
@@ -36511,10 +36662,14 @@ async function cycleLevel4Step() {
     level4RiddleState.step0Complete = false;
     level4RiddleState.step1Active = false;
     level4RiddleState.step2Active = false;
+    level4RiddleState.currentPlate = 1;
+    level4RiddleState.awaitingPlateActivation = false;
+    level4RiddleState.activePlateName = "";
     level4RiddleState.cheesesCaught = 0;
     level4RiddleState.monstersDefeated = 0;
     level4RiddleState.currentMonsterWave = 1;
     level4RiddleState.monstersInCurrentWave = 0;
+    resetLevel4MultiPlateArena(level4State.multiPlateArena);
     
     // Reset trigger block visibility
     if (level4RiddleState.triggerBlock) {
@@ -36741,14 +36896,18 @@ async function cycleLevel4Step() {
         if (!hasWeapon) {
           console.log("🔫 [LEVEL 4] Loading weapon for monster waves...");
           try {
+            const invItems = genesisRuntimeSession?.profile?.inventory || [];
+            const firstSlot = getFirstUnlockedWeaponSlot(invItems);
             if (weaponSystem && typeof weaponSystem.loadWeapon === 'function') {
-              await weaponSystem.loadWeapon(1);
-            } else if (typeof loadLevel4WeaponViewmodel === 'function') {
-              await loadLevel4WeaponViewmodel(null, 1); // Legacy fallback
+              if (firstSlot) {
+                await weaponSystem.loadWeapon(firstSlot);
+              }
+            } else if (typeof loadLevel4WeaponViewmodel === 'function' && firstSlot) {
+              await loadLevel4WeaponViewmodel(null, firstSlot); // Legacy fallback
             }
-            const weaponLoaded = weaponSystem ? (weaponSystem.weaponViewmodel !== null) : (level4State.weaponViewmodel !== null);
-            if (weaponLoaded) {
-              level4State.weaponViewmodel.visible = true;
+            const activeVm = weaponSystem ? weaponSystem.weaponViewmodel : level4State.weaponViewmodel;
+            if (activeVm) {
+              activeVm.visible = true;
               console.log("🔫 [LEVEL 4] ✅ Weapon loaded and visible for monster waves");
             } else {
               console.warn("⚠️ [LEVEL 4] Weapon viewmodel is null after loading");
@@ -36757,7 +36916,8 @@ async function cycleLevel4Step() {
             console.error("❌ [LEVEL 4] Failed to load weapon for monster waves:", error);
           }
         } else {
-          level4State.weaponViewmodel.visible = true;
+          const activeVm = weaponSystem ? weaponSystem.weaponViewmodel : level4State.weaponViewmodel;
+          if (activeVm) activeVm.visible = true;
           console.log("🔫 [LEVEL 4] Weapon already loaded, made visible for monster waves");
         }
       } else {
@@ -37562,7 +37722,32 @@ document.addEventListener("keydown", (event) => {
             playerPos: bpPlayerPos,
             genesisRuntimeSession,
             guiSystem,
-            showRiddleRewardNotification
+            showRiddleRewardNotification,
+            onGateUnlocked: ({ parentLevelId }) => {
+              if (parentLevelId === LEVEL_IDS.LEVEL3) {
+                triggerLevel3ItemEquipLesson({
+                  onClose: () => {
+                    if (!isMobile && !isJoystickView() && isFirstPerson() && !isGamePaused) {
+                      playerControls?.getPointerLockControls?.()?.lock?.();
+                    }
+                  }
+                });
+              }
+            }
+          })) {
+            break;
+          }
+          if (currentLevel === LEVEL_IDS.LEVEL3 && tryInteractLevel3Lessons({
+            currentLevel,
+            level3LevelId: LEVEL_IDS.LEVEL3,
+            playerPos: bpPlayerPos,
+            inSubRoom: isInBlueprintSubRoom(LEVEL_IDS.LEVEL3),
+            audioSystem,
+            onRequestRelock: () => {
+              if (!isMobile && !isJoystickView() && isFirstPerson() && !isGamePaused) {
+                playerControls?.getPointerLockControls?.()?.lock?.();
+              }
+            }
           })) {
             break;
           }
@@ -37689,6 +37874,27 @@ document.addEventListener("keydown", (event) => {
           }
         }
 
+        // 6️⃣b LEVEL 5 WALL-CLIMB TRIAL SIGN & ROOFTOP BEACON
+        if (currentLevel === LEVEL_IDS.LEVEL5) {
+          const l5ClimbPos = (playerCollider && playerCollider.start && playerCollider.end)
+            ? new THREE.Vector3().lerpVectors(playerCollider.start, playerCollider.end, 0.5)
+            : (camera && camera.position ? camera.position : null);
+          if (tryInteractLevel5ClimbTrial({
+            currentLevel,
+            level5LevelId: LEVEL_IDS.LEVEL5,
+            playerPos: l5ClimbPos,
+            guiSystem,
+            audioSystem,
+            onRequestRelock: () => {
+              if (!isMobile && !isJoystickView() && isFirstPerson() && !isGamePaused) {
+                playerControls?.getPointerLockControls?.()?.lock?.();
+              }
+            }
+          })) {
+            break;
+          }
+        }
+
         // 7️⃣ LEVEL 4 SECRET CHEESE TUNNEL & SLIME CHAMBER (LEVEL 4)
         if (currentLevel === LEVEL_IDS.LEVEL4) {
           const l4CavePos = (playerCollider && playerCollider.start && playerCollider.end)
@@ -37747,111 +37953,49 @@ document.addEventListener("keydown", (event) => {
 
     case "Digit1":
     case "Numpad1":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(1).then(() => {
-            if (currentLevel === LEVEL_IDS.LEVEL4 && typeof updateLevel4ProgressHUD === 'function') {
-              updateLevel4ProgressHUD(); // Update HUD after switch completes
-            }
-          }).catch(err => {
-            console.error("❌ [WEAPON] Failed to switch weapon:", err);
-          });
-        } else if (currentLevel === LEVEL_IDS.LEVEL4 && typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(1); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit2":
     case "Numpad2":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(2).then(() => {
-            if (currentLevel === LEVEL_IDS.LEVEL4 && typeof updateLevel4ProgressHUD === 'function') {
-              updateLevel4ProgressHUD(); // Update HUD after switch completes
-            }
-          }).catch(err => {
-            console.error("❌ [WEAPON] Failed to switch weapon:", err);
-          });
-        } else if (currentLevel === LEVEL_IDS.LEVEL4 && typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(2); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit3":
     case "Numpad3":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(3);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(3); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit4":
     case "Numpad4":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(4);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(4); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit5":
     case "Numpad5":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(5);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(5); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit6":
     case "Numpad6":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(6);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(6); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit7":
     case "Numpad7":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(7);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(7); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit8":
     case "Numpad8":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(8);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(8); // Legacy fallback
-        }
-        event.preventDefault();
-      }
-      break;
     case "Digit9":
     case "Numpad9":
-      if ((currentLevel === LEVEL_IDS.LEVEL4 || currentLevel === LEVEL_IDS.LEVEL5 || currentLevel === LEVEL_IDS.LEVEL6) && !event.repeat) {
-        if (weaponSystem && typeof weaponSystem.switchWeapon === 'function') {
-          weaponSystem.switchWeapon(9);
-        } else if (typeof switchLevel4WeaponSlot === 'function') {
-          switchLevel4WeaponSlot(9); // Legacy fallback
+      if (
+        !event.repeat &&
+        (currentLevel === LEVEL_IDS.LEVEL4 ||
+          currentLevel === LEVEL_IDS.LEVEL5 ||
+          currentLevel === LEVEL_IDS.LEVEL6)
+      ) {
+        const slot = Number(event.code.replace("Digit", "").replace("Numpad", ""));
+        const invItems = genesisRuntimeSession?.profile?.inventory || [];
+        const slotAccess = getWeaponSlotAccess(slot, invItems);
+        if (!slotAccess.allowed) {
+          showRiddleToast(
+            `🔒 Weapon Slot ${slot} locked — Requires owning Genetic Item ${slotAccess.requiredLabel}!`,
+            { id: `weapon_slot_locked_${slot}`, duration: 4500 }
+          );
+          event.preventDefault();
+          break;
+        }
+        if (weaponSystem && typeof weaponSystem.switchWeapon === "function") {
+          weaponSystem.switchWeapon(slot).then(() => {
+            if (currentLevel === LEVEL_IDS.LEVEL4 && typeof updateLevel4ProgressHUD === "function") {
+              updateLevel4ProgressHUD();
+            }
+          }).catch((err) => {
+            console.error("❌ [WEAPON] Failed to switch weapon:", err);
+          });
+        } else if (currentLevel === LEVEL_IDS.LEVEL4 && typeof switchLevel4WeaponSlot === "function") {
+          switchLevel4WeaponSlot(slot);
         }
         event.preventDefault();
       }
@@ -37959,7 +38103,7 @@ function ensurePlayerColliderDebugMarker() {
 
   const marker = new THREE.Mesh(geometry, material);
   marker.name = "playerColliderDebugMarker";
-  marker.visible = true;
+  marker.visible = Boolean(typeof window !== "undefined" && window.DEBUG_COLLIDER_MARKER);
 
   scene.add(marker);
   playerColliderDebugMarker = marker;
@@ -38409,10 +38553,12 @@ if (playerControls && !isVRSessionActive()) {
     // Prevents detecting ground on spawn, but maintains climb when already on wall
     let climbCheck = null;
     
-    // Check if character can climb (Mouse or Animation Library)
-    const canCharacterClimb = isMouseCharacter ||
-      (playerModelModule && playerModelModule.characterType === 'animation_library') ||
-      (typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('animation'));
+    // Check if character can climb (Mouse, Narrrf V2, or Animation Library) AND level progression allows climbing
+    const canCharacterClimb = isWallClimbAllowedForLevel(currentLevel, LEVEL_IDS) && (
+      isMouseCharacter ||
+      (playerModelModule && (playerModelModule.characterType === 'animation_library' || playerModelModule.characterType === 'narrrf_v2')) ||
+      (typeof selectedCharacterPath !== 'undefined' && selectedCharacterPath && selectedCharacterPath.toLowerCase().includes('animation'))
+    );
     
     if (canCharacterClimb && (hasMovementInput || isClimbing) && collisionMesh && collisionMesh.geometry && collisionMesh.geometry.boundsTree) {
       climbCheck = checkCanClimb();
@@ -38479,6 +38625,10 @@ if (playerControls && !isVRSessionActive()) {
       isClimbing = true;
       climbSurfaceNormal = climbCheck.surfaceNormal;
     } else if (isClimbing && (!climbCheck || !climbCheck.canClimb || !hasMovementInput)) {
+      // Smoothly mantle onto rooftop if player climbed past the top rim while holding forward
+      if (movementForClimb.forward && climbSurfaceNormal && (!climbCheck || !climbCheck.canClimb)) {
+        tryMantleClimbLedge(climbSurfaceNormal);
+      }
       // Exit climb mode if no climbable surface or no input (only if already climbing)
       console.log("🧗 [CLIMB] Exited climb mode:", {
         hasClimbCheck: !!climbCheck,
@@ -38807,12 +38957,12 @@ if (playerControls && !isVRSessionActive()) {
         // Surface is vertical if normal.y is close to 0 (pointing horizontally)
         const isVertical = Math.abs(wallNormal.y) < 0.707;
         
-        // CRITICAL: Re-check if character can climb (Mouse or Animation Library) with all fallback methods when wall is detected
+        // CRITICAL: Re-check if character can climb (Mouse, Narrrf V2, or Animation Library) with all fallback methods when wall is detected
         // This ensures we catch the character even if initial detection failed
         let canClimbWall = isMouseCharacterForClimb;
         if (!canClimbWall) {
-          // Fallback check - use same multi-method detection for Mouse
-          if (playerModelModule && playerModelModule.characterType === 'mouse') {
+          // Fallback check - use same multi-method detection for Mouse / Narrrf V2 / Animation Library
+          if (playerModelModule && (playerModelModule.characterType === 'mouse' || playerModelModule.characterType === 'narrrf_v2')) {
             canClimbWall = true;
           } else if (playerCharacterModel && playerCharacterModel.userData && playerCharacterModel.userData.isMouseCharacter) {
             canClimbWall = true;
@@ -38823,6 +38973,9 @@ if (playerControls && !isVRSessionActive()) {
             // Animation Library can also climb
             canClimbWall = true;
           }
+        }
+        if (!isWallClimbAllowedForLevel(currentLevel, LEVEL_IDS)) {
+          canClimbWall = false;
         }
         
         // CRITICAL: Disabled debug logging for performance (was causing FPS drops)
@@ -38845,8 +38998,8 @@ if (playerControls && !isVRSessionActive()) {
           });
         }
         
-        // Level 5 walls/towers/glyphs must always stay solid (no climbing pass-through)
-        if (currentLevel === LEVEL_IDS.LEVEL5) {
+        // Level 5: allow climbing big city towers; keep outer border walls, central glyphs, and avenue arches solid
+        if (currentLevel === LEVEL_IDS.LEVEL5 && !isLevel5ClimbableTowerPoint(wallHit.point.x, wallHit.point.z)) {
           canClimbWall = false;
         }
 
@@ -38937,9 +39090,12 @@ if (playerControls && !isVRSessionActive()) {
     
     // 🧗 CLIMBING: After collision check, re-check climb state to exit if no longer climbing
     if (isClimbing) {
-      // Check if character can still climb (works for both Mouse and Animation Library)
+      // Check if character can still climb (works for Mouse, Narrrf V2, and Animation Library)
       const postClimbCheck = checkCanClimb();
       if (!postClimbCheck || !postClimbCheck.canClimb || !hasMovementInput) {
+        if (movementForClimb.forward && climbSurfaceNormal && (!postClimbCheck || !postClimbCheck.canClimb)) {
+          tryMantleClimbLedge(climbSurfaceNormal);
+        }
         // No longer can climb - exit climb mode
         isClimbing = false;
         climbSurfaceNormal = null;
@@ -39022,6 +39178,16 @@ if (playerControls && !isVRSessionActive()) {
     }
 
     if (currentLevel === LEVEL_IDS.LEVEL3) {
+      updateLevel3Lessons({
+        delta,
+        currentLevel,
+        level3LevelId: LEVEL_IDS.LEVEL3,
+        level3Group: level3State?.group || null,
+        level3Built: Boolean(level3State?.built),
+        origin: level3Config?.origin,
+        inSubRoom: isInBlueprintSubRoom(LEVEL_IDS.LEVEL3),
+        isWarping: Boolean(window.isLevelWarping || window.isLoadingLevel)
+      });
       if (!isInBlueprintSubRoom(LEVEL_IDS.LEVEL3)) {
         // Prevent player from walking into moving walls (must run every frame)
         checkLevel3WallCollision();
@@ -39065,7 +39231,6 @@ if (playerControls && !isVRSessionActive()) {
       });
     }
     
-    if (currentLevel === LEVEL_IDS.LEVEL1) {
     updateLevel1FountainSanctuary({
       delta,
       scene,
@@ -39076,8 +39241,26 @@ if (playerControls && !isVRSessionActive()) {
       playerCollider,
       playerVelocity,
       guiSystem,
-      audioSystem
+      audioSystem,
+      isWarping: Boolean(window.isLevelWarping || window.isLoadingLevel)
     });
+    updateLevel5ClimbTrial({
+      delta,
+      currentLevel,
+      level5LevelId: LEVEL_IDS.LEVEL5,
+      level5Group: level5State?.group || null,
+      level5Built: Boolean(level5State?.built),
+      playerCollider,
+      guiSystem,
+      audioSystem,
+      isWarping: Boolean(window.isLevelWarping || window.isLoadingLevel),
+      onRequestRelock: () => {
+        if (!isMobile && !isJoystickView() && isFirstPerson() && !isGamePaused) {
+          playerControls?.getPointerLockControls?.()?.lock?.();
+        }
+      }
+    });
+    if (currentLevel === LEVEL_IDS.LEVEL1) {
     if (isInLevel1FountainSanctuary()) {
       clampLevel1FountainSanctuaryBounds(playerCollider, camera);
     }
@@ -39369,6 +39552,23 @@ if (chestSystem && currentLevel && !isGamePaused) {
       desiredMessage = blueprintPrompt;
     } else if (
       currentLevel === LEVEL_IDS.LEVEL3 &&
+      getLevel3LessonsPrompt({
+        currentLevel,
+        level3LevelId: LEVEL_IDS.LEVEL3,
+        playerPos,
+        inSubRoom: isInBlueprintSubRoom(LEVEL_IDS.LEVEL3)
+      })
+    ) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = getLevel3LessonsPrompt({
+        currentLevel,
+        level3LevelId: LEVEL_IDS.LEVEL3,
+        playerPos,
+        inSubRoom: isInBlueprintSubRoom(LEVEL_IDS.LEVEL3)
+      });
+    } else if (
+      currentLevel === LEVEL_IDS.LEVEL3 &&
       !isInBlueprintSubRoom(LEVEL_IDS.LEVEL3) &&
       typeof updateLevel3InteractableBoss === "function"
     ) {
@@ -39406,6 +39606,21 @@ if (chestSystem && currentLevel && !isGamePaused) {
       desiredMessage = getLevel1FountainSanctuaryPrompt({
         currentLevel,
         level1LevelId: LEVEL_IDS.LEVEL1,
+        playerPos
+      });
+    } else if (
+      currentLevel === LEVEL_IDS.LEVEL5 &&
+      getLevel5ClimbTrialPrompt({
+        currentLevel,
+        level5LevelId: LEVEL_IDS.LEVEL5,
+        playerPos
+      })
+    ) {
+      nearestInteractableBoss = null;
+      desiredVisible = true;
+      desiredMessage = getLevel5ClimbTrialPrompt({
+        currentLevel,
+        level5LevelId: LEVEL_IDS.LEVEL5,
         playerPos
       });
     } else if (

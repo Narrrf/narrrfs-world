@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CUSTOM_SUBROOM_REGIONS } from "../systems/world-coordinate-registry.js?v=2026-12-30-coord-v1";
 
 /**
  * Level 4 Perimeter Walls, East Cheese Tunnel & Zelda-Style Secret Cave Room.
@@ -11,7 +12,7 @@ import * as THREE from "three";
  *   and a Return Tunnel back to Level 4.
  */
 
-const CAVE_CENTER = { x: 0, y: 0, z: 1000 };
+const CAVE_CENTER = CUSTOM_SUBROOM_REGIONS.LEVEL4_SECRET_CAVE_TUNNEL_01;
 const CAVE_SIZE = 48;
 const CAVE_HEIGHT = 16;
 const CAVE_SHOWER_REWARD_DSPOINC = 25000;
