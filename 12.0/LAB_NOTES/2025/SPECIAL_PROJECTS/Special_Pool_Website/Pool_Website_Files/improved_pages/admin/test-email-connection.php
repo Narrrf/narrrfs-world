@@ -7,13 +7,16 @@
  * Updated: November 19, 2025 - Resend.com API only (no SMTP)
  */
 
-require_once __DIR__ . '/../api/smtp-helper.php';
-require_once __DIR__ . '/../api/email-api-service.php';
-
 // Suppress all output and warnings to ensure clean JSON response
 error_reporting(0);
 ini_set('display_errors', 0);
 ob_start();
+
+// Start session BEFORE loading any files so headers/cookies always work
+session_start();
+
+require_once __DIR__ . '/../api/smtp-helper.php';
+require_once __DIR__ . '/../api/email-api-service.php';
 
 // Set content type to JSON
 header('Content-Type: application/json');
@@ -26,9 +29,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit();
 }
-
-// Start session
-session_start();
 
 // Check if user is logged in
 if (!isset($_SESSION['admin_logged_in']) || !$_SESSION['admin_logged_in']) {

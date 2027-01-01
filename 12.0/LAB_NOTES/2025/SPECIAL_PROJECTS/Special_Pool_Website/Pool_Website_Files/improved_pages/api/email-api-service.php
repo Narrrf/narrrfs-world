@@ -242,5 +242,4 @@ function send_email_via_api($settings, $emailData) {
         'service' => 'none'
     ];
 }
-?>
 
