@@ -106,7 +106,8 @@ try {
                 $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
                 $file_extension = $mimeToExt[$img_info['mime']] ?? 'jpg';
             }
-            $new_filename = 'pool_' . date('Ymd_His') . '_' . $i . '.' . $file_extension;
+            $unique_suffix = bin2hex(random_bytes(4));
+            $new_filename = 'pool_' . date('Ymd_His') . '_' . $i . '_' . $unique_suffix . '.' . $file_extension;
             $upload_path = $upload_dir . $new_filename;
             
             // Move uploaded file first
