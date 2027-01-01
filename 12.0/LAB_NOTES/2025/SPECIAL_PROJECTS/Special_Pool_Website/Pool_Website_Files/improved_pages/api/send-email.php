@@ -149,25 +149,22 @@ $headers = [
     'Content-Type: text/plain; charset=UTF-8'
 ];
 
-// Try to send email via Resend.com API only (SMTP removed)
+// Try Resend API first, then automatic SMTP fallback if configured
 $mail_sent = false;
 $api_attempted = false;
 $api_error = '';
 $api_service = '';
 
-// ONLY USE RESEND API (SMTP removed, no fallbacks)
 if (!empty($settings['resend_api_key'])) {
     $api_attempted = true;
-    
-    // Send via Resend API directly
     $apiResult = send_email_via_resend(
         $settings['resend_api_key'],
-        $to_email,  // Customer's office email (where email is delivered)
-        $from_email,  // Your email (appears as sender)
+        $to_email,
+        $from_email,
         $from_name,
         $subject,
         $email_body,
-        $email  // Customer's email (for replies)
+        $email
     );
     
     if ($apiResult['success']) {
@@ -177,7 +174,27 @@ if (!empty($settings['resend_api_key'])) {
         $api_error = $apiResult['error'] ?? 'Resend API error';
     }
 } else {
-    $api_error = 'Resend API key not configured. Please set RESEND_API_KEY environment variable (Render) or check local hardcoded value.';
+    $api_error = 'RESEND_API_KEY not configured on server.';
+}
+
+// Automatic SMTP fallback if Resend is unavailable or rejected
+if (!$mail_sent && poolbau_can_use_smtp($settings)) {
+    $smtpResult = poolbau_send_email_via_smtp($settings, [
+        'to_email' => $to_email,
+        'from_email' => $settings['smtp_username'] ?? $from_email,
+        'from_name' => $from_name,
+        'reply_to_email' => $email,
+        'reply_to_name' => $name,
+        'subject' => $subject,
+        'body' => $email_body
+    ]);
+    if (!empty($smtpResult['success'])) {
+        $mail_sent = true;
+        $api_service = 'SMTP';
+        $api_error = '';
+    } else {
+        $api_error .= ($api_error ? ' | ' : '') . 'SMTP fallback failed: ' . ($smtpResult['error'] ?? 'unknown');
+    }
 }
 
 // Always save to file for testing/backup

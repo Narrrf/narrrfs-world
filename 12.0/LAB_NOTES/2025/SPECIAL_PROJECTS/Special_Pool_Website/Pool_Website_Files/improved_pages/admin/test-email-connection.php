@@ -83,7 +83,7 @@ try {
     $serviceUsed = '';
     $errorMessage = '';
     
-    // ONLY USE RESEND API (SMTP removed)
+    // Try Resend API first, then automatic SMTP fallback if configured
     if (!empty($testSettings['resend_api_key'])) {
         $apiResult = send_email_via_resend(
             $testSettings['resend_api_key'],
@@ -92,7 +92,7 @@ try {
             $from_name,
             $testSubject,
             $testBody,
-            $from_email // reply-to
+            $from_email
         );
         
         if ($apiResult['success']) {
@@ -102,7 +102,26 @@ try {
             $errorMessage = $apiResult['error'] ?? 'Resend API error';
         }
     } else {
-        $errorMessage = 'Resend API key not configured. Please set RESEND_API_KEY environment variable (Render) or check local hardcoded value.';
+        $errorMessage = 'RESEND_API_KEY environment variable is not set on Render.';
+    }
+
+    if (!$emailSent && poolbau_can_use_smtp($testSettings)) {
+        $smtpResult = poolbau_send_email_via_smtp($testSettings, [
+            'to_email' => $to_email,
+            'from_email' => $testSettings['smtp_username'] ?? $from_email,
+            'from_name' => $from_name,
+            'reply_to_email' => $to_email,
+            'reply_to_name' => $from_name,
+            'subject' => $testSubject,
+            'body' => $testBody
+        ]);
+        if (!empty($smtpResult['success'])) {
+            $emailSent = true;
+            $serviceUsed = 'SMTP';
+            $errorMessage = '';
+        } else {
+            $errorMessage .= ($errorMessage ? ' | ' : '') . 'SMTP fallback failed: ' . ($smtpResult['error'] ?? 'unknown');
+        }
     }
     
     if ($emailSent) {

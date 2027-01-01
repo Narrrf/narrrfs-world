@@ -1579,15 +1579,23 @@
                 
                 const response = await fetch('test-email-connection.php', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(emailSettings)
                 });
+
+                if (response.status === 401) {
+                    showAlert('❌ Sitzung abgelaufen — bitte erneut im Admin-Bereich anmelden.', 'error');
+                    setTimeout(() => { window.location.href = 'login.html'; }, 1200);
+                    return;
+                }
 
                 const result = await response.json();
                 if (result.success) {
                     showAlert(`✅ E-Mail-Verbindung erfolgreich getestet! Test-E-Mail gesendet via ${result.service || 'Resend'}.`, 'success');
                 } else {
-                    showAlert(`❌ E-Mail-Test fehlgeschlagen: ${result.message}`, 'error');
+                    const details = result.details ? ` (${result.details})` : '';
+                    showAlert(`❌ E-Mail-Test fehlgeschlagen: ${result.message}${details}`, 'error');
                 }
             } catch (error) {
                 console.error('Test error:', error);

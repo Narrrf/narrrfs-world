@@ -74,27 +74,38 @@ try {
     
     // Process each uploaded file
     for ($i = 0; $i < count($photos['name']); $i++) {
-        if ($photos['error'][$i] === UPLOAD_ERR_OK) {
-            $file_name = $photos['name'][$i];
+        $errCode = $photos['error'][$i];
+        $file_name = $photos['name'][$i];
+        if ($errCode === UPLOAD_ERR_OK) {
             $file_tmp = $photos['tmp_name'][$i];
             $file_size = $photos['size'][$i];
-            $file_type = $photos['type'][$i];
+            $file_type = strtolower((string)$photos['type'][$i]);
+            $file_extension = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
             
-            // Validate file type
-            $allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-            if (!in_array($file_type, $allowed_types)) {
-                $errors[] = "File '$file_name' has invalid type. Only JPG, PNG, GIF, and WebP are allowed.";
+            // Validate file type via extension + real image header (handles empty/pjpeg browser MIME types)
+            $allowed_types = ['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/gif', 'image/webp'];
+            $allowed_exts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+            $img_info = @getimagesize($file_tmp);
+            if (!$img_info && !in_array($file_type, $allowed_types, true) && !in_array($file_extension, $allowed_exts, true)) {
+                $errors[] = "Datei '$file_name' hat ein ungültiges Format. Nur JPG, PNG, GIF und WebP sind erlaubt.";
+                continue;
+            }
+            if (!$img_info) {
+                $errors[] = "Datei '$file_name' ist kein gültiges Bild.";
                 continue;
             }
             
-            // Validate file size (max 5MB)
-            if ($file_size > 5 * 1024 * 1024) {
-                $errors[] = "File '$file_name' is too large. Maximum size is 5MB.";
+            // Validate file size (max 15MB before automatic resize)
+            if ($file_size > 15 * 1024 * 1024) {
+                $errors[] = "Datei '$file_name' ist zu groß. Maximal 15 MB erlaubt.";
                 continue;
             }
             
-            // Generate unique filename
-            $file_extension = pathinfo($file_name, PATHINFO_EXTENSION);
+            // Normalize extension from real image MIME if missing
+            if (!in_array($file_extension, $allowed_exts, true)) {
+                $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+                $file_extension = $mimeToExt[$img_info['mime']] ?? 'jpg';
+            }
             $new_filename = 'pool_' . date('Ymd_His') . '_' . $i . '.' . $file_extension;
             $upload_path = $upload_dir . $new_filename;
             
@@ -134,7 +145,15 @@ try {
                 $errors[] = "Failed to upload file '$file_name'";
             }
         } else {
-            $errors[] = "Error uploading file: " . $photos['name'][$i];
+            $errReasons = [
+                UPLOAD_ERR_INI_SIZE => 'Datei überschreitet PHP upload_max_filesize',
+                UPLOAD_ERR_FORM_SIZE => 'Datei überschreitet Formular-Limit',
+                UPLOAD_ERR_PARTIAL => 'Datei wurde nur teilweise hochgeladen',
+                UPLOAD_ERR_NO_FILE => 'Keine Datei empfangen',
+                UPLOAD_ERR_NO_TMP_DIR => 'Temporärer Upload-Ordner fehlt',
+                UPLOAD_ERR_CANT_WRITE => 'Schreibfehler auf Server'
+            ];
+            $errors[] = "Upload-Fehler bei '$file_name': " . ($errReasons[$errCode] ?? "Code $errCode");
         }
     }
     
@@ -170,6 +189,9 @@ try {
  */
 function resizeImageForWeb($source, $destination, $max_width = 1920, $max_height = 1080, $quality = 85) {
     try {
+        if (!function_exists('imagecreatetruecolor') || !function_exists('imagecreatefromjpeg')) {
+            return ['success' => false, 'message' => 'GD extension not installed'];
+        }
         // Get image info
         $image_info = getimagesize($source);
         if (!$image_info) {
@@ -259,7 +281,7 @@ function resizeImageForWeb($source, $destination, $max_width = 1920, $max_height
             return ['success' => false, 'message' => 'Failed to save resized image'];
         }
         
-    } catch (Exception $e) {
+    } catch (Throwable $e) {
         return ['success' => false, 'message' => 'Resize error: ' . $e->getMessage()];
     }
 }
