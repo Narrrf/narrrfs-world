@@ -244,12 +244,12 @@ if ($mail_sent) {
         ]
     ], JSON_UNESCAPED_UNICODE);
 } else {
-    // Email failed to send, but still saved to file for backup
-    http_response_code(200); // Still return 200 to not break the form, but include error info
+    // Email failed to send (backup was still saved to submitted_emails.txt)
+    http_response_code(502);
     echo json_encode([
-        'success' => true, // Set to true so form doesn't show error to user
-        'message' => 'Ihre Anfrage wurde empfangen und gespeichert. Wir werden uns innerhalb von 24 Stunden bei Ihnen melden.',
-        'warning' => 'Email delivery failed, but your message has been saved.',
+        'success' => false,
+        'message' => 'Der E-Mail-Versand ist leider fehlgeschlagen. Bitte kontaktieren Sie uns direkt per E-Mail an ' . $to_email . ' oder telefonisch unter +43 660 8669020.',
+        'error' => $api_error ?: 'Email delivery failed',
         'debug_info' => [
             'mail_sent' => false,
             'api_attempted' => $api_attempted,

@@ -39,6 +39,12 @@ if (!function_exists('poolbau_get_email_settings')) {
         } elseif (!empty($cached['resend_api_key'])) {
             $cached['resend_api_key'] = trim((string)$cached['resend_api_key']);
         }
+
+        $envFromEmail = trim((string)(getenv('RESEND_FROM_EMAIL') ?: ''));
+        if ($envFromEmail !== '') {
+            $cached['sender_email'] = $envFromEmail;
+            $cached['from_email'] = $envFromEmail;
+        }
         
         // SMTP Password (from environment variable for production)
         $envPassword = trim((string)(getenv('POOLBAU_SMTP_PASSWORD') ?: ''));
